@@ -26,6 +26,7 @@ There is no build step and no server. Plain HTML, CSS and JavaScript, no depende
 | `js/data.js` | **All content and balance**: board squares, prices, street groups, per-street cutscene lines and minigame skins, Tip and Liquor Store cards, `BALANCE` numbers |
 | `js/engine.js` | Game rules (host only): turns, buying, upgrades, rent challenge, money, bankruptcy, game over, bots |
 | `js/narrator.js` | Narrator lines (`LINES`), line picking (host), and voice playback (every client). Voice backend is swappable |
+| `js/mespeak.bundle.js`, `js/tts-worker.js` | Bundled robot voice (eSpeak) and the worker that renders it |
 | `js/scenes.js` | Cutscenes and the four minigame types (`MINIGAMES.timing`, `dodge`, `mash`, `reaction`) |
 | `js/net.js` | PeerJS transport and a BroadcastChannel transport for `?local=1` testing |
 | `js/app.js` | Lobby, rendering, token animation, wiring it all together |
@@ -44,9 +45,18 @@ There is no build step and no server. Plain HTML, CSS and JavaScript, no depende
 - **New minigame type:** add a function to `MINIGAMES` in `js/scenes.js` with the signature `(canvas, { d, rand, sprite, bg }, done) => ({ stop })`, where `d` is difficulty 0 to 1 and `done(true|false)` reports the result. Then set `game: 'yourType'` on a street in `SCENES`.
 - **Balance:** `BALANCE` and the prices in `js/data.js`. Minigame difficulty is computed in `_startChallenge` in `js/engine.js`.
 
+## Narrator voice
+
+Two voices, picked in the dropdown next to the volume slider (saved per browser):
+
+- **Robot voice** (default): eSpeak compiled to JavaScript (`js/mespeak.bundle.js`, from the `mespeak` npm package), rendered in a Web Worker (`js/tts-worker.js`) so it never stutters the game. Works the same in every browser and OS, including Firefox on Linux, which often has no speech voices installed.
+- **Browser voice**: the browser's built-in speech synthesis. Depends on what voices the OS has.
+
+Audio starts after the first click or key press on the page, because browsers block sound before that.
+
 ## Swapping in ElevenLabs
 
-`NarratorMouth` in `js/narrator.js` uses `WebSpeechVoice` (the browser's built-in robot voice). `ElevenLabsVoice` is a stub that POSTs `{ text }` to an endpoint and plays the audio it gets back. Don't put an API key in this repo or in the page; run a tiny proxy that holds the key and point `ElevenLabsVoice` at it, then change one line in `NarratorMouth`'s constructor.
+`ElevenLabsVoice` in `js/narrator.js` is a stub that POSTs `{ text }` to an endpoint and plays the audio it gets back. Don't put an API key in this repo or in the page; run a tiny proxy that holds the key, point `ElevenLabsVoice` at it, and add it as an option in `NarratorMouth.setEngine`.
 
 ## Contributing
 

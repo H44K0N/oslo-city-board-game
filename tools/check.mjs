@@ -14,7 +14,8 @@ const err = (m) => errors.push(m);
 const warn = (m) => warnings.push(m);
 
 // 1. Every JS file parses (vendored libraries skipped).
-const VENDORED = new Set(['peerjs.min.js']);
+// Vendored or generated files: never edited by hand, not checked.
+const VENDORED = new Set(['peerjs.min.js', 'mespeak.bundle.js']);
 const jsFiles = readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.js') && !VENDORED.has(f));
 for (const f of jsFiles) {
   try {

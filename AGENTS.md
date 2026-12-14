@@ -12,7 +12,7 @@ Slumlord Oslo: a crude browser board game for 4 to 7 friends. Players buy Oslo s
 
 - Plain static HTML, CSS and JavaScript. **No build step, no bundler, no framework, no npm, no `package.json`, no TypeScript.**
 - Scripts are classic `<script>` tags loaded in order in `index.html` and share globals. Do not convert them to ES modules.
-- Multiplayer is peer-to-peer through PeerJS (`js/peerjs.min.js`, vendored, never edit it). There is no server. The host's browser runs all rules in `js/engine.js`; other players only send actions and render state.
+- Multiplayer is peer-to-peer through PeerJS (`js/peerjs.min.js`, vendored). Never edit vendored or generated files: `js/peerjs.min.js` and `js/mespeak.bundle.js` (eSpeak, built from the `mespeak` npm package; the robot voice runs it in `js/tts-worker.js`). There is no server. The host's browser runs all rules in `js/engine.js`; other players only send actions and render state.
 - The game must stay fast: target 60 fps on a mid-range laptop and phone. No large new libraries.
 
 ## Where things go
@@ -21,7 +21,7 @@ Slumlord Oslo: a crude browser board game for 4 to 7 friends. Players buy Oslo s
 | --- | --- |
 | Board, prices, street content, cards, balance numbers | `js/data.js` |
 | Game rules, turns, rent, bots | `js/engine.js` (host only) |
-| Narrator lines and triggers, voice backends | `js/narrator.js` |
+| Narrator lines and triggers, voice backends | `js/narrator.js` (robot voice worker: `js/tts-worker.js`) |
 | Cutscenes and minigames | `js/scenes.js` |
 | Networking | `js/net.js` |
 | Lobby, UI, rendering | `js/app.js`, `index.html` |
@@ -45,7 +45,7 @@ Asset rules: PNG only (a real PNG, not a renamed JPG), lowercase names, characte
 3. Game rules only change in `js/engine.js` on the host. Never trust a value sent by a non-host player; validate actions there.
 4. Content goes in data (`SCENES`, `LINES`, `BALANCE`), not hard-coded in logic.
 5. Never put API keys or secrets in the repo or in page code (this includes ElevenLabs). See the README section "Swapping in ElevenLabs".
-6. Never edit `js/peerjs.min.js` or anything under `assets/` unless the task is about that file.
+6. Never edit `js/peerjs.min.js`, `js/mespeak.bundle.js` or anything under `assets/` unless the task is about that file.
 7. Run `node tools/check.mjs` before you finish. If you added a rule or a convention, write it into this file in the same PR.
 8. Don't push to `main`. Work on a branch and open a pull request (see below).
 

@@ -32,9 +32,11 @@ function initLobby() {
   $('joinCode').onkeydown = (e) => { if (e.key === 'Enter') joinRoom(); };
   $('btnCopy').onclick = () => { navigator.clipboard.writeText(inviteLink()).then(() => { $('btnCopy').textContent = 'Copied!'; setTimeout(() => $('btnCopy').textContent = 'Copy invite link', 1500); }); };
   $('btnBot').onclick = () => { const n = App.game.s.players.length; App.game.addPlayer({ id: 'bot' + Math.random().toString(36).slice(2, 7), name: BOT_NAMES[n % BOT_NAMES.length], bot: true }); };
-  $('btnStart').onclick = () => { App.mouth.push('', 0); App.game.start({ minutes: +$('minutes').value }); };
+  $('btnStart').onclick = () => { App.game.start({ minutes: +$('minutes').value }); };
   $('btnMute').onclick = () => { App.mouth.setMuted(!App.mouth.muted); $('btnMute').textContent = App.mouth.muted ? '🔇 Narrator off' : '🔊 Narrator on'; };
   $('vol').oninput = (e) => { App.mouth.volume = +e.target.value; };
+  $('voiceSel').value = App.mouth.engine;
+  $('voiceSel').onchange = (e) => { App.mouth.setEngine(e.target.value); App.mouth.push('Testing, testing. Can you hear me, you useless prick?', 2); };
   window.addEventListener('keydown', hotkeys);
   window.addEventListener('resize', () => placeTokens(true));
 }

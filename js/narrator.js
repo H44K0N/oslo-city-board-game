@@ -94,6 +94,53 @@ class WebSpeechVoice {
   stop() { if (this.ok) speechSynthesis.cancel(); }
 }
 
+// Deliberately awful robot voice (eSpeak compiled to JS). Works in every browser and OS,
+// including Firefox on Linux where the browser often has no speech voices at all.
+class RobotVoice {
+  constructor() {
+    this.ctx = null; this.src = null; this.gain = null; this.pending = new Map(); this.n = 0; this.worker = null; this.inline = null;
+    try {
+      this.worker = new Worker('js/tts-worker.js');
+      this.worker.onmessage = (e) => { const r = this.pending.get(e.data.id); if (r) { this.pending.delete(e.data.id); r(e.data.buf); } };
+      this.worker.onerror = () => { this.worker = null; };
+    } catch (e) { this.worker = null; }
+    // Browsers only allow audio after a click/keypress, so unlock on the first one.
+    const unlock = () => { this._ctx(); if (this.ctx.state === 'suspended') this.ctx.resume(); };
+    window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
+  }
+  _ctx() {
+    if (!this.ctx) { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination); }
+    return this.ctx;
+  }
+  _loadInline() {
+    if (!this.inline) this.inline = new Promise((res) => { const s = document.createElement('script'); s.src = 'js/mespeak.bundle.js'; s.onload = () => res(window.meSpeak); s.onerror = () => res(null); document.head.appendChild(s); });
+    return this.inline;
+  }
+  async _render(text) {
+    const opts = { pitch: 25 + Math.floor(Math.random() * 30), speed: 165, wordgap: 1, variant: 'm3' };
+    if (this.worker) {
+      const buf = await new Promise((res) => { const id = ++this.n; this.pending.set(id, res); this.worker.postMessage({ id, text, opts }); setTimeout(() => { if (this.pending.has(id)) { this.pending.delete(id); res(undefined); } }, 4000); });
+      if (buf !== undefined) return buf;
+      this.worker = null; // worker not usable (e.g. opened as a local file): fall back to the main thread
+    }
+    const ms = await this._loadInline(); if (!ms) return null;
+    const a = ms.speak(text, Object.assign({ rawdata: 'array' }, opts));
+    return a ? new Uint8Array(a).buffer : null;
+  }
+  async speak(text, volume) {
+    const buf = await this._render(text); if (!buf) return;
+    const ctx = this._ctx(); if (ctx.state === 'suspended') { try { await ctx.resume(); } catch (e) {} }
+    let audio; try { audio = await ctx.decodeAudioData(buf); } catch (e) { return; }
+    return new Promise((resolve) => {
+      this.gain.gain.value = volume;
+      const src = ctx.createBufferSource(); src.buffer = audio; src.connect(this.gain); this.src = src;
+      src.onended = resolve; src.start();
+      setTimeout(resolve, audio.duration * 1000 + 500);
+    });
+  }
+  stop() { try { if (this.src) this.src.stop(); } catch (e) {} }
+}
+
 // Placeholder for later. Do not ship an API key in the client; call a tiny proxy instead.
 class ElevenLabsVoice {
   constructor(opts) { this.endpoint = opts.endpoint; this.audio = null; }
@@ -110,10 +157,18 @@ class ElevenLabsVoice {
 
 class NarratorMouth {
   constructor(onShow) {
-    this.backend = new WebSpeechVoice();   // swap here: new ElevenLabsVoice({ endpoint: '/tts' })
+    // 'robot' = bundled eSpeak (default, works everywhere), 'browser' = the OS/browser speech voices.
+    // ElevenLabs later: add a case here, e.g. new ElevenLabsVoice({ endpoint: '/tts' }).
     this.queue = []; this.busy = false; this.volume = 1; this.muted = false; this.onShow = onShow;
+    this.setEngine(localStorage.getItem('slumlord-voice') || 'robot');
+  }
+  setEngine(name) {
+    if (this.backend) this.backend.stop();
+    this.engine = name; localStorage.setItem('slumlord-voice', name);
+    this.backend = name === 'browser' ? new WebSpeechVoice() : (this.robot = this.robot || new RobotVoice());
   }
   push(text, prio) {
+    if (!text) return;
     this.onShow(text);
     if (this.muted) return;
     // High priority lines push out queued low priority chatter so narration stays "live".
