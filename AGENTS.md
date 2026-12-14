@@ -27,6 +27,7 @@ Slumlord Oslo: a crude browser board game for 4 to 7 friends. Players buy Oslo s
 | Lobby, UI, rendering | `js/app.js`, `index.html` |
 | Character art | `assets/characters/<character>_normal.png`, `<character>_angry.png` |
 | Street backgrounds | `assets/backgrounds/<street-slug>.png`, 16:9 |
+| Experiments that are not part of the game yet | `prototypes/<name>/`, self-contained, own README |
 | Repo checks | `tools/check.mjs`, `tools/status.mjs` |
 
 Asset rules: PNG only (a real PNG, not a renamed JPG), lowercase names, characters use underscores (`frogner_lady`), street slugs use dashes (`thorvald-meyers`), characters have a transparent background, keep each file under 1.5 MB. The street slugs and the street-to-character mapping are in `SCENES` in `js/data.js`. Missing art falls back to placeholders, so art can land one file at a time.
@@ -60,7 +61,8 @@ Several people, each with their own AI tool on their own machine, work here at t
 5. **Stay in your lane.** Only touch the files you claimed. Need another file that an active branch is changing? Make the smallest edit possible, in a different part of the file, and mention it on both PRs.
 6. **Hot files** (`js/data.js`, `js/engine.js`, `js/narrator.js`, `index.html`): add new entries at the end of a list or object, never reorder, reformat or rename existing ones. Put new functions at the end of the relevant section.
 7. **Finish fast.** Keep a PR small enough to review in five minutes and to merge the same day. Mark it "Ready for review" when done. If the Overlap bot comments, read it: the PR that is ready first merges first, the other merges `main` and resolves conflicts.
-8. **Nobody pushes to `main`**, humans and AIs alike. Everything lands through a pull request with a green Check and a human review.
-9. **Rules change through PRs too.** If you learn something every agent should know, add it to this file in your PR.
+8. **Nobody pushes to `main`**, humans and AIs alike. Everything lands through a pull request with a green Check and a review by someone other than the author. Don't merge your own PR.
+9. **No big files.** Keep every file under 5 MB and images under 1.5 MB. Don't commit zips, videos or source bundles: they bloat every clone forever. Put them in a GitHub release or a shared drive and link them.
+10. **Rules change through PRs too.** If you learn something every agent should know, add it to this file in your PR.
 
 More: `CONTRIBUTING.md` for first-time setup, `docs/ai/` for prompts and AI workflow tips.

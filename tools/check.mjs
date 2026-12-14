@@ -94,7 +94,15 @@ if (data) {
   }
 }
 
-// 5. No secrets.
+// 5. Big files bloat every clone forever. Warn about anything over 5 MB.
+const BIG = 5 * 1024 * 1024;
+const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
+for (const f of tracked) {
+  const full = path.join(root, f);
+  if (existsSync(full) && statSync(full).size > BIG) warn(`${f} is ${(statSync(full).size / 1048576).toFixed(1)} MB; keep files under 5 MB (link big videos and zips from a release or drive instead)`);
+}
+
+// 6. No secrets.
 const SECRET = /(sk-[A-Za-z0-9_-]{20,}|xi-api-key\s*[:=]\s*['"][^'"]{8,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,})/;
 for (const f of jsFiles) {
   if (SECRET.test(readFileSync(path.join(root, 'js', f), 'utf8'))) err(`js/${f} looks like it contains an API key. Never commit keys.`);
