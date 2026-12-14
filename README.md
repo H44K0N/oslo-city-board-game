@@ -47,3 +47,7 @@ There is no build step and no server. Plain HTML, CSS and JavaScript, no depende
 ## Swapping in ElevenLabs
 
 `NarratorMouth` in `js/narrator.js` uses `WebSpeechVoice` (the browser's built-in robot voice). `ElevenLabsVoice` is a stub that POSTs `{ text }` to an endpoint and plays the audio it gets back. Don't put an API key in this repo or in the page; run a tiny proxy that holds the key and point `ElevenLabsVoice` at it, then change one line in `NarratorMouth`'s constructor.
+
+## Contributing
+
+Working on this with an AI assistant (any brand)? Start with [CONTRIBUTING.md](CONTRIBUTING.md). The rules every AI tool follows are in [AGENTS.md](AGENTS.md). Run `node tools/check.mjs` before opening a pull request.

@@ -1,0 +1,26 @@
+name: Task
+description: A piece of work someone (or their AI) can pick up
+labels: ["task"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Game rules / board, Multiplayer / server, Narrator, Cutscene, Minigame, Art / assets, Repo / tooling]
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What should happen
+      description: Describe the result, not the code. An AI tool will read this as its brief, so be concrete.
+    validations: {required: true}
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      placeholder: "- Landing on Brugata plays the new cutscene\n- Check command passes"
+    validations: {required: true}
+  - type: textarea
+    id: files
+    attributes:
+      label: Files or folders likely involved (optional)

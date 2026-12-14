@@ -1,0 +1,8 @@
+---
+description: Shared project rules for every AI tool
+alwaysApply: true
+---
+
+All project rules live in AGENTS.md at the repo root, which is shared by every AI tool. Read it and follow it.
+
+@AGENTS.md
