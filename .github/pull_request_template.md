@@ -1,3 +1,11 @@
+## Claim
+
+<!-- Open this PR as a DRAFT as soon as you start, so others see you. -->
+
+- Goal:
+- Files I plan to touch:
+- Who (human + AI tool):
+
 ## What this changes
 
 <!-- One or two sentences. Link the issue: "Closes #12". -->

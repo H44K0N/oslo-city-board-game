@@ -33,11 +33,12 @@ If your tool is missing, add a tiny pointer file that says "follow AGENTS.md", t
 ## The loop
 
 1. Pick or open an issue (templates: Task, Bug, Content idea). Assign yourself.
-2. `git switch main && git pull`, then `git switch -c <your-name>/<topic>`.
-3. Ask your AI to do the work. Good starting prompts are in [docs/ai/prompts.md](docs/ai/prompts.md).
-4. Play it in the browser. Run `node tools/check.mjs`.
-5. Read the diff yourself (`git diff`). Commit, push, open a pull request and fill in the template.
-6. Someone else reviews and merges. CI must be green.
+2. `git switch main && git pull`, then `node tools/status.mjs` to see who is working on what.
+3. `git switch -c <your-name>/<topic>`, push a first commit and open a **draft** pull request right away. That is your claim.
+4. Ask your AI to do the work. Good starting prompts are in [docs/ai/prompts.md](docs/ai/prompts.md). Your AI knows the coordination rules from AGENTS.md.
+5. Play it in the browser. Run `node tools/check.mjs`.
+6. Read the diff yourself (`git diff main...`). Push, and mark the pull request ready for review.
+7. Someone else reviews and merges. CI must be green.
 
 ## Just adding art
 

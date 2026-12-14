@@ -4,7 +4,7 @@ Copy one, fill in the brackets, and give it to your AI tool. They work with any 
 
 ## Any task
 
-> Read AGENTS.md and README.md. Then do this: [describe the result you want]. Keep the change small, touch only the files you need, run `node tools/check.mjs`, and tell me how to try it in the browser.
+> Read AGENTS.md and README.md. Follow "Not stepping on each other": run `node tools/status.mjs`, tell me if anyone is already on this or on the same files, then create the branch `[your-name]/[topic]` and open a draft pull request before writing code. The task: [describe the result you want]. Keep the change small, touch only the files you need, run `node tools/check.mjs`, and tell me how to try it in the browser.
 
 ## New narrator lines
 

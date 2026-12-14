@@ -27,7 +27,7 @@ Slumlord Oslo: a crude browser board game for 4 to 7 friends. Players buy Oslo s
 | Lobby, UI, rendering | `js/app.js`, `index.html` |
 | Character art | `assets/characters/<character>_normal.png`, `<character>_angry.png` |
 | Street backgrounds | `assets/backgrounds/<street-slug>.png`, 16:9 |
-| Repo checks | `tools/check.mjs` |
+| Repo checks | `tools/check.mjs`, `tools/status.mjs` |
 
 Asset rules: PNG only (a real PNG, not a renamed JPG), lowercase names, characters use underscores (`frogner_lady`), street slugs use dashes (`thorvald-meyers`), characters have a transparent background, keep each file under 1.5 MB. The street slugs and the street-to-character mapping are in `SCENES` in `js/data.js`. Missing art falls back to placeholders, so art can land one file at a time.
 
@@ -47,14 +47,20 @@ Asset rules: PNG only (a real PNG, not a renamed JPG), lowercase names, characte
 5. Never put API keys or secrets in the repo or in page code (this includes ElevenLabs). See the README section "Swapping in ElevenLabs".
 6. Never edit `js/peerjs.min.js`, `js/mespeak.bundle.js` or anything under `assets/` unless the task is about that file.
 7. Run `node tools/check.mjs` before you finish. If you added a rule or a convention, write it into this file in the same PR.
-8. Don't push to `main`. Work on a branch and open a pull request (see below).
+8. Don't push to `main`. Follow "Not stepping on each other" below for every task.
 
-## Working together
+## Not stepping on each other
 
-- Branches: `<your-name>/<short-topic>`, for example `ola/gronland-cutscene`. One topic per branch.
-- Before starting, check open issues and pull requests so two people (or two AIs) don't build the same thing. Claim an issue by assigning yourself or commenting.
-- Pull `main` before you start and again before you open the PR. Keep PRs small enough to review in five minutes.
-- Fill in the PR template, including which AI tool you used. A human reads every diff before merging.
-- Hot files: `js/data.js` and `js/engine.js` are edited by almost everyone. Add new entries at the end of a list rather than reordering, so merges stay clean.
+Several people, each with their own AI tool on their own machine, work here at the same time. The AIs cannot see each other, so all coordination goes through GitHub. Follow these steps for every task, whatever tool you are.
+
+1. **Look first.** `git switch main && git pull`, then `node tools/status.mjs <files you expect to touch>`. It lists every unmerged branch, who is on it, how fresh it is and which files it changes, and marks overlap with `!!`. Also skim the open pull requests and issues on GitHub. If someone is already doing your task, stop and tell your human.
+2. **Claim it within minutes.** Create a branch `<your-name>/<short-topic>` (human's name, not the AI's: `ola/gronland-cutscene`). Make a first small commit, push it, and open a **draft pull request** at once, using the template. Fill in "Claim": the goal and the files you plan to touch. The draft PR is the lock: everyone else's `tools/status.mjs` and the Overlap bot now see you. If there is an issue for the task, assign yourself and link it.
+3. **Stay visible.** Push at least every 30 minutes while working. A branch with no commits for 3 days counts as abandoned; ask on its PR before taking it over.
+4. **Stay current.** Merge `main` into your branch (`git merge origin/main`) before each push and whenever `tools/status.mjs` says you are behind. Never rebase or force-push a branch someone else has pushed to.
+5. **Stay in your lane.** Only touch the files you claimed. Need another file that an active branch is changing? Make the smallest edit possible, in a different part of the file, and mention it on both PRs.
+6. **Hot files** (`js/data.js`, `js/engine.js`, `js/narrator.js`, `index.html`): add new entries at the end of a list or object, never reorder, reformat or rename existing ones. Put new functions at the end of the relevant section.
+7. **Finish fast.** Keep a PR small enough to review in five minutes and to merge the same day. Mark it "Ready for review" when done. If the Overlap bot comments, read it: the PR that is ready first merges first, the other merges `main` and resolves conflicts.
+8. **Nobody pushes to `main`**, humans and AIs alike. Everything lands through a pull request with a green Check and a human review.
+9. **Rules change through PRs too.** If you learn something every agent should know, add it to this file in your PR.
 
 More: `CONTRIBUTING.md` for first-time setup, `docs/ai/` for prompts and AI workflow tips.
