@@ -1,0 +1,279 @@
+// ============================================================================
+// STAGE — ugly cutscenes + hard minigames.
+// Art: drop PNGs into assets/backgrounds/<street-slug>.png and
+// assets/characters/<character>.png (names in data.js SCENES). Missing files
+// fall back to a gradient + emoji "paper cutout" placeholder automatically.
+// ============================================================================
+'use strict';
+
+const W = 960, H = 540;
+
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+const spriteCache = new Map();
+function emojiSprite(ch, size) {
+  const key = ch + size;
+  if (spriteCache.has(key)) return spriteCache.get(key);
+  const c = document.createElement('canvas'); c.width = c.height = Math.ceil(size * 1.3);
+  const g = c.getContext('2d'); g.font = size + 'px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(ch, c.width / 2, c.height / 2 + size * 0.06);
+  spriteCache.set(key, c); return c;
+}
+
+// Probe an image once; resolve to the URL if it loads, else null.
+const imgProbe = new Map();
+function probeImage(url) {
+  if (!imgProbe.has(url)) imgProbe.set(url, new Promise((res) => { const i = new Image(); i.onload = () => res(url); i.onerror = () => res(null); i.src = url; }));
+  return imgProbe.get(url);
+}
+
+const Stage = {
+  el: null, active: null,
+
+  init() { this.el = document.getElementById('stage'); },
+
+  close() {
+    if (this.active && this.active.stop) this.active.stop();
+    this.active = null; this.el.className = 'hidden'; this.el.innerHTML = '';
+  },
+
+  // Plays cutscene, then (if this client is the victim) the minigame. onResult(success) is called once.
+  async runChallenge(ch, ctx) {
+    this.close();
+    const sq = SQUARES[ch.idx]; const sc = SCENES[sq.slug];
+    this.el.className = '';
+    this.el.innerHTML = `<div class="stage-inner"><div class="stage-frame" id="frame"></div></div>`;
+    const frame = this.el.querySelector('#frame');
+    const token = {}; this.active = token;
+    await this.cutscene(frame, sq, sc, ctx, token);
+    if (this.active !== token) return;
+    if (ctx.isVictim) {
+      const ok = await this.minigame(frame, sc, ch, token);
+      if (this.active !== token) return;
+      ctx.onResult(ok);
+    } else {
+      frame.innerHTML = `<div class="spectate"><div class="big">${esc(ctx.victimName)} is trying to escape the rent</div>
+        <div class="mid">${esc(sc.title)}</div><div class="small">Rent at stake: ${kr(ch.rent)} to ${esc(ctx.ownerName)}</div>
+        <img class="spec-char" src="assets/characters/${sc.character}_normal.png" alt="" onerror="this.remove()">
+        <div class="spinner">${sc.sprite}</div></div>`;
+    }
+  },
+
+  showResult(ch, ctx) {
+    if (!this.el || this.el.className === 'hidden') return;
+    const frame = this.el.querySelector('#frame'); if (!frame) return;
+    if (this.active && this.active.stop) this.active.stop();
+    const token = {}; this.active = token;
+    const win = ch.result === 'win';
+    const sc = SCENES[SQUARES[ch.idx].slug];
+    const face = 'assets/characters/' + sc.character + (win ? '_angry' : '_normal') + '.png';
+    frame.innerHTML = `<div class="result ${win ? 'win' : 'fail'}"><img class="res-char" src="${face}" alt="" onerror="this.remove()"><div class="big">${win ? 'ESCAPED!' : 'FAILED!'}</div>
+      <div class="mid">${esc(ctx.victimName)} ${win ? 'pays nothing. ' + esc(ctx.ownerName) + ' is furious.' : 'pays ' + kr(ch.rent) + ' to ' + esc(ctx.ownerName) + '.'}</div></div>`;
+    setTimeout(() => { if (this.active === token) this.close(); }, 2200);
+  },
+
+  // ---------- cutscene: deliberately cheap paper cutouts ----------
+  async cutscene(frame, sq, sc, ctx, token) {
+    const [bgUrl, chUrl, angryUrl] = await Promise.all([
+      probeImage('assets/backgrounds/' + sq.slug + '.png'),
+      probeImage('assets/characters/' + sc.character + '_normal.png'),
+      probeImage('assets/characters/' + sc.character + '_angry.png'),
+    ]);
+    const bg = bgUrl ? `background-image:url('${bgUrl}')` : `background:linear-gradient(180deg, ${sc.bg[0]}, ${sc.bg[1]})`;
+    const ch = chUrl ? `<img class="cut-char" src="${chUrl}" alt="">` : `<div class="cut-char emoji">${sc.emoji}</div>`;
+    frame.innerHTML = `<div class="cutscene" style="${bg}">
+        ${bgUrl ? '' : `<div class="cut-street">${esc(sq.name.toUpperCase())}</div><div class="cut-ground"></div>`}
+        <div class="cut-victim">${ctx.victimToken}<span>${esc(ctx.victimName)}</span></div>
+        ${ch}
+        <div class="cut-sub" id="sub"></div>
+        <div class="cut-title">${esc(sq.name)}</div>
+      </div>`;
+    const sub = frame.querySelector('#sub'); const img = frame.querySelector('img.cut-char');
+    for (let k = 0; k < sc.lines.length; k++) {
+      const line = sc.lines[k];
+      if (this.active !== token) return;
+      if (k === sc.lines.length - 1 && img && angryUrl) { img.src = angryUrl; img.classList.add('jolt'); }
+      sub.textContent = line; sub.classList.remove('pop'); void sub.offsetWidth; sub.classList.add('pop');
+      await sleep(Math.min(3600, 1300 + line.length * 32));
+    }
+  },
+
+  // ---------- minigames ----------
+  minigame(frame, sc, ch, token) {
+    return new Promise((resolve) => {
+      frame.innerHTML = `<div class="mg"><canvas width="${W}" height="${H}"></canvas>
+        <div class="mg-intro"><div class="big">${esc(sc.title)}</div><div class="mid">${esc(sc.hint)}</div><div class="cd">3</div></div></div>`;
+      const cv = frame.querySelector('canvas'); const intro = frame.querySelector('.mg-intro'); const cd = intro.querySelector('.cd');
+      let n = 3;
+      const tick = setInterval(() => {
+        if (this.active !== token) { clearInterval(tick); return; }
+        n--; if (n > 0) { cd.textContent = n; return; }
+        clearInterval(tick); intro.remove();
+        const game = MINIGAMES[ch.game](cv, { d: ch.difficulty, rand: mulberry32(ch.seed), sprite: sc.sprite, bg: sc.bg }, (ok) => {
+          game.stop(); resolve(ok);
+        });
+        token.stop = () => game.stop();
+      }, 800);
+      token.stop = () => clearInterval(tick);
+    });
+  },
+};
+
+// Shared loop + input helper for canvas minigames.
+function mgLoop(cv, update, draw) {
+  const g = cv.getContext('2d');
+  let last = performance.now(), raf = 0, alive = true;
+  const frame = (t) => { if (!alive) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; update(dt); if (alive) draw(g); raf = requestAnimationFrame(frame); };
+  raf = requestAnimationFrame(frame);
+  return () => { alive = false; cancelAnimationFrame(raf); };
+}
+function mgInput(cv, onPress) {
+  const key = (e) => { if (e.repeat) return; if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); onPress(); } };
+  const ptr = (e) => { e.preventDefault(); onPress(); };
+  window.addEventListener('keydown', key); cv.addEventListener('pointerdown', ptr);
+  return () => { window.removeEventListener('keydown', key); cv.removeEventListener('pointerdown', ptr); };
+}
+function hud(g, text, sub) {
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, 54);
+  g.fillStyle = '#fff'; g.font = 'bold 26px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillText(text, 18, 28);
+  if (sub) { g.textAlign = 'right'; g.fillText(sub, W - 18, 28); }
+}
+function bgFill(g, bg) { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]); return gr; }
+
+const MINIGAMES = {
+  // Stop an erratic needle inside a shrinking zone. Twice in a row.
+  timing(cv, o, done) {
+    const zoneW = 0.13 - o.d * 0.06, base = 0.9 + o.d * 1.2, need = 2, limit = 8;
+    let x = 0, dir = 1, t = 0, hits = 0, zone = 0.2 + o.rand() * 0.6, flash = 0, over = false, speedMul = 1;
+    const bgg = bgFill(cv.getContext('2d'), o.bg); const spr = emojiSprite(o.sprite, 64);
+    const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok), 700); };
+    const unIn = mgInput(cv, () => {
+      if (over) return;
+      if (Math.abs(x - zone) <= zoneW / 2) { hits++; flash = 0.25; speedMul *= 1.18; zone = 0.15 + o.rand() * 0.7; if (hits >= need) finish(true); }
+      else { flash = -0.4; finish(false); }
+    });
+    const stop = mgLoop(cv, (dt) => {
+      if (over) { flash *= 0.98; return; }
+      t += dt; if (t >= limit) return finish(false);
+      const wobble = 1 + 0.55 * Math.sin(t * 3.3) * Math.sin(t * 1.7 + 1);
+      x += dir * base * speedMul * wobble * dt;
+      if (x > 1) { x = 1; dir = -1; } if (x < 0) { x = 0; dir = 1; }
+      if (flash > 0) flash = Math.max(0, flash - dt);
+    }, (g) => {
+      g.fillStyle = bgg; g.fillRect(0, 0, W, H);
+      const bx = 80, by = 250, bw = W - 160, bh = 60;
+      g.fillStyle = '#222'; g.fillRect(bx - 6, by - 6, bw + 12, bh + 12);
+      g.fillStyle = '#8a2020'; g.fillRect(bx, by, bw, bh);
+      g.fillStyle = '#2fd14a'; g.fillRect(bx + (zone - zoneW / 2) * bw, by, zoneW * bw, bh);
+      const nx = bx + x * bw;
+      g.fillStyle = '#fff'; g.fillRect(nx - 4, by - 30, 8, bh + 60);
+      g.drawImage(spr, nx - spr.width / 2, by - 30 - spr.height);
+      if (flash) { g.fillStyle = flash > 0 ? 'rgba(80,255,120,.25)' : 'rgba(255,40,40,.35)'; g.fillRect(0, 0, W, H); }
+      hud(g, `Hits ${hits}/${need}`, (limit - t).toFixed(1) + 's');
+    });
+    return { stop: () => { stop(); unIn(); } };
+  },
+
+  // Survive falling junk.
+  dodge(cv, o, done) {
+    const dur = 7, spawnEvery = 0.26 - o.d * 0.15, fall = 300 + o.d * 360, R = 20, PR = 20, maxV = 460;
+    const p = { x: W / 2, y: H - 70 }; let tx = p.x, ty = p.y; const keys = {};
+    let t = 0, acc = 0, objs = [], over = false, hit = false;
+    const bgg = bgFill(cv.getContext('2d'), o.bg); const spr = emojiSprite(o.sprite, 40); const me = emojiSprite('😬', 50);
+    const rect = () => cv.getBoundingClientRect();
+    const mv = (e) => { const r = rect(); tx = (e.clientX - r.left) * W / r.width; ty = (e.clientY - r.top) * H / r.height; };
+    const kd = (e) => { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); };
+    const ku = (e) => { keys[e.code] = false; };
+    cv.addEventListener('pointermove', mv); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
+    const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok), 800); };
+    const stop = mgLoop(cv, (dt) => {
+      if (over) return;
+      t += dt; if (t >= dur) return finish(true);
+      if (keys.ArrowLeft || keys.KeyA) tx = p.x - 100; if (keys.ArrowRight || keys.KeyD) tx = p.x + 100;
+      if (keys.ArrowUp || keys.KeyW) ty = p.y - 100; if (keys.ArrowDown || keys.KeyS) ty = p.y + 100;
+      const dx = tx - p.x, dy = ty - p.y, dist = Math.hypot(dx, dy), step = Math.min(dist, maxV * dt);
+      if (dist > 0.5) { p.x += dx / dist * step; p.y += dy / dist * step; }
+      p.x = Math.max(PR, Math.min(W - PR, p.x)); p.y = Math.max(H * 0.45, Math.min(H - PR, p.y));
+      acc += dt;
+      const rate = spawnEvery * (1 - t / dur * 0.45);
+      while (acc >= rate) {
+        acc -= rate;
+        const aimed = o.rand() < 0.35;
+        const x = aimed ? p.x + (o.rand() - 0.5) * 120 : o.rand() * W;
+        objs.push({ x, y: -30, vx: (o.rand() - 0.5) * 140 * (0.5 + o.d), vy: fall * (0.7 + o.rand() * 0.6), r: o.rand() * 6 });
+      }
+      for (const b of objs) {
+        b.x += b.vx * dt; b.y += b.vy * dt; b.r += dt * 4;
+        if (Math.hypot(b.x - p.x, b.y - p.y) < R + PR - 6) { hit = true; finish(false); }
+      }
+      objs = objs.filter(b => b.y < H + 40);
+    }, (g) => {
+      g.fillStyle = bgg; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, H * 0.45, W, 2);
+      for (const b of objs) { g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.drawImage(spr, -spr.width / 2, -spr.height / 2); g.restore(); }
+      g.drawImage(me, p.x - me.width / 2, p.y - me.height / 2);
+      if (hit) { g.fillStyle = 'rgba(255,40,40,.35)'; g.fillRect(0, 0, W, H); }
+      hud(g, 'Survive!', Math.max(0, dur - t).toFixed(1) + 's');
+    });
+    return { stop: () => { stop(); cv.removeEventListener('pointermove', mv); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); } };
+  },
+
+  // Mash. No key-repeat cheating.
+  mash(cv, o, done) {
+    const dur = 4, need = Math.round(26 + o.d * 22);
+    let t = 0, n = 0, over = false, pulse = 0;
+    const bgg = bgFill(cv.getContext('2d'), o.bg); const spr = emojiSprite(o.sprite, 120);
+    const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok), 700); };
+    const unIn = mgInput(cv, () => { if (over) return; n++; pulse = 1; if (n >= need) finish(true); });
+    const stop = mgLoop(cv, (dt) => { if (over) return; t += dt; pulse = Math.max(0, pulse - dt * 8); if (t >= dur) finish(false); }, (g) => {
+      g.fillStyle = bgg; g.fillRect(0, 0, W, H);
+      const s = 1 + pulse * 0.25;
+      g.save(); g.translate(W / 2, H / 2 - 30); g.scale(s, s); g.rotate((o.rand() - 0.5) * pulse * 0.4); g.drawImage(spr, -spr.width / 2, -spr.height / 2); g.restore();
+      const bw = W - 200, f = Math.min(1, n / need);
+      g.fillStyle = '#222'; g.fillRect(94, H - 106, bw + 12, 52);
+      g.fillStyle = f >= 1 ? '#2fd14a' : '#e8a317'; g.fillRect(100, H - 100, bw * f, 40);
+      g.fillStyle = '#fff'; g.font = 'bold 28px system-ui'; g.textAlign = 'center'; g.fillText(n + ' / ' + need, W / 2, H - 80);
+      hud(g, 'MASH SPACE!', Math.max(0, dur - t).toFixed(1) + 's');
+    });
+    return { stop: () => { stop(); unIn(); } };
+  },
+
+  // React on GO. Fake-outs punish twitchy fingers.
+  reaction(cv, o, done) {
+    const limit = 300 - o.d * 120; // ms
+    const wait = 1.2 + o.rand() * 2.6;
+    const fakes = []; const nf = Math.floor(o.rand() * (1 + o.d * 3));
+    for (let i = 0; i < nf; i++) fakes.push(0.4 + o.rand() * (wait - 0.7));
+    let t = 0, state = 'wait', goAt = 0, over = false, msg = '', rt = 0;
+    const spr = emojiSprite(o.sprite, 140);
+    const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok), 1100); };
+    const unIn = mgInput(cv, () => {
+      if (over) return;
+      if (state !== 'go') { state = 'early'; msg = 'TOO EARLY, DUMBASS'; return finish(false); }
+      rt = performance.now() - goAt;
+      if (rt <= limit) { state = 'won'; msg = Math.round(rt) + ' ms. Nice.'; finish(true); }
+      else { state = 'slow'; msg = Math.round(rt) + ' ms. Needed ' + Math.round(limit) + '. Slow as fuck.'; finish(false); }
+    });
+    const stop = mgLoop(cv, (dt) => {
+      if (over) return;
+      t += dt;
+      if (state === 'wait' && t >= wait) { state = 'go'; goAt = performance.now(); }
+      if (state === 'go' && performance.now() - goAt > limit + 400) { state = 'slow'; msg = 'Too slow. Asleep?'; finish(false); }
+    }, (g) => {
+      const fake = state === 'wait' && fakes.some(f => t >= f && t < f + 0.22);
+      g.fillStyle = state === 'go' ? '#1fbf3a' : state === 'won' ? '#1f7f2a' : (state === 'early' || state === 'slow') ? '#8a1414' : fake ? '#d6b500' : '#30101a';
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 90px system-ui';
+      const label = state === 'go' ? 'NOW!' : state === 'wait' ? (fake ? 'NOT YET' : 'wait for it...') : msg;
+      if (state === 'go') g.drawImage(spr, W / 2 - spr.width / 2, 60);
+      g.font = state === 'wait' || state === 'go' ? 'bold 90px system-ui' : 'bold 46px system-ui';
+      g.fillText(label, W / 2, state === 'go' ? 380 : H / 2);
+      hud(g, 'Reaction test', 'Limit ' + Math.round(limit) + ' ms');
+    });
+    return { stop: () => { stop(); unIn(); } };
+  },
+};
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }

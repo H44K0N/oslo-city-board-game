@@ -1,0 +1,49 @@
+# Slumlord Oslo
+
+A crude browser board game for 2 to 8 friends (best with 4 to 7). Buy Oslo streets from Brugata up to Barcode, bleed your friends with rent, and escape paying by beating short, stupidly hard minigames. A robot narrator heckles everything that happens.
+
+## Play
+
+- **Online:** open the GitHub Pages link, type your name, press **Create room**, and send the invite link (or the 4-letter code) to your friends.
+- **Locally:** any static file server works, for example `python3 -m http.server 8000` in this folder, then open `http://localhost:8000`.
+- **Test alone:** create a room and press **+ Add bot** a few times. Or open `?local=1` in several tabs of the same browser to fake several players without internet.
+
+There is no build step and no server. Plain HTML, CSS and JavaScript, no dependencies to install. Multiplayer is peer-to-peer over WebRTC through PeerJS (`js/peerjs.min.js`, v1.5.5, vendored). The host's browser runs the rules; everyone else just sends actions. If the host closes the tab, the game pauses: the host can reopen the page and press **Resume your last game**, and the others reload the invite link.
+
+## Rules in short
+
+- Roll, move, buy the street you land on. Owning both streets in a colour doubles base rent and unlocks upgrades (up to 4 stars).
+- Land on someone else's street: you get a short cutscene for that street, then a 4 to 8 second minigame. Win and you pay nothing. Lose and you pay full rent. Pricier streets and higher upgrades make the minigame harder.
+- Pass Oslo S for 2000 kr. Anonymous Tips and the Liquor Store are random cards. Three doubles in a row or the Arrested corner sends you to the drunk tank.
+- Can't pay? Upgrades and streets are sold back to the bank automatically at half price. Still can't pay, you're bankrupt.
+- Last one standing wins, or the richest (cash plus property) when the time limit runs out.
+
+## Code map
+
+| File | What it does |
+| --- | --- |
+| `index.html` | Layout and all CSS |
+| `js/data.js` | **All content and balance**: board squares, prices, street groups, per-street cutscene lines and minigame skins, Tip and Liquor Store cards, `BALANCE` numbers |
+| `js/engine.js` | Game rules (host only): turns, buying, upgrades, rent challenge, money, bankruptcy, game over, bots |
+| `js/narrator.js` | Narrator lines (`LINES`), line picking (host), and voice playback (every client). Voice backend is swappable |
+| `js/scenes.js` | Cutscenes and the four minigame types (`MINIGAMES.timing`, `dodge`, `mash`, `reaction`) |
+| `js/net.js` | PeerJS transport and a BroadcastChannel transport for `?local=1` testing |
+| `js/app.js` | Lobby, rendering, token animation, wiring it all together |
+
+## Art
+
+- Characters: `assets/characters/<character>_normal.png` and `<character>_angry.png`, transparent background. The normal face shows first in the cutscene, the angry face on the last line, and on the result screen when the player escapes. Which character belongs to which street is the `character` field in `SCENES` in `js/data.js`.
+- Street backgrounds: `assets/backgrounds/<street-slug>.png`, 16:9. Until a file exists the cutscene uses a coloured gradient with the street name. Street slugs: `brugata`, `vaterland`, `gronland`, `toyen`, `storgata`, `torggata`, `thorvald-meyers`, `markveien`, `st-hanshaugen`, `bislett`, `majorstuen`, `frogner`, `karl-johan`, `aker-brygge`, `tjuvholmen`, `barcode`.
+- Missing files fall back to placeholders automatically, so you can add art one file at a time.
+
+## Changing things
+
+- **New narrator line:** add a string to the right list in `LINES` in `js/narrator.js`. `{p}` is the player, `{o}` the owner, `{s}` the street, `{a}` an amount, `{n}` a number, `{g}` a street group.
+- **New narrator trigger:** call `this.brain.line('yourKey', { p: ... }, prio)` from `js/engine.js` and add `yourKey` to `LINES`. Priority 2 and up cuts in front of queued chatter.
+- **Retheme a street's minigame:** edit its entry in `SCENES` (`game`, `title`, `hint`, `sprite`, `lines`).
+- **New minigame type:** add a function to `MINIGAMES` in `js/scenes.js` with the signature `(canvas, { d, rand, sprite, bg }, done) => ({ stop })`, where `d` is difficulty 0 to 1 and `done(true|false)` reports the result. Then set `game: 'yourType'` on a street in `SCENES`.
+- **Balance:** `BALANCE` and the prices in `js/data.js`. Minigame difficulty is computed in `_startChallenge` in `js/engine.js`.
+
+## Swapping in ElevenLabs
+
+`NarratorMouth` in `js/narrator.js` uses `WebSpeechVoice` (the browser's built-in robot voice). `ElevenLabsVoice` is a stub that POSTs `{ text }` to an endpoint and plays the audio it gets back. Don't put an API key in this repo or in the page; run a tiny proxy that holds the key and point `ElevenLabsVoice` at it, then change one line in `NarratorMouth`'s constructor.
