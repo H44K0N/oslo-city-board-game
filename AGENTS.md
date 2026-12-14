@@ -61,7 +61,7 @@ Several people, each with their own AI tool on their own machine, work here at t
 5. **Stay in your lane.** Only touch the files you claimed. Need another file that an active branch is changing? Make the smallest edit possible, in a different part of the file, and mention it on both PRs.
 6. **Hot files** (`js/data.js`, `js/engine.js`, `js/narrator.js`, `index.html`): add new entries at the end of a list or object, never reorder, reformat or rename existing ones. Put new functions at the end of the relevant section.
 7. **Finish fast.** Keep a PR small enough to review in five minutes and to merge the same day. Mark it "Ready for review" when done. If the Overlap bot comments, read it: the PR that is ready first merges first, the other merges `main` and resolves conflicts.
-8. **Nobody pushes to `main`**, humans and AIs alike. Everything lands through a pull request with a green Check and a review by someone other than the author. Don't merge your own PR.
+8. **Nobody pushes to `main`**, humans and AIs alike. Everything lands through a pull request with a green Check. You may merge your own PR when it only adds new files (art, a new `prototypes/` folder). If it changes existing files, get a review from someone else first.
 9. **No big files.** Keep every file under 5 MB and images under 1.5 MB. Don't commit zips, videos or source bundles: they bloat every clone forever. Put them in a GitHub release or a shared drive and link them.
 10. **Rules change through PRs too.** If you learn something every agent should know, add it to this file in your PR.
 
