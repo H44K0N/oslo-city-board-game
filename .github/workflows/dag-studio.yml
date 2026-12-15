@@ -2,17 +2,17 @@ name: Record the selected Due-Dag voice
 on:
   push:
     branches: [dag-studio-46]
-    paths: ['.github/workflows/dag-studio.yml', 'tools/dag-studio.py']
+    paths: ['.github/workflows/dag-studio.yml', 'tools/dag-record.py']
 permissions:
   contents: read
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 27
     strategy:
       fail-fast: false
       matrix:
-        take: [master, small, full, auction]
+        take: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
     env:
       HF_HUB_DISABLE_XET: '1'
       HF_HUB_DOWNLOAD_TIMEOUT: '180'
@@ -30,12 +30,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg sox > /dev/null
-          if [ "${{ matrix.take }}" = master ]; then pip install -q numpy soundfile; exit 0; fi
           pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q qwen-tts==0.1.1 'gradio<6' 'huggingface-hub<1' 'numpy<2.3' 'setuptools<81'
-      - name: Test character direction and voice continuity
-        run: python -u tools/dag-studio.py "${{ matrix.take }}"
-      - uses: actions/upload-artifact@v4
+      - name: Render English game clips
+        run: python -u tools/dag-record.py --out takes --parts 16 --part ${{ matrix.take }} 
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: audition-${{ matrix.take }}
           path: takes/*.mp3
@@ -53,12 +53,35 @@ jobs:
         with:
           pattern: audition-*
           merge-multiple: true
-          path: studio/
-      - name: Keep takes on audition branch only
+          path: assets/dag/
+      - name: Save audio to the staging branch
         run: |
-          test -n "$(find studio -maxdepth 1 -type f -name '*.mp3' -size +1k -size -300k -print -quit)"
+          test -n "$(find assets/dag -maxdepth 1 -type f -name '*.mp3' -size +1k -size -300k -print -quit)"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- studio/*.mp3
-          git diff --cached --quiet || git commit -m "Check the auction performance in new scenes"
+          git add -- assets/dag/*.mp3
+          git diff --cached --quiet || git commit -m "Save the recorded English lines for the selected character"
           git push origin HEAD:refs/heads/dag-studio-46
+  listen:
+    needs: record
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: audition-*
+          merge-multiple: true
+          path: takes/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Flag recordings that might need a second take
+        env:
+          HF_HUB_DISABLE_XET: '1'
+        run: |
+          pip install -q faster-whisper
+          python -u tools/dag-check.py

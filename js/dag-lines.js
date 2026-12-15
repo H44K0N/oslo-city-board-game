@@ -1,5 +1,5 @@
 'use strict';
-// The same script drives the recorded voice pack and on-device synthesis.
+// Fixed takes only. The renderer uses the same script and speech-only pronunciation.
 // Never look up a player-authored line on a server, even as a hash.
 const DAG_SAMPLES = [
   "Congratulations on the studio in Brugata. You'll be sharing the bathroom with me.",
@@ -44,14 +44,27 @@ const DAG_CUTS = {
   rent: ["I know that doormat. You’re in trouble.", "They’ve left a light on. That’s never good."],
   returnHome: ["Your own place. Try the key before you kick it in."]
 };
+const DAG_AWARDS = {
+  "Richest landlord": "All that rent. Still waiting on that radiator, are we?",
+  "Biggest bill": "For that money, I’d have kept the fucking building.",
+  "Rent dodger": "I’ve put the next invoice on the back of a tram.",
+  "Worst bid": "I was scratching my nose. Who were you bidding against?",
+  "Tank regular": "You’ve had more privacy in there than I’ve got at home.",
+  "Biggest comeback": "Oh. I’d already promised your flat to my nephew.",
+  "Most annoying": "I took the batteries out. I can still hear you.",
+  "Deal maker": "Lovely handshake. Check you’ve still got your watch.",
+  "Auction shark": "You can put your arm down. We’ve sold the chairs.",
+  "Deepest pockets": "That’s a decent deposit. On a parking space.",
+  "Key collector": "Don’t worry. I’ve kept a spare.",
+  "Early finish": "I’ve stood in longer queues for a hot dog."
+};
 const DagTape = (()=>{
   const reading = {
-    'Due-Dag':'Doo eh Daag','Oslo S':'Oslo Ess','Brugata':'Broogata','Vaterland':'Vahterland',
+    'Due-Dag':'Doo-eh Dahg','Oslo S':'Oslo Ess','Brugata':'Broogata','Vaterland':'Vahterland',
     'Grønland':'Grunland','Tøyen':'Tuh yen','Storgata':'Stoorgata','Torggata':'Torgata',
-    'Thorvald Meyers gate':'Torvald Myers gahteh','Markveien':'Mark-vye-en','Sofienberg':'Sofienberg',
-    'St. Hanshaugen':'Sankt Hahns how gun','Bislett':'Bislett','Majorstuen':'Mah yoor stoo en',
+    'Thorvald Meyers gate':'Torvald Myers gahteh','Markveien':'Markvayen','Sofienberg':'Sofienberg',
+    'St. Hanshaugen':'Sankt Hahns how gun','Bislett':'Bislett','Majorstuen':'Mayoorstuen',
     'Frogner':'Frogner','Karl Johan':'Karl Yohann','Aker Brygge':'Ahker Briggeh','Tjuvholmen':'Choov hol men',
-    'Haakon':'Hawkon','Nima':'Neema'
   };
   const names=new RegExp('\\b('+Object.keys(reading).join('|').replace(/\./g,'\\.')+')\\b','g');
   function spoken(text){
@@ -62,11 +75,11 @@ const DagTape = (()=>{
   const clips=new Map();
   for(const line of [...DAG_SAMPLES,...Object.values(DAG_STORIES.streets).flat(),
     ...Object.values(DAG_STORIES.events).flat().filter(x=>!x.includes('{')),
-    ...Object.values(DAG_CUTS).flat(),...new Set(SQUARES.map(q=>q.name+'.'))]){
+    ...Object.values(DAG_CUTS).flat(),...Object.values(DAG_AWARDS),...new Set(SQUARES.map(q=>q.name+'.'))]){
     if(clips.has(line))continue;
     let hash=2166136261;
     for(const c of line) hash=Math.imul(hash^c.charCodeAt(0),16777619);
     clips.set(line,(hash>>>0).toString(16).padStart(8,'0'));
   }
-  return {clips,spoken,voice:'bm_george',speed:1.035};
+  return {clips,spoken};
 })();
