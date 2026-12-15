@@ -64,6 +64,16 @@ function makeSound() {
       voice(t, hz * 1.006, length * .85, amp * .4);
     }
     switch (event) {
+      case 'paper':
+        voice(0, 1400, .2, .17, 'noise', 4200);
+        voice(.11, 2900, .19, .09, 'noise', 870);
+        voice(.23, 154, .09, .17, 'triangle', 60);
+        break;
+      case 'stamp':
+        voice(0, 196, .105, .27, 'triangle', 56);
+        voice(.015, 860, .088, .23, 'noise');
+        bell(.124, 831, .092, .3);
+        break;
       case 'roll':
         // The animation supplies impacts to match each die's flight.
         [0,.042,.081,.19,.24,.28].forEach((t,i) => {

@@ -242,7 +242,7 @@ const Market = (() => {
     const stamp=leader?seatName(leader)+(winning?' lead':' leads'):'No bids yet';
     const listDelta=q.price-a.bid;
     const ticket=winning?'<div class="mStats">'+
-      metric('Cash after',kr(me.money-a.bid))+metric('Rent',kr(q.baseRent*(completes?2:1)))+
+      metric('Cash after',kr(me.money-a.bid))+metric('Rent',kr(Finance.rate(s,q.idx,0,completes)))+
       metric(listDelta<0?'Over list':'Under list',kr(Math.abs(listDelta)),listDelta<0?'negative':'positive')+
       '</div><span>Stay in the lead to win the deed.</span>':
       me.bankrupt?'Spectating':'Next bid '+kr(a.min)+' · You have '+kr(me.money);
@@ -253,7 +253,7 @@ const Market = (() => {
     const options=[a.min,a.min+400,a.min+900].filter(n=>n<=me.money);
     content.innerHTML=
       '<div class="mDeed" style="--stripe:'+tint(q)+'"><small>'+esc(group(q))+'</small><h3>'+esc(q.name)+'</h3>'+
-      '<p>List '+kr(q.price)+' · '+(completes?'Pair rent ':'Rent ')+kr(q.baseRent*(completes?2:1))+'</p>'+
+      '<p>List '+kr(q.price)+' · '+(completes?'Pair rent ':'Rent ')+kr(Finance.rate(s,q.idx,0,completes))+'</p>'+
       '<p>'+(completes?'Completes your pair with ':'Pairs with ')+esc(pair.name)+'</p></div>'+
       '<div class="mHigh'+(winning?' winning':'')+(lastBid!==a.bid?' changed':'')+'" role="status">'+
       '<span>'+stamp+'</span><strong>'+kr(a.bid)+'</strong></div>'+
@@ -334,7 +334,7 @@ const Market = (() => {
       for (const action of actions) {
         if (action.type==='sellLevel') {
           const before=s.props[q.idx].level, after=before-1;
-          const next=q.baseRent*BALANCE.rentMult[after]*(!after && together?2:1);
+          const next=Finance.rate(s,q.idx,after,together);
           action.hint='Keep the deed. Rent '+kr(Finance.rent(s,q.idx))+' → '+kr(next)+'.';
         } else if (together && (!s.props[q.idx].mortgaged || action.type==='redeem')) {
           action.hint+=action.type==='redeem'?' Restores the pair.':' Breaks the pair with '+pair.name+'.';

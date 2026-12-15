@@ -4,6 +4,14 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
+## Desktop release 38
+
+- I separated ownership from street value. Each street keeps its colour when bought, upgraded, mortgaged, traded or sold. The owner portrait sits at the curb. Your own streets have a crown. Select a square to see its owner.
+- Press **H** or open **My deeds** to see your own hand. Buy a street, win an auction or trade to receive an illustrated deed. The card tracks rent actually received during your ownership. A sale or trade clears that counter. Cop Cousin passes appear beside your deeds.
+- I paired Majorstuen with Karl Johan, Aker Brygge with Tjuvholmen, and Frogner with Barcode. Frogner moved from 2,800 to 3,800 kr. Barcode stays at 4,000 kr. Everyone should open the same build and start a fresh room to use these new pairs.
+- The host now shuffles 21 Anonymous Tips and 8 Liquor Store cards separately. Each draw pauses the pawn for 4.2 seconds before the next move or decision. All players can read the same result. Five cards change rents for four subsequent rolls. The affected streets fly flags until the event runs out or another event replaces it.
+- I ran the card, economy and commentary checks. The economy simulation covered 100 matches and 13,983 rolls. The card checks cover all draws, two simulated seats, saving, expiry, mortgages, payment and ownership transfers. I rendered the city at street and map zoom with the canvas renderer. The local Edge runner exited before launch, so I could not run its browser suite.
+
 ## Desktop release 37
 
 Player review began at 02:30 Oslo time on 15 December 2026. The release uses original designs for this game, including its cartoon cutouts, 3D streets and dice.

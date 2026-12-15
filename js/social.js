@@ -91,7 +91,7 @@ const Social=(()=>{
    if(p.id!==App.myId&&!p.bankrupt&&(p.connected||p.bot)&&!s.players.find(x=>x.id===App.myId)?.bankrupt&&s.phase==='playing'){
     meta.append(button('Trade',()=>{closePanel();Market.tradeTo(p.id)},'turq small'))
    }
-   const grid=document.createElement('div');grid.className='portfolio';
+   const grid=document.createElement('div');grid.className='portfolio'+(p.id===App.myId?'':' publicRecord');
    for(const i of all){
     const q=SQUARES[i],pr=s.props[i],full=sameGroup(s,i,p.id);
     const b=button('',()=>{closePanel();inspectSquare(i)});
@@ -141,9 +141,10 @@ const Social=(()=>{
    for(let n=0;n<3;n++)fly(src?at(src):bank,dst?at(dst):bank,'kr',n)
   }
   for(const k of sales){
+   if(s.props[k].owner===App.myId)continue;
    const src=prev.props[k]?.owner,dst=s.props[k].owner;
    const find=pid=>[...$('heads').children].find(box=>box.dataset.id===pid);
-   if(find(dst))fly(find(src)?at({box:find(src)}):bank,at({box:find(dst)}),SQUARES[k].name,2,GROUPS[SQUARES[k].group-1].color)
+   if(find(dst))fly(find(src)?at({box:find(src)}):bank,at({box:find(dst)}),'◆',2,GROUPS[SQUARES[k].group-1].color)
   }
  }
  function fly(a,b,title,n,band){

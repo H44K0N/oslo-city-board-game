@@ -560,7 +560,7 @@ function drunkTank(e,i){
 function district(e,i,sq,owner,pr){
  if(sq.type==='jail')return drunkTank(e,i);
  if(sq.type==='street')frontage(e,i,sq,pr);
- if(pr?.level&&owner)improvement(e,i,pr.level,owner.color);
+ if(pr?.level&&owner)improvement(e,i,pr.level,GROUPS[sq.group-1].color);
  if(!i)return;
  const {quay,add,clamp,rand}=e;
  if(i<7){

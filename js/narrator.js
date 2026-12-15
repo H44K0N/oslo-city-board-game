@@ -216,7 +216,7 @@ class NarratorBrain {
     const prior = this.previous.get(p.id);
     const facts = {
       event: 'landing', square: sq.name, local: dagDistrict(sq)?.local, kind,
-      price: kind === 'start' ? (t.income ?? BALANCE.passStart) : sq.price || sq.amount || 0, rent: deed?.mortgaged ? 0 : deed ? game.rentFor(i) : sq.baseRent || 0,
+      price: kind === 'start' ? (t.income ?? BALANCE.passStart) : sq.price || sq.amount || 0, rent: deed?.mortgaged ? 0 : deed ? game.rentFor(i) : sq.group ? Finance.rate(s,i) : 0,
       level, building: sq.group ? ['plot', 'tent', 'house', 'apartments', 'hotel'][level] : undefined,
       completesSet: kind === 'sale' && s.props[partner?.idx]?.owner === p.id && !s.props[partner.idx].mortgaged,
       visits: s.lastLand[p.id + ':' + i] || 1, roll: s.dice[0] + s.dice[1],
@@ -250,12 +250,17 @@ class NarratorBrain {
         if (SQUARES[t.legs[0]?.to]?.type === 'gotojail') intro = 'Arrested! ' + intro;
         else if (t.legs.length === 1 && facts.doubles) intro = 'Three doubles! ' + intro;
         break;
-      case 'tip': case 'booze': detail = cardEffect(s.card?.text); break;
+      case 'tip': case 'booze': {
+        const c=s.card;
+        if(c?.title)intro=p.name+' draws '+c.title+'.';
+        detail = c?.action==='city' ? c.result.replace(' + ',' and ').replace('+50%', 'up fifty percent').replace('-50%', 'down fifty percent')+'.' : cardEffect(c?.text);
+        break;
+      }
       case 'start': detail = 'Collect ' + facts.price + (facts.price < BALANCE.passStart ? ' kr after loan repayment.' : ' kr.'); break;
       case 'bankrupt': detail = 'Bankrupt.'; break;
     }
-    if (s.card?.kind === 'tip' && t.legs.length > 1)
-      intro = 'An anonymous tip sends ' + p.name + ' to ' + sq.name + '.';
+    if (s.card && t.legs.length > 1)
+      intro = (s.card.kind==='tip'?'An anonymous tip sends ':'The liquor store sends ') + p.name + ' to ' + sq.name + '.';
     if (debtor) {
       const short = Math.max(0, s.debt.amount - debtor.money);
       detail = (debtor === p ? 'Owes ' : debtor.name + ' owes ') + s.debt.amount + ' kr.' +
@@ -268,10 +273,11 @@ class NarratorBrain {
 
     // Reactions have a hard deadline. The rules and the camera never wait for
     // model start-up, speech synthesis or a flaky connection.
-    const delay = Math.max(0, t.startedAt + t.duration - 150 - Date.now());
+    const singleDraw = t.drawMs && t.legs.length === 1;
+    const delay = Math.max(0, t.startedAt + (singleDraw ? t.drawAt + 520 : t.duration - 150) - Date.now());
     const ai = globalThis.window?.DagAI;
     let aside = '';
-    const allowAside = base.length <= 91 && !debtor && kind !== 'bankrupt';
+    const allowAside = !singleDraw && base.length <= 91 && !debtor && kind !== 'bankrupt';
     if (ai?.react && delay > 200 && allowAside) {
       const {signal} = this.request = new AbortController();
       Promise.resolve().then(() => ai.react(facts, signal)).then(result => {
