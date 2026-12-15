@@ -1,0 +1,114 @@
+/* The wardrobe is an isolated desktop dialog. The actor and all option
+   thumbnails share the canvas renderer used by the board. */
+#studio{
+ width:min(95vw,151dvh,1390px);
+ height:min(92dvh,62vw,855px);
+ min-width:710px;min-height:446px;
+ padding:0;border:4px solid var(--ink);background:var(--paper);color:var(--ink);
+ border-radius:23px;overflow:hidden;box-shadow:0 8px 0 var(--ink),6px 11px 0 #17152877;
+}
+#studio::backdrop{background:#141326b0;backdrop-filter:blur(5px)}
+#studio[open]{animation:stEnter .17s ease-out}
+@keyframes stEnter{from{transform:translateY(12px) rotate(-1.5deg) scale(.95);opacity:.35}}
+.stWindow{display:grid;grid-template-columns:42% 58%;height:100%}
+.stScene,.stControls{position:relative;container-type:size;min-width:0}
+.stScene{background:#49a3ac;border-right:4px solid var(--ink);overflow:hidden}
+.stScene .stBackdrop,#studioPreview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stScene .stBackdrop{stroke:none;stroke-width:0;stroke-linecap:round;stroke-linejoin:round}
+#studioPreview{cursor:grab;pointer-events:auto;touch-action:none;object-fit:contain;object-position:50% 77%}
+#studioPreview:active{cursor:grabbing}
+#studioTitle{
+ position:absolute;top:4.5%;width:100%;text-align:center;white-space:nowrap;
+ font:normal min(7.1cqh,10.1cqw)/1 var(--display);color:var(--paper);
+ transform:rotate(-3deg);text-transform:uppercase;letter-spacing:.02em;
+ paint-order:stroke fill;-webkit-text-stroke:.14em var(--ink);
+ text-shadow:0 .09em 0 var(--ink),.04em .13em 0 var(--ink);
+}
+#studioTitle em{font-style:normal;color:var(--accent)}
+#studio .stTurn{
+ position:absolute;top:47%;border-radius:50%;padding:0;
+ height:8cqh;width:8cqh;font-size:4cqh;box-shadow:0 3px var(--ink);
+}
+#studio .stTurn svg{stroke-width:3;width:1em;height:1em}
+#studioLeft{left:4%}
+#studioRight{right:4%}
+.stStageTools{
+ position:absolute;bottom:3.4%;left:0;width:100%;display:flex;justify-content:center;gap:2cqh;
+}
+.stStageTools button{
+ font-size:clamp(12px,2.35cqh,21px);width:38%;height:7.4cqh;
+ padding:.3em .5em;box-shadow:0 3px var(--ink);white-space:nowrap
+}
+#studioWalk[aria-pressed=true]{background:var(--sea)}
+#studio button:focus-visible{outline:3px solid #2163cb;outline-offset:2px}
+.stControls{display:grid;grid-template-rows:11% minmax(0,1fr) 13%;padding:4% 4.8%;gap:3%;isolation:isolate}
+.stTop,.stFooter,.stTabs{display:flex;align-items:center;gap:min(1.65cqw,2cqh)}
+.stTop{justify-content:space-between;gap:3.5cqw}
+.stTabs{flex:1}
+.stTabs button,#studioCancel{
+ height:9.35cqh;display:flex;align-items:center;font:3.75cqh/1 var(--display);
+ letter-spacing:.025em;gap:.35em;text-transform:uppercase;padding:0;
+ border-radius:12px;flex:1;background:#eee2c4;box-shadow:0 .54cqh var(--ink)
+}
+.stTabs button svg{width:1.05em;height:1.05em;stroke-width:2.15}
+.stTabs button[aria-pressed=true]{background:var(--accent);box-shadow:inset 0 -4px #e99427,0 .54cqh var(--ink);rotate:-1.5deg}
+#studioCancel{border-radius:50%;width:7.6cqh;height:7.6cqh;flex:none;background:#fffdf3;font-size:3cqh}
+#studioCancel:hover{background:#ff8b73}
+#studioChoices{
+ display:grid;grid-template-rows:minmax(0,1fr) 16cqh 16cqh;gap:2.5cqh;min-height:0;
+}
+#studioChoices[data-page=face]{grid-template-rows:1fr 1fr 16cqh}
+.stGroup{display:grid;grid-template-rows:5cqh minmax(0,1fr);min-height:0;gap:1.2cqh}
+.stGroup h3{
+ font:3.4cqh/1 var(--display);letter-spacing:.01em;text-transform:uppercase;
+ display:flex;justify-content:space-between;align-items:center;gap:1.7cqw
+}
+.stGroup h3:before{order:1;content:"";height:2px;background:#d2c4a2;flex:1}
+.stGroup h3 span{
+ order:2;font:800 clamp(12px,2.4cqh,20px)/1 'Trebuchet MS',Arial,sans-serif;
+ text-transform:none;color:#5d5145;letter-spacing:0
+}
+.stRow{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:1.55cqh 1.35cqw;align-items:center;min-height:0}
+.stRow button{
+ position:relative;display:grid;place-items:center;padding:0;
+ background:#eee2c4;border-radius:12px;
+ border:solid var(--ink) clamp(2px,.44cqh,3px);box-shadow:0 .38cqh 0 var(--ink)
+}
+.stRow button[aria-pressed=true]{background:var(--accent);box-shadow:inset 0 0 0 2px var(--paper),0 .45cqh var(--ink)}
+.stShapes .stRow{grid-auto-rows:minmax(0,1fr)}
+.stShapes button{height:100%;width:100%;overflow:hidden}
+.stShapes canvas{position:absolute;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.st-outfit button{padding-left:42%;font:normal 3.3cqh/1 var(--display);text-transform:uppercase}
+.st-outfit canvas{left:0;width:45%}
+.stShapes button[aria-pressed=true]:after{
+ content:"";position:absolute;right:3%;bottom:4%;width:13%;max-width:2.4cqh;aspect-ratio:1;
+ background:var(--sea);border-radius:50%;border:2px solid var(--ink)
+}
+.stColor .stRow{gap:1.05cqw;align-content:start}
+.stColor button{
+ width:100%;max-width:8.6cqh;aspect-ratio:1;border-radius:50%;
+ box-shadow:0 .34cqh 0 var(--ink);font-size:2.5cqh
+}
+#studio .stColor button{background:var(--tone)}
+#studio .stColor button:hover{transform:translateY(-2px) scale(1.08)}
+#studio .stColor button[aria-pressed=true]{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink);transform:rotate(-5deg)}
+.stColor svg{display:none}
+.stColor [aria-pressed=true] svg{
+ display:block;position:absolute;width:65%;height:65%;
+ stroke-width:4;stroke:white;filter:drop-shadow(1px 1px #191829) drop-shadow(-1px -1px #191829)
+}
+.stFooter{border-top:2px solid #cfbf9d;justify-content:space-between;padding-top:2.2cqh}
+.stFooter button{white-space:nowrap;font-size:clamp(12px,2.65cqh,23px);padding:.45em .66em;min-height:8.3cqh}
+#studioReset{padding-left:0;border:0;background:none;box-shadow:none;margin-right:auto}
+#studioReset:hover{color:#9d3e31}
+#studioSave{font-size:min(3.92cqh,4.38cqw);padding:.28em .7em .35em;min-height:9.6cqh;gap:.24em}
+#studioSave svg{width:1.03em;height:1.03em;stroke-width:3}
+@media(max-width:850px),(max-height:525px){
+ #studio .stFooter button:not(.primary) svg{display:none}
+ #studio .stShapes .stRow{gap:1.8cqh 1.3cqw}
+ #studio button{border-width:2px}
+}
+@media(prefers-reduced-motion:reduce){
+ #studio[open]{animation:none}
+ #studio button{transition:none}
+}

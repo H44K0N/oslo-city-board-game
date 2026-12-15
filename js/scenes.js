@@ -27,6 +27,23 @@ function probeImage(url) {
   return imgProbe.get(url);
 }
 
+// Spectators paint small, self-contained numeric snapshots. No remote markup,
+// image URLs, arbitrary drawing commands, input events or screen recordings.
+function validChallengeFrame(game, data) {
+  if (!Array.isArray(data) || data.length > 196) return false;
+  for (let i = 0; i < data.length; i++) {
+    if (!Number.isFinite(data[i]) || Math.abs(data[i]) > 10000) return false;
+  }
+  if (data.length === 1) return [1, 2, 3].includes(data[0]); // countdown
+  switch (game) {
+    case 'timing': return data.length === 5;
+    case 'dodge': return data.length >= 4 && (data.length - 4) % 3 === 0;
+    case 'mash': return data.length === 4;
+    case 'reaction': return data.length === 2 && Number.isInteger(data[0]) && data[0] >= 0 && data[0] <= 6;
+    default: return false;
+  }
+}
+
 const Stage = {
   el: null, active: null,
 
@@ -44,19 +61,63 @@ const Stage = {
     this.el.className = '';
     this.el.innerHTML = `<div class="stage-inner"><div class="stage-frame" id="frame"></div></div>`;
     const frame = this.el.querySelector('#frame');
-    const token = {}; this.active = token;
+    const token = { id: ch.id }; this.active = token;
+    const bot = App.S.players.find(p => p.id === ch.victim)?.bot;
+    if (!ctx.isVictim && !bot) this.spectate(frame, sq, sc, ch, ctx, token);
     await this.cutscene(frame, sq, sc, ctx, token);
-    if (this.active !== token) return;
+    if (this.active !== token || token.watching) return;
     if (ctx.isVictim) {
-      const ok = await this.minigame(frame, sc, ch, token);
+      const ok = await this.minigame(frame, sc, ch, ctx, token);
       if (this.active !== token) return;
       ctx.onResult(ok);
     } else {
-      frame.innerHTML = `<div class="spectate"><div class="big">${esc(ctx.victimName)} is trying to escape the rent</div>
-        <div class="mid">${esc(sc.title)}</div><div class="small">Rent at stake: ${kr(ch.rent)} to ${esc(ctx.ownerName)}</div>
+      frame.innerHTML = `<div class="spectate"><div class="big">${esc(ctx.victimName)} · ${esc(sq.name)}</div>
+        <div class="mid">${esc(sc.title)}</div><div class="small">${kr(ch.rent)} rent to ${esc(ctx.ownerName)}</div>
         <img class="spec-char" src="assets/characters/${sc.character}_normal.png" alt="" onerror="this.remove()">
-        <div class="spinner">${sc.sprite}</div></div>`;
+        <div class="mid">${bot ? 'Bot resolving rent…' : 'Waiting for the live attempt…'}</div></div>`;
     }
+  },
+
+  watchFrame(id, data) {
+    if (this.active?.id === id) this.active.watch?.(data);
+  },
+
+  spectate(frame, sq, sc, ch, ctx, token) {
+    // Attach the receiver before loading cutscene assets. On rejoin the next
+    // snapshot can immediately catch up, even if the local intro is unfinished.
+    let draw, g, timer;
+    const paused = document.createElement('div');
+    paused.className = 'mg-intro';
+    paused.textContent = 'Waiting for ' + ctx.victimName + ' to resume…';
+    token.stop = () => clearTimeout(timer);
+    token.watch = data => {
+      token.watching = true;
+      if (paused.isConnected) paused.remove();
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (this.active === token) frame.appendChild(paused); }, 2300);
+      if (data.length === 1) {
+        // A disconnected player may rejoin and restart the countdown.
+        draw = null;
+        frame.innerHTML = `<div class="mg-intro">
+          <div class="mid">Watching ${esc(ctx.victimName)} at ${esc(sq.name)}</div>
+          <div class="big">${esc(sc.title)}</div><div class="mid">${kr(ch.rent)} rent to ${esc(ctx.ownerName)}</div>
+          <div class="cd">${data[0]}</div></div>`;
+        return;
+      }
+      if (!draw) {
+        frame.innerHTML = `<div class="mg"><canvas data-live width="${W}" height="${H}" style="cursor:default"></canvas></div>`;
+        const cv = frame.querySelector('canvas');
+        cv.setAttribute('aria-label', 'Watching ' + ctx.victimName + ' at ' + sq.name);
+        g = cv.getContext('2d');
+        draw = MINIGAMES[ch.game](cv, { watch: true, d: ch.difficulty, rand: mulberry32(ch.seed), sprite: sc.sprite, bg: sc.bg });
+      }
+      draw(g, data);
+      g.save();
+      g.fillStyle = '#ffcd38'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = 'bold 21px system-ui';
+      g.fillText('● LIVE  ·  ' + ctx.victimName + '  ·  ' + sq.name + '  ·  ' + kr(ch.rent), W / 2, 28, 480);
+      g.restore();
+    };
   },
 
   showResult(ch, ctx) {
@@ -79,7 +140,7 @@ const Stage = {
       probeImage('assets/characters/' + sc.character + '_normal.png'),
       probeImage('assets/characters/' + sc.character + '_angry.png'),
     ]);
-    if (this.active !== token) return;
+    if (this.active !== token || token.watching) return;
     const bg = bgUrl ? `background-image:url('${bgUrl}')` : `background:linear-gradient(180deg, ${sc.bg[0]}, ${sc.bg[1]})`;
     const ch = chUrl ? `<img class="cut-char" src="${chUrl}" alt="">` : `<div class="cut-char emoji">${sc.emoji}</div>`;
     frame.innerHTML = `<div class="cutscene" style="${bg}">
@@ -91,11 +152,11 @@ const Stage = {
       </div>`;
     const portrait = frame.querySelector('.cut-victim canvas').getContext('2d');
     portrait.translate(160, 390); portrait.scale(1.85, 1.85);
-    drawActor(portrait, ctx.seat, { view: 'right3', mood: 'sad', color: ctx.color, time: 1 });
+    drawActor(portrait, ctx.seat, { view: 'right3', mood: 'sad', color: ctx.color, look: ctx.look, time: 1 });
     const sub = frame.querySelector('#sub'); const img = frame.querySelector('img.cut-char');
     for (let k = 0; k < sc.lines.length; k++) {
       const line = sc.lines[k];
-      if (this.active !== token) return;
+      if (this.active !== token || token.watching) return;
       if (k === sc.lines.length - 1 && img && angryUrl) { img.src = angryUrl; img.classList.add('jolt'); }
       sub.textContent = line; sub.classList.remove('pop'); void sub.offsetWidth; sub.classList.add('pop');
       await sleep(Math.min(3600, 1300 + line.length * 32));
@@ -103,17 +164,20 @@ const Stage = {
   },
 
   // ---------- minigames ----------
-  minigame(frame, sc, ch, token) {
+  minigame(frame, sc, ch, ctx, token) {
     return new Promise((resolve) => {
       frame.innerHTML = `<div class="mg"><canvas width="${W}" height="${H}"></canvas>
-        <div class="mg-intro"><div class="big">${esc(sc.title)}</div><div class="mid">${esc(sc.hint)}</div><div class="cd">3</div></div></div>`;
+        <div class="mg-intro"><div class="mid">${esc(SQUARES[ch.idx].name)} · Win to avoid paying ${esc(ctx.ownerName)} ${kr(ch.rent)}</div>
+          <div class="big">${esc(sc.title)}</div><div class="mid">${esc(sc.hint)}</div><div class="cd">3</div></div></div>`;
       const cv = frame.querySelector('canvas'); const intro = frame.querySelector('.mg-intro'); const cd = intro.querySelector('.cd');
       let n = 3;
+      const emit = data => roomSession.showAttempt(ch.id, data);
+      emit([n]);
       const tick = setInterval(() => {
         if (this.active !== token) { clearInterval(tick); return; }
-        n--; if (n > 0) { cd.textContent = n; return; }
+        n--; if (n > 0) { cd.textContent = n; emit([n]); return; }
         clearInterval(tick); intro.remove();
-        const game = MINIGAMES[ch.game](cv, { d: ch.difficulty, rand: mulberry32(ch.seed), sprite: sc.sprite, bg: sc.bg }, (ok) => {
+        const game = MINIGAMES[ch.game](cv, { d: ch.difficulty, rand: mulberry32(ch.seed), sprite: sc.sprite, bg: sc.bg, emit }, (ok) => {
           game.stop(); resolve(ok);
         });
         token.stop = () => game.stop();
@@ -124,10 +188,23 @@ const Stage = {
 };
 
 // Shared loop + input helper for canvas minigames.
-function mgLoop(cv, update, draw) {
+function mgLoop(cv, update, draw, snapshot, emit) {
   const g = cv.getContext('2d');
-  let last = performance.now(), raf = 0, alive = true;
-  const frame = (t) => { if (!alive) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; update(dt); if (alive) draw(g); raf = requestAnimationFrame(frame); };
+  let last = performance.now(), sent = -Infinity, raf = 0, alive = true;
+  const frame = t => {
+    if (!alive) return;
+    const dt = Math.max(0, Math.min(0.05, (t - last) / 1000));
+    last = t;
+    update(dt);
+    if (!alive) return;
+    const data = snapshot();
+    draw(g, data);
+    if (t - sent >= 49) {
+      sent = t;
+      emit?.(data);
+    }
+    raf = requestAnimationFrame(frame);
+  };
   raf = requestAnimationFrame(frame);
   return () => { alive = false; cancelAnimationFrame(raf); };
 }
@@ -151,6 +228,7 @@ const MINIGAMES = {
     const zoneW = 0.13 - o.d * 0.06, base = 0.9 + o.d * 1.2, need = 2, limit = 8;
     let x = 0, dir = 1, t = 0, hits = 0, zone = 0.2 + o.rand() * 0.6, flash = 0, over = false, speedMul = 1;
     const bgg = bgFill(cv.getContext('2d'), o.bg); const spr = emojiSprite(o.sprite, 64);
+    if (o.watch) return paint;
     const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok), 700); };
     const unIn = mgInput(cv, () => {
       if (over) return;
@@ -164,7 +242,8 @@ const MINIGAMES = {
       x += dir * base * speedMul * wobble * dt;
       if (x > 1) { x = 1; dir = -1; } if (x < 0) { x = 0; dir = 1; }
       if (flash > 0) flash = Math.max(0, flash - dt);
-    }, (g) => {
+    }, paint, () => [x, zone, t, hits, flash], o.emit);
+    function paint(g, [x, zone, t, hits, flash]) {
       g.fillStyle = bgg; g.fillRect(0, 0, W, H);
       const bx = 80, by = 250, bw = W - 160, bh = 60;
       g.fillStyle = '#222'; g.fillRect(bx - 6, by - 6, bw + 12, bh + 12);
@@ -175,7 +254,7 @@ const MINIGAMES = {
       g.drawImage(spr, nx - spr.width / 2, by - 30 - spr.height);
       if (flash) { g.fillStyle = flash > 0 ? 'rgba(80,255,120,.25)' : 'rgba(255,40,40,.35)'; g.fillRect(0, 0, W, H); }
       hud(g, `Hits ${hits}/${need}`, (limit - t).toFixed(1) + 's');
-    });
+    }
     return { stop: () => { stop(); unIn(); } };
   },
 
@@ -185,6 +264,7 @@ const MINIGAMES = {
     const p = { x: W / 2, y: H - 70 }; let tx = p.x, ty = p.y; const keys = {};
     let t = 0, acc = 0, objs = [], over = false, hit = false;
     const bgg = bgFill(cv.getContext('2d'), o.bg); const spr = emojiSprite(o.sprite, 40); const me = emojiSprite('😬', 50);
+    if (o.watch) return paint;
     const rect = () => cv.getBoundingClientRect();
     const mv = (e) => { const r = rect(); tx = (e.clientX - r.left) * W / r.width; ty = (e.clientY - r.top) * H / r.height; };
     const kd = (e) => { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); };
@@ -212,14 +292,23 @@ const MINIGAMES = {
         if (Math.hypot(b.x - p.x, b.y - p.y) < R + PR - 6) { hit = true; finish(false); }
       }
       objs = objs.filter(b => b.y < H + 40);
-    }, (g) => {
+    }, paint, () => {
+      const data = [t, p.x, p.y, Number(hit)];
+      for (const b of objs) data.push(Math.round(b.x), Math.round(b.y), b.r);
+      return data;
+    }, o.emit);
+    function paint(g, data) {
+      const [t, x, y, hit] = data;
       g.fillStyle = bgg; g.fillRect(0, 0, W, H);
       g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, H * 0.45, W, 2);
-      for (const b of objs) { g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.drawImage(spr, -spr.width / 2, -spr.height / 2); g.restore(); }
-      g.drawImage(me, p.x - me.width / 2, p.y - me.height / 2);
+      for (let i = 4; i < data.length; i += 3) {
+        g.save(); g.translate(data[i], data[i + 1]); g.rotate(data[i + 2]);
+        g.drawImage(spr, -spr.width / 2, -spr.height / 2); g.restore();
+      }
+      g.drawImage(me, x - me.width / 2, y - me.height / 2);
       if (hit) { g.fillStyle = 'rgba(255,40,40,.35)'; g.fillRect(0, 0, W, H); }
       hud(g, 'Survive!', Math.max(0, dur - t).toFixed(1) + 's');
-    });
+    }
     return { stop: () => { stop(); cv.removeEventListener('pointermove', mv); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); } };
   },
 
@@ -228,18 +317,24 @@ const MINIGAMES = {
     const dur = 4, need = Math.round(26 + o.d * 22);
     let t = 0, n = 0, over = false, pulse = 0;
     const bgg = bgFill(cv.getContext('2d'), o.bg); const spr = emojiSprite(o.sprite, 120);
+    if (o.watch) return paint;
     const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok), 700); };
     const unIn = mgInput(cv, () => { if (over) return; n++; pulse = 1; if (n >= need) finish(true); });
-    const stop = mgLoop(cv, (dt) => { if (over) return; t += dt; pulse = Math.max(0, pulse - dt * 8); if (t >= dur) finish(false); }, (g) => {
+    const stop = mgLoop(cv, (dt) => {
+      if (over) return;
+      t += dt; pulse = Math.max(0, pulse - dt * 8);
+      if (t >= dur) finish(false);
+    }, paint, () => [t, n, pulse, (o.rand() - 0.5) * pulse * 0.4], o.emit);
+    function paint(g, [t, n, pulse, angle]) {
       g.fillStyle = bgg; g.fillRect(0, 0, W, H);
       const s = 1 + pulse * 0.25;
-      g.save(); g.translate(W / 2, H / 2 - 30); g.scale(s, s); g.rotate((o.rand() - 0.5) * pulse * 0.4); g.drawImage(spr, -spr.width / 2, -spr.height / 2); g.restore();
+      g.save(); g.translate(W / 2, H / 2 - 30); g.scale(s, s); g.rotate(angle); g.drawImage(spr, -spr.width / 2, -spr.height / 2); g.restore();
       const bw = W - 200, f = Math.min(1, n / need);
       g.fillStyle = '#222'; g.fillRect(94, H - 106, bw + 12, 52);
       g.fillStyle = f >= 1 ? '#2fd14a' : '#e8a317'; g.fillRect(100, H - 100, bw * f, 40);
-      g.fillStyle = '#fff'; g.font = 'bold 28px system-ui'; g.textAlign = 'center'; g.fillText(n + ' / ' + need, W / 2, H - 80);
-      hud(g, 'MASH SPACE!', Math.max(0, dur - t).toFixed(1) + 's');
-    });
+      g.fillStyle = '#fff'; g.font = 'bold 28px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n + ' / ' + need, W / 2, H - 80);
+      hud(g, o.watch ? 'Mash' : 'MASH SPACE!', Math.max(0, dur - t).toFixed(1) + 's');
+    }
     return { stop: () => { stop(); unIn(); } };
   },
 
@@ -249,32 +344,39 @@ const MINIGAMES = {
     const wait = 1.2 + o.rand() * 2.6;
     const fakes = []; const nf = Math.floor(o.rand() * (1 + o.d * 3));
     for (let i = 0; i < nf; i++) fakes.push(0.4 + o.rand() * (wait - 0.7));
-    let t = 0, state = 'wait', goAt = 0, over = false, msg = '', rt = 0;
+    const states = ['wait', 'fake', 'go', 'early', 'won', 'slow', 'timeout'];
+    let t = 0, state = 'wait', goAt = 0, over = false, rt = 0;
     const spr = emojiSprite(o.sprite, 140);
+    if (o.watch) return paint;
     const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok), 1100); };
     const unIn = mgInput(cv, () => {
       if (over) return;
-      if (state !== 'go') { state = 'early'; msg = 'TOO EARLY, DUMBASS'; return finish(false); }
+      if (state !== 'go') { state = 'early'; return finish(false); }
       rt = performance.now() - goAt;
-      if (rt <= limit) { state = 'won'; msg = Math.round(rt) + ' ms. Nice.'; finish(true); }
-      else { state = 'slow'; msg = Math.round(rt) + ' ms. Needed ' + Math.round(limit) + '. Slow as fuck.'; finish(false); }
+      state = rt <= limit ? 'won' : 'slow';
+      finish(rt <= limit);
     });
     const stop = mgLoop(cv, (dt) => {
       if (over) return;
       t += dt;
       if (state === 'wait' && t >= wait) { state = 'go'; goAt = performance.now(); }
-      if (state === 'go' && performance.now() - goAt > limit + 400) { state = 'slow'; msg = 'Too slow. Asleep?'; finish(false); }
-    }, (g) => {
+      if (state === 'go' && performance.now() - goAt > limit + 400) { state = 'timeout'; finish(false); }
+    }, paint, () => {
       const fake = state === 'wait' && fakes.some(f => t >= f && t < f + 0.22);
-      g.fillStyle = state === 'go' ? '#1fbf3a' : state === 'won' ? '#1f7f2a' : (state === 'early' || state === 'slow') ? '#8a1414' : fake ? '#d6b500' : '#30101a';
+      return [states.indexOf(fake ? 'fake' : state), Math.round(rt)];
+    }, o.emit);
+    function paint(g, [index, ms]) {
+      const state = states[index];
+      g.fillStyle = ['#30101a', '#d6b500', '#1fbf3a', '#8a1414', '#1f7f2a', '#8a1414', '#8a1414'][index];
       g.fillRect(0, 0, W, H);
-      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 90px system-ui';
-      const label = state === 'go' ? 'NOW!' : state === 'wait' ? (fake ? 'NOT YET' : 'wait for it...') : msg;
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const label = ['wait for it...', 'NOT YET', 'NOW!', 'TOO EARLY, DUMBASS', ms + ' ms. Nice.',
+        ms + ' ms. Needed ' + Math.round(limit) + '. Slow as fuck.', 'Too slow. Asleep?'][index];
       if (state === 'go') g.drawImage(spr, W / 2 - spr.width / 2, 60);
-      g.font = state === 'wait' || state === 'go' ? 'bold 90px system-ui' : 'bold 46px system-ui';
+      g.font = index <= 2 ? 'bold 90px system-ui' : 'bold 46px system-ui';
       g.fillText(label, W / 2, state === 'go' ? 380 : H / 2);
       hud(g, 'Reaction test', 'Limit ' + Math.round(limit) + ' ms');
-    });
+    }
     return { stop: () => { stop(); unIn(); } };
   },
 };

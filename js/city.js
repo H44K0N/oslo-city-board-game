@@ -22,23 +22,47 @@ function size(){
   canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineJoin='round';ctx.lineCap='round';
 }
-const at=(u,r=R,h=0,dx=0)=>[sin(u*sector)*r+cos(u*sector)*dx,cos(u*sector)*r-sin(u*sector)*dx,h];
-// Radius 23 in the original 15-space model corresponds to this ring's centre line.
+// The road follows four straight blocks joined by a quarter turn at each corner.
+// A local frame is shared by pavement, signs, tracks, vehicles, shops and actors.
+const STEP=9.6, SIDE=N/4, HALF=(SIDE-1)*STEP/2, BEND=STEP*.60, EDGE=HALF+BEND;
+function road(u){
+ const k=Math.floor((u+.5)/SIDE),v=u-k*SIDE,axis=k*Math.PI/2;
+ let x=(v-SIDE*.5)*STEP,z=EDGE,a=axis;
+ if(v<.5){
+  const bend=(v-.5)*Math.PI/2;
+  a+=bend;x=-HALF+BEND*sin(bend);z=HALF+BEND*cos(bend)
+ }
+ const c=cos(axis),s=sin(axis);
+ return {x:x*c+z*s,z:z*c-x*s,c:cos(a),s:sin(a),a}
+}
+const at=(u,r=R,h=0,dx=0)=>{
+ const t=road(u),d=r-R;
+ return [t.x+t.s*d+t.c*dx,t.z+t.c*d-t.s*dx,h]
+};
 const quay=(u,r,y,dx)=>at(u,R-23+r,y,dx);
 const rand=i=>{let k=sin(i*762.4863+1.22)*4138.472;return k-Math.floor(k)};
+const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
+let previousMap=0,orbit=0;
 function aim(v){
- const f=Math.min(H*1.16,W*1.12),m=camAmount;
- const u=v.u??0,base=u*sector+(v.off??.25),target=v.mapYaw??0;
- const yaw=mix(base,target+Math.round((base-target)/TAU)*TAU,m);
- const pitch=mix(clamp(v.pitch??.35,.02,1.55),1.40,m);
- const fit=Math.max(1,Math.min(H*.746,W*(W<H?.76:.86)));
- const dist=mix(v.dist??10.2,2*f*(R+10)/fit,m);
- const [x,z]=at(u,mix(v.r??R,0,m));
+ const m=camAmount,pan=ease((m-.31)/.69),flatten=ease((m-.48)/.52);
+ const u=v.u??0,base=road(u).a+(v.off??.25),target=v.mapYaw??0;
+ // Keep a continuous rotation while travelling past the opposite side.
+ if(m<=.31||previousMap>=.999||!cam)orbit=Math.round((base-target)/TAU)*TAU;
+ const yaw=mix(base,target+orbit,pan);
+ previousMap=m;
+ const pitch=mix(clamp(v.pitch??.35,.02,1.55),1.314,1-(1-m)**1.7);
+ const wide=Math.min(W*.809,H*1.61),high=H*.696;
+ const f=Math.min(H*1.16,W*1.12)*(1+1.18*flatten);
+ // Make the overview fill a desktop viewport, leaving the top and bottom for the HUD.
+ const fit=(Math.abs(cos(target))+Math.abs(sin(target)));
+ const dist=mix(v.dist??10.2,8*STEP*fit*f/high,Math.pow(m,1.8));
+ const p=at(u,v.r??R),x=p[0]*(1-pan),z=p[1]*(1-pan);
  const c=cos(yaw),s=sin(yaw),a=cos(pitch),b=sin(pitch);
- midY=H*mix(.49,W<H?.485:.467,m);
- xf=mix(1,clamp(W/H*.77,1,1.42),m);
+ midY=H*mix(.49,.456,m);
+ xf=mix(1,Math.max(.78,wide/high),flatten);
  cam={x:x-dist*a*s,z:z-dist*a*c,y:(v.h??1.25)*(1-m)+dist*b,c,s,a,b,f,pitch,yaw,dist};
 }
+
 function cameraPoint(p){
  let x=p[0]-cam.x,z=p[1]-cam.z,y=p[2]-cam.y,d=x*cam.s+z*cam.c;
  return [x*cam.c-z*cam.s,-y*cam.a-d*cam.b,d*cam.a-y*cam.b]
@@ -75,7 +99,7 @@ function roundBox(x,y,w,h,r,col,edge=ink,l=2.5){
  if(edge){ctx.lineWidth=l;ctx.strokeStyle=edge;ctx.stroke()}
 }
 function label(str,x,y,sz,col=ink,outline=null,l=3,limit=1000){
- ctx.font='800 '+sz+'px Impact, "Arial Black", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=col;
+ ctx.font=sz<=22?'800 '+sz+'px Arial, sans-serif':sz+'px Impact, "Arial Black", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=col;
  if(outline){ctx.lineWidth=l;ctx.strokeStyle=outline;ctx.strokeText(str,x,y,limit)}
  ctx.fillText(str,x,y,limit)
 }
@@ -117,26 +141,54 @@ function drawSky(){
   ctx.fillStyle='#fff3c4';for(let j=1;j<4;j++)ctx.fillRect(x+j*cam.f*.014,y+6,cam.f*.006,cam.f*.01)
  }
 }
-function floorText(u,r,text,wide,tall,color){
- let a=screen(quay(u,r)),b=screen(quay(u,r,0,1)),d=screen(quay(u,r-1));
+function floorText(u,r,text,wide,tall,color,offset=0){
+ let a=screen(quay(u,r,0,offset)),b=screen(quay(u,r,0,offset+1)),d=screen(quay(u,r-1,0,offset));
  if(a[2]<1||a[0]<-W||a[0]>W*2||a[1]<0||a[1]>H*1.3)return;
  ctx.save();ctx.transform((b[0]-a[0])*.01,(b[1]-a[1])*.01,(d[0]-a[0])*.01,(d[1]-a[1])*.01,a[0],a[1]);label(text,0,0,tall*100,color,null,0,wide*100);ctx.restore()
 }
 
-function ground(s,focusSquare) {
- for (let i=0;i<N;i++) {
-  let lo=i-.5,hi=i+.5;
-  poly([[0,0,-.28],quay(lo,20,-.28),quay(i,20,-.28),quay(hi,20,-.28)],'#57baca','#57baca',2);
-  patch(lo-.002,hi+.002,18.5,40,'#dec49b','#dec49b',2);
+function streetInfo(i,s){
+ const q=SQUARES[i],pr=s.props?.[i],owner=pr&&s.players.find(p=>p.id===pr.owner);
+ const level=pr?.level||0;
+ const pair=owner&&!level&&SQUARES.every(k=>k.group!==q.group||s.props[k.idx]?.owner===owner.id);
+ const rent=q.baseRent*BALANCE.rentMult[level]*(pair?2:1);
+ return {q,pr,owner,level,accent:owner?.color||stripe[i],rent:q.group?'RENT '+rent+' kr':null}
+}
+const lightInk=c=>parseInt(c.slice(1,3),16)*.3+parseInt(c.slice(3,5),16)*.59+parseInt(c.slice(5,7),16)*.11>143?ink:paper;
+function environment(){
+ return {ctx,cam,poly,patch,screen,add,quay,at,prop,ink,paper,yellow,shape,label,ellipse,roundBox,clamp,mix,rand,tm,camAmount,N,R}
+}
+let env;
+function ground(s,focusSquare){
+ poly([[-EDGE,-EDGE,-.28],[EDGE,-EDGE,-.28],[EDGE,EDGE,-.28],[-EDGE,EDGE,-.28]],'#58b9c6','#58b9c6',2);
+ for(let i=0;i<N;i++)patch(i-.502,i+.502,18.5,52,'#cfb78f','#cfb78f',2);
+ // Reflections break up the open harbour water behind the inner city.
+ for(let i=0;i<100;i++){
+  let x=rand(i*3)*57-28.5,z=rand(i*6+1)*57-28.5,d=.26+rand(i+9)*.5;
+  if(Math.abs(x)<22&&Math.abs(z)<22)continue;
+  x+=sin(tm*.61+i)*.67;
+  poly([[x-d,z,-.17],[x+d,z,-.16]],null,i%2?'#96e1dc':'#3ba2b9',1.5)
  }
  for (let i=0;i<N;i++) {
-  let a=i-.5,b=i+.5,q=SQUARES[i],pt=cameraPoint(at(i));
-  // Avoid rebuilding the back of the board on foot.
-  if (pt[2]<-18 || Math.abs(pt[0]) > 15 + (pt[2]+15)*W/(2*cam.f*xf)) continue;
-  let near=camAmount<.62&&pt[2]<40;
+  let a=i-.5,b=i+.5,q=SQUARES[i],pt=cameraPoint(at(i)),corner=!(i%SIDE);
+  if (pt[2]<-18 || Math.abs(pt[0]) > 18 + (pt[2]+18)*W/(2*cam.f*xf)) continue;
+  let near=camAmount<.62&&pt[2]<51;
+  if(camAmount>.22){
+   patch(a,b,35,50,'#c8b5a1','#aa9689',1);
+   patch(a,b,36.32,39.18,'#858693','#4e4856',1.3);
+   for(let j=0;j<3;j++){
+    const x=a+j/3;
+    patch(x+.03,x+.205,37.69,37.84,'#ecddad',null,0,0,1);
+    const begin=39.82+rand(i*71+j)*.66,end=begin+3.5+rand(i+j)*2.5;
+    const c=['#8d6558','#7a7775','#873c36','#705c69','#768796','#6e676f'][Math.floor(rand(i+j*22)*6)];
+    patch(x+.003,x+.325,begin,end,c,ink,1,0,corner?3:1);
+    patch(x+.003,x+.325,begin,(begin+end)/2,'#f4c68946',ink,.7,0,corner?3:1);
+    patch(x+.065,x+.159,begin+.34,begin+.93,'#94949d',ink,.8,0,1)
+   }
+  }
   patch(a,b,18.65,19.42,'#b29278',ink,1.2);
   patch(a,b,19.42,20,'#f4d5aa',ink,1);
-  patch(a,b,25.9,30.3,'#8e91a3','#555569');
+  patch(a,b,25.9,30.3,'#898999','#545363');
   if (q.type==='start'||q.slug==='aker-brygge'||q.slug==='tjuvholmen') {
    patch(i+.012,b,29.4,40,'#62c9de',ink,1.5);
    if (near) for(let k=0;k<17;k++){
@@ -145,43 +197,51 @@ function ground(s,focusSquare) {
    }
   }
   if(q.type==='park'||q.slug==='st-hanshaugen'||q.slug==='toyen')
-    patch(a,b,30.34,40,'#99ca5e','#5b9254',1);
-  for(let r of [26.55,28.13])patch(a,b,r,r+.13,'#dbd9da','#474050',near?1:.45);
-  for(let k=0;k<6;k++){
+    patch(a,b,30.34,50,'#99ca5e','#5b9254',1);
+  for(let r of [26.55,28.13])patch(a,b,r,r+.13,'#dbd9da','#474050',near?1:.45,0,corner?12:1);
+  if(near)for(let k=0;k<6;k++){
    let u=a+k/6;
-   if(near){
-    patch(u,u+.075,29.03,29.11,'#ffecad',null,0,0,1);
-    poly([quay(u,30.3),quay(u,32)],null,'#b79579',1);
-   }
-   let rr=R-5.8-(R-8)*rand(i*77+k),v=u+.08*sin(tm*.23+i+k);
-   poly([at(v,rr,-.22,-.35),at(v,rr,-.22,.35)],null,'#9ee9e3',2)
+   patch(u,u+.075,29.03,29.11,'#ffecad',null,0,0,1);
+   poly([quay(u,30.3),quay(u,32)],null,'#b79579',1);
   }
-  const active=i===focusSquare,accent=stripe[i],pr=s.props?.[i];
-  const owner=pr&&s.players.find(p=>p.id===pr.owner);
+  const active=i===focusSquare,start=q.type==='start',{accent,owner,rent}=streetInfo(i,s);
   patch(a,b,20,25.9,'#51495d',ink,1.8);
-  patch(a+.012,b-.012,20.21,25.85,active?'#ffe9a9':(q.group?'#f2ddb8':'#f5e7c9'),ink,near?2.4:1.4);
-  patch(a+.012,b-.012,20.21,21.52,accent,ink,near?2:1.1);
-  patch(a+.017,b-.017,owner?25.22:25.54,25.84,owner?.color||accent,ink,1.45);
-  if(active){patch(a+.03,b-.03,21.68,25.35,null,'#f8a433',near?3:2)}
+  patch(a+.012,b-.012,20.21,25.85,start?'#8bedd4':active?'#ffe9a9':q.group?'#ead6b4':'#f5e7c9',ink,near?2.4:1.4);
+  if(owner){
+   patch(a+.02,b-.02,20.3,25.84,accent+'59',accent,near?5:2);
+   patch(a+.024,b-.024,20.48,25.54,null,ink,1)
+  }
+  patch(a+.012,b-.012,20.21,21.76,accent,ink,near?2:1.1);
+  patch(a+.017,b-.017,owner?25.22:25.54,25.84,accent,ink,1.45);
+  if(active)patch(a+.03,b-.03,21.88,25.35,null,'#f8a433',near?3:2);
   if(near){
-   floorText(i,20.85,q.name.toUpperCase(),7.7,.96,q.group&&![4,5].includes(q.group)?paper:ink);
-   if(owner&&pr.level){
-    for(let j=0;j<pr.level;j++){
-     let u=i+.092*(j-(pr.level-1)*.5);
-     patch(u-.036,u+.036,25.32,25.76,yellow,ink,1)
+   const fg=lightInk(accent);
+   if(corner){
+    poly([quay(i,20.34,0,-2.71),quay(i,20.34,0,2.71),quay(i,21.77,0,2.71),quay(i,21.77,0,-2.71)],accent,ink,1.7);
+    floorText(i,21.08,start?'START  /  OSLO S':q.name.toUpperCase(),4.9,.93,fg)
+   }else if(rent){
+    patch(i+.119,i+.47,20.33,21.61,ink,ink,1);
+    floorText(i,20.98,q.name.toUpperCase(),5.15,1.08,fg,-1.69);
+    floorText(i,20.98,rent,2.94,.74,paper,2.81)
+   }else floorText(i,20.98,q.name.toUpperCase(),8.35,1.02,fg);
+   if(start){
+    for(let k=0;k<8;k++)for(let j=0;j<2;j++){
+     const r=22.04+k*.412;
+     patch(i+.224+j*.037,i+.261+j*.037,r,r+.413,(k+j)%2?paper:ink)
     }
    }
    for(let j of [-1,1]){
-    let p=i+j*.396;
-    poly([quay(p-.048,22.58),quay(p+.011,22.58),quay(p+.063,23.13),quay(p+.011,23.68),quay(p-.048,23.68),quay(p+.004,23.13)],active?'#ea852e':'#ba9767',null);
+    let p=i+j*.394;
+    poly([quay(p-.048,22.58),quay(p+.011,22.58),quay(p+.063,23.13),quay(p+.011,23.68),quay(p-.048,23.68),quay(p+.004,23.13)],active?'#ea852e':'#ab885f',null);
    }
-   for(let j=0;j<10;j++){
+   if(i<18)for(let j=0;j<(i<7?18:7);j++){
     let k=i*666+j*19,u=i+rand(k)*.79-.395,r=21.85+rand(k+1)*3.28;
     poly([quay(u,r),quay(u+.015*rand(k+2),r+.012)],null,'#865d3c55',1.35)
    }
   }
  }
 }
+
 const propSizes={pigeon:[180,190],eagle:[175,200],scooter:[145,120],tram:[575,210],tree:[160,250],lamp:[90,245],fruit:[235,190],yacht:[325,160]};
 const cached={};
 function propImg(kind){
@@ -196,14 +256,58 @@ function add(p,fn,margin=6,priority=0){
  let [x,y,d]=project(q);if(y<-120||y>H+cam.f*margin/d)return;
  queue.push({d:d+priority,fn:()=>fn(x,y,cam.f/d,d)})
 }
+// Fixed paper cutouts have world-space width and height. A foreshortened side
+// must stay narrow when orbiting, including the poles, signs and vehicles.
+function stand(u,r,y=0){
+ const p=screen(quay(u,r,y)),a=screen(quay(u,r,y,.05)),b=screen(quay(u,r,y-.05));
+ ctx.transform((a[0]-p[0])*20,(a[1]-p[1])*20,(b[0]-p[0])*20,(b[1]-p[1])*20,p[0],p[1]);
+}
 function prop(k,u,r,s,flip=1){
- let p=quay(u,r,k==='yacht'?-.24:0),[w,h]=propSizes[k];add(p,(x,y,z,d)=>{
-  let f=s*z/100;
-  if(y-f*h>H||f*h<5)return;
-  ctx.save();ctx.translate(x,y);ctx.scale(f*flip,f);
+ let h0=k==='yacht'?-.24:0,p=quay(u,r,h0),[w,h]=propSizes[k];add(p,(x,y,z,d)=>{
+  if(y-s*z*h*.01>H||s*z*h*.01<5)return;
+  ctx.save();stand(u,r,h0);ctx.scale(s*.01*flip,s*.01);
   ellipse(0,-1,w*.44,Math.min(11,w*.09),'#26133440');
   ctx.drawImage(propImg(k),-w/2,-h,w,h+7);ctx.restore()
  },s*w*.006+.4)
+}
+// A tram is three hinged cars. Compute each axle on the same path as its
+// rails and draw the visible end, side, roof and pantograph in world space.
+function tram(distance){
+ const curve=(BEND+4.41)*Math.PI/2,span=6*STEP+curve;
+ for(let car=0;car<3;car++){
+  const axle=distance-car*2.14+curve/2,k=Math.floor(axle/span),along=axle-k*span;
+  const t=k*SIDE-.5+(along<curve?along/curve:1+(along-curve)/STEP);
+  const p=quay(t,27.41),dir=road(t);
+  add(p,(x,y,z)=>{
+   const f=(x,y,h)=>[p[0]+x*dir.c+h*dir.s,p[1]-x*dir.s+h*dir.c,y];
+   const l=clamp(z*.037,.75,2.5),dx=cam.x-p[0],dz=cam.z-p[1],x0=dx*dir.c-dz*dir.s,z0=dx*dir.s+dz*dir.c;
+   const side=z0>0?.67:-.67,end=x0>0?1.07:-1.07;
+   const blue='#79b8e7',steel='#434957',glass='#465676';
+   const face=(a,b,c,d,col,s=ink,w=l)=>poly([f(a,b,side),f(c,b,side),f(c,d,side),f(a,d,side)],col,s,w);
+   const front=(a,b,c,d,col,s=ink,w=l)=>poly([f(end,b,a),f(end,b,c),f(end,d,c),f(end,d,a)],col,s,w);
+   if(Math.abs(z0)>.66){
+    face(-.94,0,.94,.26,steel);
+    face(-1.07,.17,1.07,1.35,blue);
+    face(-1.05,.33,1.05,.44,'#ffe5a1',null);
+    for(let j=0;j<5;j++){
+     let a=-.97+j*.405;
+     face(a,.56,a+.31,1.17,glass,ink,l*.68);
+     face(a+.025,.60,a+.09,1.13,'#78accc',null)
+    }
+    face(-.576,.21,-.24,1.21,steel,ink,l*.74);
+    face(-.535,.43,-.28,1.17,'#7493ac',ink,l*.5)
+   }
+   if(Math.abs(x0)>1.05){
+    front(-.67,.17,.67,1.35,blue);
+    front(-.56,.56,.56,1.22,glass);
+    front(-.45,1.02,.45,1.18,'#2e2837',null);
+    front(-.25,1.06,.25,1.13,'#f2bc51',null);
+    for(let j of [-.55,.32])front(j,.29,j+.23,.45,car===0?'#ffed9d':'#fd5f43',ink,l*.5)
+   }
+   if(cam.y>1.34)poly([f(-1.07,1.35,-.67),f(1.07,1.35,-.67),f(1.07,1.35,.67),f(-1.07,1.35,.67)],'#b6d8e3',ink,l);
+   if(car===1)poly([f(-.25,1.36,0),f(.29,1.8,0),f(-.2,2.16,0),f(-.7,1.81,0),f(-.25,1.36,0)],null,steel,l*1.4)
+  },2)
+ }
 }
 
 // Profiles are attached to the square, never to the turn order.
@@ -233,12 +337,12 @@ const colors=SQUARES.map(q=>profiles[q.slug||q.type]||profiles.tax);
 const shops=SQUARES.map((q,i)=>q.type==='tax'?({4:'BOMRING',12:'KONTROLL',24:'SKATT'}[i]||'AVGIFT'):colors[i][3]);
 function building(i,u,side,w,h,front,type){
  // Each shop is built from world-space polygons. Window frames and shopfronts turn with the wall.
- const a=u*sector,qa=quay(u,front),f=(x,y,z=0)=>quay(u,front+z,y,x),sq=SQUARES[i];
+ const a=road(u).a,qa=quay(u,front),f=(x,y,z=0)=>quay(u,front+z,y,x),sq=SQUARES[i];
  add(qa,(bx,by,z,d)=>{
-  let tall=type==='glass',simple=z<17||camAmount>.45,wall=colors[i][side],roof=tall?'#445166':'#58505b';
+  let tall=type==='glass',simple=z<17||camAmount>.45,wall=colors[i][side],roof=tall?'#486175':['#855349','#9d5046','#75647a','#605060'][i%4];
   let ww=w/2,dep=3.7,l=clamp(z*.04,.9,3),left=-ww,right=ww;
-  if(camAmount>0)h*=1-.71*camAmount;
-  let xx=cam.x*cos(a)-cam.z*sin(a),sx=xx<0?-ww:ww;
+  if(camAmount>0)h*=1-.30*camAmount;
+  let xx=(cam.x-qa[0])*cos(a)-(cam.z-qa[1])*sin(a),sx=xx<0?-ww:ww;
   let rect=(a,b,x,y,c,s=ink,j=l,k=0)=>poly([f(a,b,k),f(x,b,k),f(x,y,k),f(a,y,k)],c,s,j);
   if(Math.abs(xx)>ww){
    poly([f(sx,0),f(sx,0,dep),f(sx,h,dep),f(sx,h)],wall,ink,l);
@@ -253,6 +357,10 @@ function building(i,u,side,w,h,front,type){
   if(simple){
    rect(left+.15,h*.17,right-.15,h*.74,tall?'#79cfe9':'#795e5b',ink,1);
    for(let j=1;j<4;j++){let x=mix(left,right,j/4);rect(x-.1,h*.15,x+.1,h*.77,wall,null)}
+   if(cam.y>h){
+    poly([f(-.68,h+.1,1.8),f(.34,h+.1,1.8),f(.34,h+.1,2.9),f(-.68,h+.1,2.9)],'#b8a59d',ink,.75);
+    poly([f(-ww+.08,h+.1,3.37),f(ww-.08,h+.1,3.37)],null,'#ffffff5c',1.1)
+   }
    return
   }
   if(sq.type==='start'||sq.slug==='karl-johan'){
@@ -306,13 +414,14 @@ function building(i,u,side,w,h,front,type){
    ctx.save();ctx.transform(q[0]-p[0],q[1]-p[1],b[0]-p[0],b[1]-p[1],p[0],p[1]);ctx.scale(.01,.01);
    label(shops[i],0,0,63,paper,null,0,(w-.85)*100);ctx.restore()
   }
+  window.OsloScenery?.facade?.(env,{i,u,side,w,h,front,type,f,rect,l,ww,sq,wall});
  },w,1)
 }
 
 function flag(u,r){
  add(quay(u,r),(x,y,z)=>{
   if(z<12)return;
-  ctx.save();ctx.translate(x,y);ctx.scale(z,z);
+  ctx.save();stand(u,r);
   shape([[0,0],[0,-4.72]],null,ink,.083);
   ellipse(0,-4.72,.1,.1,yellow,ink,.04);
   const tip=.1*sin(tm*2.4);
@@ -341,7 +450,7 @@ function kiosk(i,type){
  // Oversized road signs distinguish non-property spaces without a floating menu.
  add(quay(i-.34,25.79),(x,y,z)=>{
   if(z<15)return;
-  ctx.save();ctx.translate(x,y);ctx.scale(z/100,z/100);
+  ctx.save();stand(i-.34,25.79);ctx.scale(.01,.01);
   shape([[0,0],[0,-176]],null,ink,9);
   ellipse(0,0,32,6,'#2d20574c');
   if(type==='tax'){
@@ -368,7 +477,7 @@ function kiosk(i,type){
 function luggage(i){
  add(quay(i-.31,25.77),(x,y,z)=>{
   if(z<15)return;
-  ctx.save();ctx.translate(x,y);ctx.scale(z*.01,z*.01);
+  ctx.save();stand(i-.31,25.77);ctx.scale(.01,.01);
   ellipse(-7,1,95,12,'#1e1a3d44');
   // An abandoned pile of suitcases and an Oslo S ticket tucked under the handle.
   for(const [x,y,f,c,angle] of [[-14,0,1,'#943d33',.025],[-19,-69,.86,'#ffc438',-.08],[39,4,.65,'#48afbb',.06]]){
@@ -386,7 +495,7 @@ function luggage(i){
 }
 function landscape(s){
  for(let i=0;i<N;i++){
-  const sq=SQUARES[i],k=sq.slug||sq.type;
+  const {q:sq,pr,owner}=streetInfo(i,s),k=sq.slug||sq.type;
   const park=['toyen','park','st-hanshaugen'].includes(k);
   const harbor=['start','aker-brygge','tjuvholmen'].includes(k);
   let glass=['barcode','vaterland','tjuvholmen'].includes(k);
@@ -394,35 +503,34 @@ function landscape(s){
    if((park||harbor)&&side===1)continue;
    let h=colors[i][2]+(side?rand(i*88)*3-1.9:0);
    if(k==='vaterland'&&side===1)h=5.6;
-   h+=(s.props?.[i]?.level||0)*.92;
    if(k==='park')h=3.3;
-   building(i,i+(side?.246:-.246),side,5.8,h,31.53,glass?'glass':'old')
+   building(i,i+(side?.246:-.246),side,i%SIDE?4.77:7.1,h,31.53,glass?'glass':'old')
   }
+  window.OsloScenery?.district?.(env,i,sq,owner,pr);
   if(camAmount<.63){
    prop('lamp',i-.466,25.91,1.53);
    if(!harbor&&k!=='brugata'&&k!=='barcode')prop('tree',i+.45,30.36,1.46+rand(i)*.5);
    if(park){
     for(let j=0;j<3;j++)prop('tree',i+.06+.14*j,31.73+rand(j)*1.4,2+rand(j)*.45);
-    prop('scooter',i-.36,25.79,1.27)
+    if(!owner)prop('scooter',i-.36,25.79,1.27)
    }
    if(['brugata','torggata','storgata'].includes(k)){
-    prop('pigeon',i-.315,25.78,1.51);prop('scooter',i+.32,25.69,1.31)
+    if(!owner)prop('pigeon',i-.315,25.78,1.51);
+    if(!pr?.level)prop('scooter',i+.32,25.69,1.31)
    }
-   if(k==='gronland'||k==='markveien')prop('fruit',i+.31,25.96,1.44);
-   if(k==='vaterland'||k==='thorvald-meyers')prop('scooter',i+.29,25.97,1.3,-1);
+   if(!pr?.level&&(k==='gronland'||k==='markveien'))prop('fruit',i+.31,25.96,1.44);
+   if(!pr?.level&&(k==='vaterland'||k==='thorvald-meyers'))prop('scooter',i+.29,25.97,1.3,-1);
    if(k==='bislett'||k==='karl-johan'||k==='start')flag(i-.427,30.51);
    if(k==='start'){opera(i);luggage(i)}
    if(k==='tjuvholmen')opera(i);
-   if(['frogner','karl-johan','barcode'].includes(k))prop('eagle',i-.34,25.93,1.46);
+   if(!owner&&['frogner','karl-johan','barcode'].includes(k))prop('eagle',i-.34,25.93,1.46);
    if(harbor)prop('yacht',i+.264,31.25+.06*sin(tm),1.49);
    if(!['street','park','start'].includes(sq.type))kiosk(i,sq.type)
   }
  }
- if(camAmount<.72){
-  for(let k=0;k<6;k++)prop('tram',k*N/6+tm*.139-.24,27.42,1.35)
- }
- for(let j=0;j<5;j++)prop('yacht',tm*.055+j*N/5,7+sin(j*13)*3.7,1.55)
+ if(camAmount<.7)for(let k=0;k<4;k++)tram(k*(6*STEP+(BEND+4.41)*Math.PI/2)+tm*2.37-2.26)
 }
+
 function playerSet(s,v){
  const focus=v.focus??s.turn??0,counts=new Map(),positions=v.positions;
  const set=s.players.map((p,j)=>{
@@ -448,9 +556,12 @@ function playerSet(s,v){
 function pawn(a,v){
  const {p,u,dx,dz,who,active,n}=a;
  const moving=active&&v.walk,emotion=active?v.mood||'idle':'idle';
- const facing=Math.sin(cam.yaw-u*sector),forward=v.reverse?-1:1;
- let view=moving?(forward*facing>.73?'back':forward*facing<-.64?(forward>0?'right3':'left3'):(forward*cos(cam.yaw-u*sector)>0?'right':'left')):dx>0?'left3':'right3';
- if(active&&emotion!=='idle'&&!moving)view='front';
+ const facing=Math.sin(cam.yaw-road(u).a),forward=v.reverse?-1:1;
+ let view=moving?(forward*facing>.73?'back':forward*facing<-.64?(forward>0?'right3':'left3'):(forward*cos(cam.yaw-road(u).a)>0?'right':'left')):dx>0?'left3':'right3';
+ if(!moving){
+  const yaw=cam.yaw-road(u).a+(dx>0?-.42:.42);
+  view=cos(yaw)<-.38?'back':Math.abs(sin(yaw))<.26?'front':(sin(yaw)>0?'right':'left')+(Math.abs(sin(yaw))>.89?'':'3')
+ }
  add(at(u,R+dz,0,dx),(x,y,z)=>{
   const scale=z*.013*(active?1:n<=2?.95:n<5?.78:.6);
   const c=scale*200;
@@ -460,7 +571,7 @@ function pawn(a,v){
   if(active)ellipse(0,-3,68,17,'#fff5ca77',p.color,6);
   let boost=emotion==='happy'?Math.abs(sin((v.elapsed??0)*7))*21:0;
   ctx.translate(0,-boost);
-  drawActor(ctx,who,{phase:u*TAU*2.88,walk:moving?1:0,mood:emotion,time:tm,color:p.color,view});
+   drawActor(ctx,who,{phase:u*TAU*2.88,walk:moving?1:0,mood:emotion,time:tm,color:p.color,look:p.look,view});
   ctx.restore();
   if(!v.ignoreLabels&&c>55&&camAmount<.45&&(active||n<=4||p.id===v.myId)){
    const selected=p.id===v.myId;
@@ -477,95 +588,159 @@ function pawn(a,v){
  },2,active?-6:-.32)
 }
 function deed(i,s){
- const pr=s.props[i],o=s.players.find(a=>a.id===pr.owner);
- if(!o)return;
- add(quay(+i+.339,25.81),(x,y,z)=>{
-  if(z<21)return;
-  ctx.save();ctx.translate(x,y);ctx.scale(z*.01,z*.01);
+ const {owner,level,accent}=streetInfo(i,s);
+ if(!owner)return;
+ const u=i-.29;
+ add(quay(u,25.61),(x,y,z)=>{
+  if(z<14)return;
+  ctx.save();stand(u,25.61);ctx.scale(.01,.01);
   shape([[0,-135],[0,-3]],null,ink,9);
-  roundBox(-85,-192,170,70,10,paper,ink,5);
-  roundBox(-84,-191,168,17,6,o.color,ink,3);
-  label(o.name,0,-148,25,ink,null,0,152);
-  if(pr.level)upgrades(pr.level,0,-100,18);
+  roundBox(-100,-188,200,70,9,accent,ink,5);
+  label(owner.name,0,-151,32,lightInk(accent),null,0,180);
+  if(level)upgrades(level,0,-100,15);
   ctx.restore()
- },1)
+ },1.1)
+}
+// The high view extends the edge of every tile into a full paper deed.
+// These cards share world coordinates and hit geometry with the walking path.
+function tileCenter(u){
+ const n=Math.floor(u/SIDE),f=u-n*SIDE,a=n*Math.PI/2;
+ const x=(f-SIDE*.5)*STEP,z=SIDE*.5*STEP;
+ return [x*cos(a)+z*sin(a),z*cos(a)-x*sin(a)]
+}
+function onTile(q,x,y){
+ let above=false;
+ for(let k=0,l=q.length-1;k<q.length;l=k++){
+  let a=q[k],b=q[l];
+  if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])above=!above
+ }
+ return above
 }
 function mapLabels(s,people,v){
- if(camAmount<.56||v.ignoreLabels)return;
- ctx.save();ctx.globalAlpha=clamp((camAmount-.56)/.41);
- const font=clamp(Math.min(W/46,H/43),10,17);
- const [cx,cy]=screen([0,0,0]),size=clamp(Math.min(W,H)/775,.38,1.4);
- ctx.save();ctx.translate(cx,cy);ctx.rotate(-.089);ctx.scale(size,size);
- label('SLUMLORD',0,-19,40,paper,ink,6);label('O S L O',0,23,50,yellow,ink,7);
- ctx.restore();
- const mid=camAmount>.96, height=font+8;
- const land=SQUARES.map((q,i)=>{
-  const [x,y]=screen(at(i,R+11)),[px,py]=screen(at(i,R));
-  const owner=s.players.find(p=>p.id===s.props?.[i]?.owner);
-  const compact=W<760||H<510;
-  const t=q.name,txt=compact?({'Anonymous Tip':'Tip','Thorvald Meyers gate':'Thorvald M.','St. Hanshaugen':'St. Hansh.','Sofienberg Park':'Sofienberg','Ticket Inspector':'Inspector'}[t]||t):t;
-  ctx.font='800 '+font+'px Impact, "Arial Black", sans-serif';
-  const w=Math.min(ctx.measureText(txt).width+17,Math.max(62,W*.184));
-  return {x,y,a:px,b:py,i,txt,w,owner};
- });
- // Keep every label legible and clickable even around the top/bottom of the ring.
- for(let sign of [-1,1]){
-  let side=land.filter(p=>sign===1?p.x>=cx:p.x<cx).sort((a,b)=>a.y-b.y);
-  let room=Math.min(H*.81,Math.max(height*side.length+12,H*.759));
-  let pad=Math.min(height+1,room/side.length);
-  let prev=cy-room/2-pad;
-  for(let k=0;k<side.length;k++){
-   const p=side[k],target=cy+room*((k+.5)/side.length-.5);
-   p.y=clamp(mix(p.y,target,.27),prev+pad,cy+room/2-(side.length-k-1)*pad);
-   prev=p.y;
-   p.y=clamp(p.y,height/2+3,H-height/2-3);
-   p.x=clamp(p.x+sign*(p.w*.5+3),sign<0?p.w/2+4:cx+p.w/2+3,sign<0?cx-p.w/2-3:W-p.w/2-4);
-   shape([[p.x,p.y],[p.a,p.b]],null,ink,1.6);
-   ellipse(p.a,p.b,4,4,p.owner?.color||stripe[p.i],ink,1.3)
+ if(camAmount<.52||v.ignoreLabels)return;
+ const strength=ease((camAmount-.52)/.14);
+ ctx.save();ctx.globalAlpha=strength;
+ const active=people.find(p=>p.active),focus=active?.i??s.players[s.turn]?.pos;
+ for(let i=0;i<N;i++){
+  const [X,Z]=tileCenter(i),sz=STEP/2,pt=(x,z)=>screen([X+sz*x,Z-sz*z,.04]);
+  const corners=[pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1)];
+  if(corners.some(p=>p[2]<1)||corners.every(p=>p[0]<-6)||corners.every(p=>p[0]>W+6)||corners.every(p=>p[1]<-6)||corners.every(p=>p[1]>H+6))continue;
+  const {q,owner,level,accent,rent}=streetInfo(i,s),start=i===0,isFocus=focus===i;
+  const c=pt(0,0),a=Math.round(cam.yaw/(Math.PI/2))*(Math.PI/2);
+  // Pick one of the four edges as the top, keeping the print inside the deed.
+  const x1=pt(cos(a),sin(a)),y1=pt(-sin(a),cos(a));
+  const w=2*Math.hypot(x1[0]-c[0],x1[1]-c[1]),h=2*Math.hypot(y1[0]-c[0],y1[1]-c[1]);
+  const width=w-4,height=h-4;
+  if(width<5||height<6)continue;
+  mapHits.push({i,corners});
+  shape(corners,ink,ink,1.55);
+  ctx.save();
+  ctx.transform(2*(x1[0]-c[0])/w,2*(x1[1]-c[1])/w,2*(y1[0]-c[0])/h,2*(y1[1]-c[1])/h,c[0],c[1]);
+  const r=Math.min(width,height)*.067;
+  roundBox(-width/2,-height/2,width,height,r,start?'#97edd3':isFocus?'#ffe8a4':q.group?paper:'#f2ddbc',ink,1);
+  const band=height*.27,left=-width*.5,top=-height*.5;
+  if(owner){
+   roundBox(left,top,width,height,r,accent+'35',null);
+   roundBox(left+1,top+1,width-2,height-2,r,ink+'00',accent,3)
   }
- }
- for(let p of land){
-  const {x,y,w,i,owner,txt}=p;
-  roundBox(x-w/2,y-height/2,w,height,5,paper,ink,1.7);
-  roundBox(x-w/2+2,y-height/2+2,6,height-4,2,owner?.color||stripe[i],null);
-  label(txt,x+3,y+1,font,ink,null,0,w-11);
-  const level=s.props?.[i]?.level;
-  if(owner&&level)for(let j=0;j<level;j++){
-   ctx.fillStyle=ink;ctx.fillRect(x-w/2+3,y+height/2-5-j*(height-5)/4,4,2)
+  roundBox(left,top,width,band,r,accent,ink,1);
+  const fg=lightInk(accent);
+  const num=String(i+1).padStart(2,'0'),xf=left+width*.10,cy=top+band*.5;
+  const orient=Math.floor(i/SIDE)*Math.PI*.5-a;
+  if(start){
+   label('START',0,cy,height*.195,ink,null,0,width*.52);
+   for(let k=0;k<3;k++)for(let l=0;l<2;l++){
+    ctx.fillStyle=(k+l)%2?paper:ink;
+    const v=band*.385;
+    ctx.fillRect(left+4+k*v,top+band*.105+l*v,v+.5,v+.5)
+   }
+  }else{
+   label(num,xf,cy,height*.17,fg,null,0,width*.15);
+   if(owner)label(owner.name,0,cy,height*.184,fg,null,0,width*.61);
+   else if(q.group)label(q.price+' kr',0,cy,height*.167,fg,null,0,width*.55)
   }
-  if(mid)mapHits.push({x,y,w,h:height,i})
- }
- // Head markers scale independently of the close-range puppets.
- for(let a of people.slice().sort((a,b)=>Number(a.active)-Number(b.active))){
-  let [x,y]=screen(at(a.u,R-2.6+a.dz*1.45,0,a.dx*1.36));
-  let r=clamp(Math.min(W,H)/57,7,17)*(a.active?1.22:(a.n>3?.73:.91));
-  ctx.save();ctx.translate(x,y);ellipse(0,0,r,r,a.p.color,a.active?yellow:ink,3);
-  ctx.clip();ctx.scale(r/54,r/54);ctx.translate(0,152);
-  drawActor(ctx,a.who,{time:tm,view:a.dx>0?'left3':'right3',color:a.p.color});
+  ctx.save();ctx.translate(width*.406,cy);ctx.rotate(orient);ctx.scale(band*.31,band*.31);
+  shape([[-1,-.36],[0,-.36],[0,-.9],[1.16,0],[0,.9],[0,.36],[-1,.36]],fg,null);
   ctx.restore();
+  const name=q.name;
+  label(name,0,.006*height,height*.24,ink,null,0,width*.90);
+  const small=rent||(q.amount?'−'+q.amount+' kr':({start:'+2000 kr',jail:'VISITING',gotojail:'DRUNK TANK',park:'REST STOP',tip:'DRAW CARD',booze:'DRAW CARD'})[q.type]);
+  if(small)label(small,level?-width*.114:0,height*.281,height*.191,ink,null,0,width*(level?.55:.82));
+  if(level){
+   const rt=height*.105;
+   ctx.save();ctx.translate(width*.32,height*.28);
+   shape([[-rt*1.5,rt],[rt*1.5,rt],[rt*1.5,-rt*.5],[0,-rt*1.45],[-rt*1.5,-rt*.5]],accent,ink,1.2);
+   label(String(level),0,0,rt*1.45,fg,null,0,rt*2);ctx.restore()
+  }
+  if(isFocus){
+   const pulse=sin(tm*4);
+   roundBox(left,top,width,height,r,'#0000',ink,8+pulse*2);
+   roundBox(left,top,width,height,r,'#0000','#ffb500',5.2+pulse*1.7);
+   roundBox(left+3,top+3,width-6,height-6,r,'#0000',ink,1.15)
+  }
+  ctx.restore()
+ }
+ // Portraits hug the inside edge of the straight tiles. The inner corners
+ // touch THREE different tiles, so use a dedicated outer slot at each corner.
+ for(const a of people.slice().sort((a,b)=>Number(a.active)-Number(b.active))){
+  const t=road(a.u),[X,Z]=tileCenter(a.u);
+  const side=!(a.i%SIDE),dir=Math.sign(X);
+  const inner=a.active?8.16:7.16;
+  const slot=a.rank>=4?(a.rank-5.5)*2.15:clamp(a.dx*1.47,-3.7,3.7);
+  const offset=inner+(a.rank>=4?3.35:0);
+  const px=side?X+dir*((a.rank>=4?10.92:7.94)):X-offset*t.s+slot*t.c;
+  const pz=side?Z+slot:Z-offset*t.c-slot*t.s;
+  // While walking, take the exact route through the centre of each square.
+  const walking=a.active&&v.walk;
+  const [x,y,d]=screen([walking?X:px,walking?Z:pz,.06]);
+  if(d<1||x<-40||x>W+40||y<-40||y>H+40)continue;
+  const r=clamp(cam.f/d*2.01,8,22)*(a.active?1.25:(a.n>3?.64:.85));
+  ctx.save();ctx.translate(x,y);
+  if(a.active){
+   const [tx,ty]=screen([X,Z,0]);
+   const angle=Math.atan2(tx-x,y-ty);
+   const pulse=.5+sin(tm*4)*.5;
+   if(!walking){
+    ctx.save();ctx.rotate(angle);
+    shape([[-r*.88,-r*.6],[r*.88,-r*.6],[0,-(1.61+pulse*.19)*r]],yellow,ink,2.5);
+    ctx.restore()
+   }
+   ellipse(0,0,r+3.2+pulse*1.9,r+3.2+pulse*1.9,yellow,ink,2.6)
+  }
+  ellipse(0,0,r,r,a.p.color,ink,1.8);
+  ctx.clip();ctx.scale(r/54,r/54);ctx.translate(0,152);
+  drawActor(ctx,a.who,{time:tm,view:a.dx>0?'left3':'right3',color:a.p.color,look:a.p.look});
+  ctx.restore()
  }
  ctx.restore()
 }
 function hit(x,y){
  if(!cam)return -1;
- let tag=mapHits.find(p=>Math.abs(x-p.x)<=p.w/2+1&&Math.abs(y-p.y)<=p.h/2+1);
+ const tag=mapHits.find(p=>onTile(p.corners,x,y));
  if(tag)return tag.i;
  const v=(y-midY)/cam.f,d=cam.y/(v*cam.a+cam.b);
  if(!(d>0))return -1;
  const dx=(x-W/2)*d/(cam.f*xf),dz=d*(cam.a-v*cam.b);
  const X=cam.x+dx*cam.c+dz*cam.s, Z=cam.z-dx*cam.s+dz*cam.c;
- if(Math.abs(Math.hypot(X,Z)-R)>(camAmount>.6?8:3.4))return -1;
- return wrap(Math.round(Math.atan2(X,Z)/sector))
+ for(let i=0;i<N;i++){
+  let q=[];
+  for(let k=0;k<=6;k++)q.push(quay(i-.5+k/6,20));
+  for(let k=6;k>=0;k--)q.push(quay(i-.5+k/6,25.9));
+  if(onTile(q,X,Z))return i
+ }
+ return -1
 }
+
 function render(s,v={}){
  if(!canvas||!s)return;
  size();if(!W||!H)return;
  ctx.setTransform(dpr,0,0,dpr,0,0);
  queue=[];mapHits=[];tm=v.time??0;camAmount=clamp(v.map??0);aim(v);
  const people=playerSet(s,v),active=people.find(p=>p.active);
- drawSky();ground(s,active?.i??wrap(Math.round(v.u||0)));landscape(s);
- if(camAmount<.68){
-  if(!v.ignoreLabels)for(const i of Object.keys(s.props||{}))deed(i,s);
+ env=environment();drawSky();ground(s,active?.i??wrap(Math.round(v.u||0)));
+ window.OsloScenery?.ground?.(env,s);landscape(s);
+ if(camAmount<.59){
+  if(!v.ignoreLabels)for(const i of Object.keys(s.props||{}))deed(+i,s);
   for(const a of people)pawn(a,v);
  }
  queue.sort((a,b)=>b.d-a.d);

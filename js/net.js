@@ -2,7 +2,7 @@
 // selects BroadcastChannel so multiple local tabs can exercise the same protocol.
 'use strict';
 
-const ROOM_PREFIX = 'oslo-rent-v2-';
+const ROOM_PREFIX = 'oslo-rent-v3-';
 const connectionId = () => 'guest-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), x => x.toString(16).padStart(2,'0')).join('');
 const roomTaken = () => new Error('This room is already hosted. Check the other tab or try another code.');
 
