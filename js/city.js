@@ -241,17 +241,14 @@ function ground(s,focusSquare,guide){
    poly([quay(u,30.3),quay(u,32)],null,'#b79579',1);
   }
   const active=i===focusSquare,start=q.type==='start',{accent,owner,rent,pr}=streetInfo(i,s);
-  const px=cam.f/Math.max(1,pt[2]),edge=clamp(px*.06,.75,2.4),ownerInk=owner?.color;
+  const px=cam.f/Math.max(1,pt[2]),edge=clamp(px*.06,.75,2.4);
   const front=corner?20:18.98;
   patch(a,b,front,25.9,'#51495d',ink,edge);
-  const paving=pr?.mortgaged?'#b6adb0':q.group?['#c5ad95','#ddbf91','#deac80','#daa586','#ead2aa','#f4dab2','#f5debb','#ecdfcc'][q.group-1]:'#f5e7c9';
-  patch(a+.012,b-.012,front+.12,25.85,start?'#8bedd4':active?'#ffe9a9':paving,ink,edge);
-  if(owner){
-   patch(a+.024,b-.024,21.8,25.72,ownerInk+'29',ownerInk,edge*2);
-   patch(a+.045,b-.045,21.87,25.54,null,ink,edge*.62)
-  }
+  // Each street has permanent enamel and paving, including while mortgaged.
+  const paving=q.group?['#d1af91','#f0b594','#ffda87','#d6e58e','#93d5bd','#a4d8ef','#b1b4ec','#eab3d9'][q.group-1]:'#f5e7c9';
+  patch(a+.012,b-.012,front+.12,25.85,start?'#8bedd4':paving,ink,edge);
   patch(a+.012,b-.012,front+.12,21.76,accent,ink,edge);
-  patch(a+.017,b-.017,owner?25.22:25.54,25.84,ownerInk||accent,ink,edge*.8);
+  patch(a+.017,b-.017,25.39,25.84,accent,ink,edge*.8);
   const goal=i===guide.to,built=i===guide.built;
   if(goal||built||active&&guide.to===-1){
    const w=clamp(px*.11,2,6)+.45*sin(tm*8);
@@ -264,15 +261,14 @@ function ground(s,focusSquare,guide){
     poly([quay(i,20.34,0,-2.71),quay(i,20.34,0,2.71),quay(i,21.77,0,2.71),quay(i,21.77,0,-2.71)],accent,ink,1.7);
     floorText(i,21.08,start?'START  /  OSLO S':q.name.toUpperCase(),4.9,.93,fg)
    }else if(q.group){
-    // The owner's ticket is separate from the district enamel. Both the
-    // neighbourhood and the player colour stay visible after a purchase.
-    const badge=pr?.mortgaged?'#524b56':ownerInk||paper;
-    const status=pr?.mortgaged?'MORTGAGED':owner?owner.name:'SALE '+q.price+' kr';
+    const badge=pr?.mortgaged?'#524b56':paper;
+    const status=pr?.mortgaged?'MORTGAGED':owner?['DEED','TENT','HOUSE','FLATS','HOTEL'][pr.level]:'SALE '+q.price+' kr';
     patch(i-.47,i-.013,20.58,21.63,badge,ink,edge*.7);
     patch(i-.013,i+.47,20.58,21.63,ink,ink,edge*.7);
     floorText(i,19.86,q.name.toUpperCase(),8.33,1.19,fg);
-    floorText(i,21.12,status,4.04,.89,pr?.mortgaged?paper:owner?lightInk(badge):ink,-2.31);
-    floorText(i,21.12,'RENT '+rent+' kr',4.16,.89,paper,2.2)
+    floorText(i,21.12,status,4.04,.89,pr?.mortgaged?paper:ink,-2.31);
+    const surge=s.cityEvent?.group===q.group&&!pr?.mortgaged;
+    floorText(i,21.12,'RENT '+rent+' kr',4.16,.89,surge?yellow:paper,2.2)
    }else{
     floorText(i,19.91,q.name.toUpperCase(),8.04,1.16,fg);
     floorText(i,21.14,q.amount?'−'+q.amount+' kr':'DRAW A CARD',6.8,.83,fg)
@@ -591,6 +587,7 @@ function landscape(s){
    building(i,i+(side?.246:-.246),side,i%SIDE?4.77:7.1,h,31.53,glass?'glass':'old',pr?.mortgaged)
   }
   window.OsloScenery?.district?.(env,i,sq,owner,pr);
+  window.StreetCards?.place(env,i,s,owner);
   if(cameraPoint(at(i))[2]>0){
    prop('lamp',i-.466,25.91,1.53);
    if(!harbor&&k!=='brugata'&&k!=='barcode')prop('tree',i+.45,30.36,1.46+rand(i)*.5);
@@ -662,13 +659,13 @@ function pawn(a,v,tags){
    gesture:reaction?.gesture,beat:reaction?.beat,time:tm,color:p.color,look:p.look,view});
   ctx.restore();
   window.OsloLife?.emote?.(env,a,v,{x,y,z,scale});
-  if(!v.ignoreLabels&&active&&c<=55){
+  if(!v.ignoreLabels&&active&&(c<=55||p.id!==v.myId)){
    const tip=y-c-2+sin(tm*5)*1.6;
    shape([[x-8,tip-9],[x+8,tip-9],[x,tip]],yellow,ink,2)
   }
-  if(!v.ignoreLabels&&c>55&&(active||n<=4||p.id===v.myId)){
+  if(!v.ignoreLabels&&c>55&&p.id===v.myId){
    const selected=p.id===v.myId;
-   const text=selected?'YOU':p.name||'Player';
+   const text='YOU';
    const y1=y-scale*(214+boost)-10+(active?2*sin(tm*4):0);
    const fs=clamp(c*.078,10,16);
    ctx.font='800 '+fs+'px Arial, sans-serif';

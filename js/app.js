@@ -93,7 +93,7 @@ function exportCharacterPNG(look,view='right3'){
 }
 function init(){
  document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
- Stage.init();App.mouth=new NarratorMouth(showSay);initSession();soundOptions();DagAI.init();Studio.init();Director.init();Market.init();Social.init();
+ Stage.init();App.mouth=new NarratorMouth(showSay);initSession();soundOptions();DagAI.init();Studio.init();Director.init();Market.init();Social.init();StreetCards.init();
  renderLook();addEventListener('lookchange',renderLook);
  $('editLook').onclick=$('roomLook').onclick=()=>{if(!App.net||App.S?.phase==='lobby')Studio.open()};
  const saved=loadSaved();
@@ -230,10 +230,15 @@ function travelCue(cue){
  if(here!=null)$('tileNo').textContent=(moving&&cue.remaining?'FROM':moving?'ARRIVED':'ROLLING')+'  /  '+String(here+1).padStart(2,'0');
  const showCard=redirect&&!!s.card;
  $('cardBox').classList.toggle('hidden',!showCard);
- $('cardBox').textContent=showCard?s.card.text:'';
+ $('cardBox').textContent=showCard?(s.card.result||s.card.text):'';
  $('turnInfo').textContent=moving?who+'  →  '+SQUARES[cue.to].name:(who==='You'?'Rolling the dice':who+' is rolling');
  const detail=$('context');
  detail.replaceChildren();
+ if(cue.kind==='draw'){
+  $('turnInfo').textContent=who+(who==='You'?' draw':' draws')+' a card';
+  detail.textContent=SQUARES[cue.to].name;
+  return
+ }
  if(!moving)return;
  const title=redirect?(cue.kind==='back'?'Backtrack':showCard?'Card move':'Arrested'):
     cue.kind==='jump'?'Three doubles':s.dice.join(' + ')+' = '+dice;
@@ -311,6 +316,7 @@ function renderPlayers(s,prev){
   heads.appendChild(box)
  }
  Social.transfers(s,prev);
+ StreetCards.update(s,prev);
  heads.setAttribute('aria-label','Open portfolios. '+[...heads.children].map(el=>el.title).join('. '));
  $('roomSummary').textContent=App.solo?'Solo':'Room '+App.code;
  $('copyGame').hidden=App.solo;
@@ -339,7 +345,7 @@ function renderCenter(s){
  const btn=(label,type,cls='primary')=>{
   const b=button(label,()=>send({type}),cls);act.appendChild(b);return b
  };
- const showCard=s.card && !App.animating && !App.receipt;
+ const showCard=s.card && !App.animating && !App.receipt && !s.travel?.drawMs;
  $('cardBox').classList.toggle('hidden',!showCard);
  $('cardBox').textContent=showCard?s.card.text:'';
  if(s.phase!=='playing')return;
@@ -370,8 +376,8 @@ function renderCenter(s){
   detail.textContent=handoff(s)
  }else if(decision==='buy'){
   turn.textContent=mine?(full?'Complete the pair?':'Buy this street?'):cur.name+' · Buy or auction?';
-  const rentAfter=q.baseRent*(full?2:1);
-  detail.textContent='Rent '+(full?kr(q.baseRent)+' → ':'')+kr(rentAfter)+'  ·  '+kr(cur.money-q.price)+' left'
+  const rentAfter=Finance.rate(s,q.idx,0,full);
+  detail.textContent='Rent '+(full?kr(Finance.rate(s,q.idx))+' → ':'')+kr(rentAfter)+'  ·  '+kr(cur.money-q.price)+' left'
  }else if(decision==='build'){
   turn.textContent=mine?'Improve a street':cur.name+' can build';
   if(!mine)detail.textContent='Choosing a property'
@@ -405,7 +411,7 @@ function renderCenter(s){
  const preview=document.createElement('span');preview.className='projection';
  const change=()=>{
   const i=list.value,v=s.props[i];
-  const label='Rent '+kr(rent(s,i))+' → '+kr(SQUARES[i].baseRent*BALANCE.rentMult[v.level+1])+'  ·  '+kr(cur.money-upgradeCost(i))+' left';
+  const label='Rent '+kr(rent(s,i))+' → '+kr(Finance.rate(s,i,v.level+1))+'  ·  '+kr(cur.money-upgradeCost(i))+' left';
   list.title=build.title=label;
   build.textContent=BUILDINGS[v.level+1]+' · '+kr(upgradeCost(i));
   build.setAttribute('aria-label','Build '+BUILDINGS[v.level+1]+' on '+SQUARES[i].name+' for '+kr(upgradeCost(i)));
@@ -455,6 +461,7 @@ function help(){
  '<p><b>Space</b> rolls. You have 25 seconds before the automatic roll, 20 to buy before passing and 15 to build. Turns advance automatically. Upgrade a full set from a tent to a house, apartments and finally a hotel.</p>'+
  '<p>Scroll or use <b>− / +</b> to zoom. Drag to turn the camera. Click a space for details. <b>M</b> fits the whole board in the same view and <b>C</b> follows the action. Your controls work at every zoom.</p>'+
  '<p>Hover over a dice total to see where it leads. Red warns of rent, a fine or arrest. Green marks a street for sale. Click it for the full deed.</p>'+
+ '<p><b>H</b> opens your deed hand. Pick a card to check its partner and rent. Match both district colours to build. Small portraits mark the owners. Event cards can change both rents in a district for the next four rolls. A new district event replaces the previous one.</p>'+
  '<p>Pass on a street and everyone can bid. Each last-second raise adds time. Select a player to see their deeds and start a trade. Press <b>T</b> to negotiate, <b>B</b> to bank, or <b>E</b> to react.</p>'+
  '<p>Short on cash? Choose which buildings or streets to sell, mortgage a lot or take a loan. Mortgaged streets collect no rent. A loan comes out of your next payday.</p>'+
  '<p><b>S</b> changes Due-Dag’s voice and captions. <b>P</b> shows players, invites and the match log. <b>F</b> toggles full screen.</p>'+
@@ -471,7 +478,7 @@ function inspectSquare(i){
  el.hidden=false;
  const deed=s.props[i],level=deed?.level||0,owner=s.players.find(p=>p.id===deed?.owner);
  const group=GROUPS.find(g=>g.id===q.group);
- el.style.setProperty('--stripe',owner?.color||group?.color||'#ffcd38');
+ el.style.setProperty('--stripe',group?.color||'#ffcd38');
  const kind=group?.name||'Oslo';
  info.innerHTML='<small>'+esc(kind)+' · '+String(i+1).padStart(2,'0')+'</small><h3>'+esc(q.name)+'</h3>';
  if(!group){
@@ -481,20 +488,22 @@ function inspectSquare(i){
  }
  const pair=SQUARES.find(x=>x.group===q.group&&x.idx!==i);
  const full=owner&&sameGroup(s,i,owner.id);
+ StreetCards.inspection(info,s,q,owner);
  const flavor=DAG_DISTRICTS[q.slug]?.tag;
  if(flavor)info.insertAdjacentHTML('beforeend','<em>'+esc(flavor)+'</em>');
  info.insertAdjacentHTML('beforeend','<div class="tiers" aria-label="Price band '+q.group+' of 8">'+GROUPS.map(g=>'<i style="--band:'+g.color+'" class="'+(g.id===q.group?'current':'')+'"></i>').join('')+'</div>');
- info.insertAdjacentHTML('beforeend','<p>'+(owner?esc(owner.name)+' · '+(deed.mortgaged?'Mortgaged':BUILDINGS[level]):'For sale · '+kr(q.price))+'</p>'+
+ info.insertAdjacentHTML('beforeend','<p>'+(owner?(deed.mortgaged?'Mortgaged':BUILDINGS[level]):'For sale · '+kr(q.price))+'</p>'+
   '<div class="rentRow"><b>Rent</b><b>'+kr(rent(s,i))+'</b></div>'+
   '<p>'+(full?'Paired with ':'Pairs with ')+esc(pair.name)+'</p>'+
-  '<div class="rentRow"><span>Full pair</span><span>'+kr(q.baseRent*2)+'</span></div>'+
-  BUILDINGS.slice(1).map((name,k)=>'<div class="rentRow'+(k+1===level?' installed':'')+'"><span>'+name+'</span><span>'+kr(q.baseRent*BALANCE.rentMult[k+1])+'</span></div>').join('')+
+  '<div class="rentRow"><span>Full pair</span><span>'+kr(Finance.rate(s,i,0,true))+'</span></div>'+
+  BUILDINGS.slice(1).map((name,k)=>'<div class="rentRow'+(k+1===level?' installed':'')+'"><span>'+name+'</span><span>'+kr(Finance.rate(s,i,k+1))+'</span></div>').join('')+
   '<p>'+(level===BALANCE.maxLevel?'Fully developed':'Each upgrade costs '+kr(upgradeCost(i)))+'</p>')
 }
 function hotkeys(e){
  if(Studio.isOpen||Market.isOpen||Ending.active||e.ctrlKey||e.altKey||e.metaKey||e.repeat||!$('stage').classList.contains('hidden'))return;
  if(e.key==='Escape'){
-  if(Social.isOpen)Social.hide();
+  if(StreetCards.open)StreetCards.close();
+  else if(Social.isOpen)Social.hide();
   else if(!$('panel').classList.contains('hidden'))closePanel();
   else if(!$('inspect').hidden)$('inspect').hidden=true;
   else if($('actions').querySelector('[aria-expanded="true"]'))$('actions').querySelector('[aria-expanded="true"]').click();
@@ -512,6 +521,7 @@ function hotkeys(e){
  if(k==='+'||k==='=')Director.adjust(-.1);
  if(k==='-')Director.adjust(.1);
  if(k==='p')$('roster').click();
+ if(k==='h')StreetCards.toggle();
  if(k==='e')Social.toggle();
  if(k==='escape')Social.hide();
  if(e.code!=='Space')return;

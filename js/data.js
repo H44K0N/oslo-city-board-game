@@ -6,6 +6,7 @@
 
 // Shared by the host timeline and every client's physical throw, including the hold.
 const ROLL_MS = 3400;
+const DRAW_MS = 4200;  // Shared reading time before a redirect or a financial decision.
 const BALANCE = {
   startMoney: 15000,
   passStart: 2000,
@@ -25,9 +26,9 @@ const GROUPS = [
   { id: 3, name: 'Night Shift',     color: '#e5ae37' },
   { id: 4, name: 'Hipster Swamp',   color: '#8dac40' },
   { id: 5, name: 'Wannabe Posh',    color: '#218a74' },
-  { id: 6, name: 'Old Money',       color: '#2287ae' },
-  { id: 7, name: 'Tourist Trap',    color: '#5051b6' },
-  { id: 8, name: 'Glass Towers',    color: '#8d3ca7' },
+  { id: 6, name: 'High Street',     color: '#137fb6' },
+  { id: 7, name: 'Waterfront',      color: '#3c44a5' },
+  { id: 8, name: 'Top Floor',       color: '#972886' },
 ];
 
 // slug is used for asset filenames: assets/backgrounds/<slug>.png, assets/characters/<character>.png
@@ -53,12 +54,12 @@ const SQUARES = [
   { type: 'tip',    name: 'Anonymous Tip' },
   { type: 'street', name: 'Majorstuen', slug: 'majorstuen', group: 6, price: 2600 },
   { type: 'booze',  name: 'Liquor Store', sub: 'Closes at 18. Good luck.' },
-  { type: 'street', name: 'Frogner', slug: 'frogner', group: 6, price: 2800 },
+  { type: 'street', name: 'Frogner', slug: 'frogner', group: 8, price: 3800 },
   { type: 'gotojail', name: 'Arrested', sub: 'Straight to the drunk tank' },
-  { type: 'street', name: 'Karl Johan', slug: 'karl-johan', group: 7, price: 3000 },
+  { type: 'street', name: 'Karl Johan', slug: 'karl-johan', group: 6, price: 3000 },
   { type: 'street', name: 'Aker Brygge', slug: 'aker-brygge', group: 7, price: 3200 },
   { type: 'tax',    name: 'Tax Office', amount: 2000, sub: 'Pay 2000 kr' },
-  { type: 'street', name: 'Tjuvholmen', slug: 'tjuvholmen', group: 8, price: 3500 },
+  { type: 'street', name: 'Tjuvholmen', slug: 'tjuvholmen', group: 7, price: 3500 },
   { type: 'tip',    name: 'Anonymous Tip' },
   { type: 'street', name: 'Barcode', slug: 'barcode', group: 8, price: 4000 },
 ];
@@ -152,30 +153,41 @@ const SCENES = {
   },
 };
 
-// Anonymous Tip cards. kind drives the effect in engine.js.
+// Keep existing draw positions stable for saved games. The host shuffles both packs.
+// Outcomes are generated from rule data, so cash, debt and loan amounts stay accurate.
 const TIPS = [
-  { text: 'You found a 500 kr note in a puddle of piss on Brugata. You keep it. Obviously.', kind: 'gain', amount: 500 },
-  { text: 'Your Finn ad for a "lightly used" mattress actually sold. Do not ask what the stains are. Collect 800.', kind: 'gain', amount: 800 },
-  { text: 'Your mom Vipps\'d you "for food". You spent it on snus. Collect 1000.', kind: 'gain', amount: 1000 },
-  { text: 'Your crypto portfolio got rugpulled by a 14 year old in Bærum. Pay 1200.', kind: 'pay', amount: 1200 },
-  { text: 'Parking ticket on Frogner. You were gone for 40 seconds. Pay 900.', kind: 'pay', amount: 900 },
-  { text: 'You drunkenly bought a round of shots for the whole bar. Pay 200 to every player.', kind: 'payEach', amount: 200 },
-  { text: 'Everyone Vipps\'d you for the cabin trip you never booked. Collect 300 from every player.', kind: 'collectEach', amount: 300 },
-  { text: 'The tax office found your Vinted side hustle. Pay 10% of your cash.', kind: 'payPct', pct: 10 },
-  { text: 'You wake up at Oslo S with no memory and one shoe. Go to Oslo S and collect your 2000.', kind: 'moveTo', to: 0 },
-  { text: 'You took the wrong night bus and ended up at Barcode. Go there.', kind: 'moveTo', to: 27 },
-  { text: 'You pissed on a police car. Go directly to the drunk tank.', kind: 'jail' },
-  { text: 'Your cousin is a cop. Get out of the drunk tank free, once.', kind: 'jailCard' },
-  { text: 'You dropped your kebab and walked back to cry over it. Move back 3 squares.', kind: 'back', steps: 3 },
-  { text: 'Your tenants complained about the rats. Pay 300 per upgrade you own.', kind: 'perLevel', amount: 300 },
-  { text: 'You sold a kidney on the dark web. Turns out you needed it. Net result: collect 1500.', kind: 'gain', amount: 1500 },
+  { title: 'Liquid assets', art: 'cash', text: 'A banknote floats past your shoe on Brugata. You decide the smell is temporary.', kind: 'gain', amount: 500 },
+  { title: 'Barely used', art: 'sofa', text: 'Your stained mattress sells on FINN. The buyer calls it a vintage daybed.', kind: 'gain', amount: 800 },
+  { title: 'For groceries', art: 'phone', text: 'Mum sends you money on Vipps. Snus comes from a plant. Close enough.', kind: 'gain', amount: 1000 },
+  { title: 'To the moon', art: 'phone', text: 'A kid in Bærum sells you FjordCoin. He now owns a boat. You own a JPEG.', kind: 'pay', amount: 1200 },
+  { title: 'Forty seconds', art: 'ticket', text: 'You park on Frogner to buy a bun. The warden gets there before the icing dries.', kind: 'pay', amount: 900 },
+  { title: 'Big spender', art: 'bottle', text: 'You yell “this round’s on me” on Torggata. Suddenly everybody knows you.', kind: 'payEach', amount: 200 },
+  { title: 'Cabin deposit', art: 'cabin', text: 'Everyone pays for the Easter cabin. You still have the booking tab open.', kind: 'collectEach', amount: 300 },
+  { title: 'Just a hobby', art: 'ticket', text: 'Skatteetaten has questions about the 84 identical jackets in your wardrobe.', kind: 'payPct', pct: 10 },
+  { title: 'One shoe short', art: 'tram', text: 'You wake up on the last train. Your left shoe has gone on to Lillestrøm.', kind: 'moveTo', to: 0 },
+  { title: 'Wrong night bus', art: 'tram', text: 'You asked for a kebab. The driver drops you at Barcode with the consultants.', kind: 'moveTo', to: 27 },
+  { title: 'Public fountain', art: 'siren', text: 'You piss on a police car. There are two officers sitting in it.', kind: 'jail' },
+  { title: 'Family discount', art: 'siren', text: 'Your cousin joins the police. He owes you one for keeping quiet at Christmas.', kind: 'jailCard' },
+  { title: 'Extra sauce', art: 'kebab', text: 'You drop your kebab. Walk back three squares to see if the foil saved it.', kind: 'back', steps: 3 },
+  { title: 'Extra tenants', art: 'rat', text: 'The rats have started a tenants’ union. They want the wiring replaced.', kind: 'perLevel', amount: 300 },
+  { title: 'Balcony rental', art: 'cabin', text: 'A ski fan needs somewhere to sleep. You list the balcony as a mountain lodge.', kind: 'gain', amount: 1500 },
+  { title: 'Cruise invasion', art: 'ship', text: 'Two cruise ships dock at once. Somebody just paid 90 kr to sit on a bollard.', kind: 'city', group: 7, percent: 50 },
+  { title: 'Fellesferie', art: 'sun', text: 'The suits are all in Kragerø. A pigeon has been put in charge of payroll.', kind: 'city', group: 8, percent: -50 },
+  { title: 'Last tram cancelled', art: 'tram', text: 'Storgata fills up. Torggata takes them in. Every sofa is a hotel tonight.', kind: 'city', group: 3, percent: 50 },
+  { title: 'The hype tax', art: 'sofa', text: 'A blogger calls Grünerløkka a hidden gem. Four vintage shops open by lunch.', kind: 'city', group: 4, percent: 50 },
+  { title: 'Bus for tram', art: 'tram', text: 'The replacement bus stops at the stop that replaced the replacement stop.', kind: 'moveTo', to: 18 },
+  { title: 'The midnight shift', art: 'kebab', text: 'You lend the kebab shop a charger. The owner cuts you in on the midnight rush.', kind: 'gain', amount: 650 },
 ];
 
 const BOOZE = [
-  { text: 'The liquor store closed at 18:00 and you arrived at 18:01. You buy kiosk beer for 400 kr and weep.', kind: 'pay', amount: 400 },
-  { text: 'You got the last box of cheap red wine. Pre-party at yours. Collect 150 from every player.', kind: 'collectEach', amount: 150 },
-  { text: 'You bought aquavit "for grandma". Grandma is you. Pay 600.', kind: 'pay', amount: 600 },
-  { text: 'Somebody dropped a full bag of booze outside. Finders keepers. Collect 700.', kind: 'gain', amount: 700 },
+  { title: '18:01', art: 'bottle', text: 'The shutters come down at Vinmonopolet. You buy the saddest six-pack in Oslo.', kind: 'pay', amount: 400 },
+  { title: 'Pre-party at yours', art: 'bottle', text: 'The last box of red is yours. Charge your friends a corkage fee. It has a tap.', kind: 'collectEach', amount: 150 },
+  { title: 'For grandma', art: 'bottle', text: 'You buy a bottle of aquavit for grandma. You are grandma.', kind: 'pay', amount: 600 },
+  { title: 'Return on empties', art: 'cash', text: 'You take the cans from Sofienbergparken to the bottle bank. It runs out of paper.', kind: 'gain', amount: 700 },
+  { title: 'Day after', art: 'phone', text: 'Your phone remembers a karaoke tab on Torggata. You remember nothing.', kind: 'pay', amount: 850 },
+  { title: 'The wine queue', art: 'cabin', text: 'You rent camping chairs to collectors queueing for Burgundy on Aker Brygge.', kind: 'gain', amount: 950 },
+  { title: 'Last call', art: 'tram', text: 'The tram doors shut on your bag. Your bottles get off at Grønland.', kind: 'moveTo', to: 5 },
+  { title: 'Afterwork', art: 'sun', text: 'The first sunny Friday in Oslo. The entire waterfront suddenly has a cover charge.', kind: 'city', group: 7, percent: 50 },
 ];
 
 const PLAYER_COLORS = ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6'];

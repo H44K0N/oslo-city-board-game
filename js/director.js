@@ -64,7 +64,7 @@ const Director = (() => {
    const price=owner?owner.name+' · '+(deed.mortgaged?'Mortgaged':BUILDINGS[deed.level]):'For sale · '+kr(q.price||0);
    const sub=q.type==='street'?price+(deed?.mortgaged?'':' · Rent '+kr(Finance.rent(state,i))):
      q.type==='start'?'Collect '+kr(BALANCE.passStart-(p.loan||0)):q.sub||'Draw a card';
-   el.style.setProperty('--peek',owner?.color||GROUPS[q.group-1]?.color||'#ffcc39');
+   el.style.setProperty('--peek',GROUPS[q.group-1]?.color||'#ffcc39');
    const title=document.createElement('strong');title.textContent=q.name+arrival;
    el.replaceChildren(title,document.createTextNode(sub));
    el.hidden=false;
@@ -81,7 +81,7 @@ const Director = (() => {
   $('zoomIn').onclick=()=>adjust(-.1);$('zoomOut').onclick=()=>adjust(.1);
   $('zoom').oninput=e=>setZoom(1-e.target.value/100);
   window.addEventListener('wheel',e=>{
-   if(e.ctrlKey||e.metaKey||App.S?.phase!=='playing'||!$('stage').classList.contains('hidden')||!$('panel').classList.contains('hidden')||e.target.closest?.('#upgrades,#inspect,[role="dialog"],input,select,textarea'))return;
+   if(e.ctrlKey||e.metaKey||App.S?.phase!=='playing'||!$('stage').classList.contains('hidden')||!$('panel').classList.contains('hidden')||e.target.closest?.('#deedHand,#upgrades,#inspect,[role="dialog"],input,select,textarea'))return;
    if(!e.deltaY)return;
    e.preventDefault();
    const dy=e.deltaY*(e.deltaMode===1?28:e.deltaMode===2?200:1);
@@ -154,7 +154,7 @@ const Director = (() => {
    else if(s.challenge?.result&&!old.challenge?.result)fx(s.challenge.result==='win'?'win':'rent');
   }
   if(s.phase==='over'){motion=null;App.animating=false;DiceThrow.clear();fx('win')}
-  if(!motion){where=-1;street(pl.pos);DiceThrow.preview(s)}
+  if(!motion){StreetCards.hideDraw();where=-1;street(pl.pos);DiceThrow.preview(s)}
  }
  function street(u){
   const i=wrap(Math.round(u));if(where===i)return;where=i;
@@ -170,6 +170,14 @@ const Director = (() => {
  function walk(m,elapsed){
   let from=m.from,left=elapsed-diceMs;
   if(left<0||!m.legs.length)return {u:from,dice:left<0,cue:{leg:-1,from,to:null,total:0,remaining:0,kind:'dice'}};
+  if(m.drawMs && elapsed>=m.drawAt){
+   if(elapsed<m.drawAt+m.drawMs){
+    const to=m.legs[0].to;
+    return {u:to,drawing:true,progress:(elapsed-m.drawAt)/m.drawMs,
+      cue:{leg:0,kind:'draw',total:0,remaining:0,from,to}}
+   }
+   left-=m.drawMs;
+  }
   for(let leg=0;leg<m.legs.length;leg++){
    const {kind,to,ms}=m.legs[leg];
    if(left<ms||leg===m.legs.length-1){
@@ -189,7 +197,7 @@ const Director = (() => {
  }
  function present(m,a){
   const prev=m.cue,next=a.cue;
-  if(prev?.leg===next.leg&&prev.remaining===next.remaining)return;
+  if(prev?.leg===next.leg&&prev.remaining===next.remaining&&prev.kind===next.kind)return;
   if(prev?.leg>=0&&prev.leg!==next.leg&&prev.remaining){
    street(prev.to);
    travelCue({...prev,remaining:0})
@@ -232,6 +240,10 @@ const Director = (() => {
   if(motion){
    const m=motion,age=now-m.start,a=walk(m,age);
    present(m,a);
+   if(a.drawing){
+    StreetCards.draw(s,m,age);
+    if(auto){const pan=ease(a.progress*5)*ease((1-a.progress)*5);dist-=5*pan;orbit+=.14*pan;lead-=.25*pan}
+   }else StreetCards.hideDraw();
    positions[m.id]=u=a.u;
    elapsed=age*.001;
    if(a.dice){

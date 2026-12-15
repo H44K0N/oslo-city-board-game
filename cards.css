@@ -1,0 +1,94 @@
+/* A hand belongs to this seat. Public ownership stays on the land registry. */
+#deedHand{right:var(--edge);bottom:calc(var(--edge) + 82px);z-index:5}
+#showDeeds,#showDeeds:hover{position:relative;display:flex;flex-direction:column;gap:0;background:none;padding:0;border:none;box-shadow:none;align-items:center;width:148px}
+#deedFan{display:block;position:relative;width:100%;height:103px;pointer-events:none;overflow:hidden}
+#deedFan:empty{height:0}
+#deedFan .deedCard{position:absolute;left:50%;bottom:2px;margin-left:-80px;transform:translateX(calc(var(--n) * 18px)) translateY(21px) rotate(calc(-6deg + var(--n) * 14deg)) scale(.57);transform-origin:50% 100%;transition:transform .2s}
+#showDeeds:hover .deedCard{transform:translateX(calc(var(--n) * 19px)) translateY(10px) rotate(calc(-2deg + var(--n) * 17deg)) scale(.59)}
+.handCount{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--ink);color:var(--paper);padding:5px 10px;border-radius:9px;font:800 13px/1 'Trebuchet MS',sans-serif;box-shadow:0 3px #120e226b}
+.handCount b{font:16px/1 var(--display);background:var(--accent);color:var(--ink);padding:2px 5px;border-radius:4px}
+.handCount kbd{font:700 10px Arial;color:var(--dim);border:1px solid #ffffff52;border-radius:3px;padding:2px}
+#showDeeds:hover .handCount{color:var(--accent)}
+#deedHand:has(#deedShelf:not([hidden])) #deedFan{visibility:hidden}
+#deedShelf{pointer-events:auto;position:fixed;bottom:calc(var(--edge) + clamp(134px,18vh,190px));left:50%;transform:translateX(-50%);width:max-content;max-width:min(1160px,calc(100vw - 318px));background:#242136f5;color:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:7px 9px 4px;box-shadow:0 5px var(--ink),0 16px 24px #100b204f}
+#deedShelf header{display:flex;align-items:center;gap:12px;padding:0 5px}
+#deedShelf header>b{font:21px var(--display);text-transform:uppercase;color:var(--accent)}
+#deedShelf header>span{font-size:12px}
+#deedShelf header button{padding:4px 8px;line-height:1;margin-left:auto;color:var(--ink)}
+#deedBook{display:flex;align-items:start;gap:8px;max-width:100%;padding:15px 6px 13px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--accent) var(--ink)}
+#deedBook p{font-size:14px;max-width:350px;margin:4px 0;line-height:1.5}
+#deedBook .selectDeed{padding:0;border:0;box-shadow:none;background:none;display:block}
+#deedBook .selectDeed:hover,#deedBook .selectDeed:focus-visible{transform:translateY(-7px) rotate(-1deg)}
+.deedCard{--band:#644690;position:relative;display:flex;flex-direction:column;align-items:stretch;flex:0 0 auto;width:160px;height:226px;background:var(--paper);border:3px solid var(--ink);color:var(--ink);border-radius:10px;overflow:hidden;text-align:center;box-shadow:0 3px var(--ink);font:800 13px/1.1 'Trebuchet MS',Arial,sans-serif}
+.deedBand{display:flex;align-items:center;justify-content:space-between;padding:5px 9px 4px;color:white;background:linear-gradient(#0002,#0002),var(--band);text-shadow:0 1px 2px #1e142c;letter-spacing:1px;font-size:10px;border-bottom:2px solid var(--ink)}
+.deedBand i{font-style:normal;border:1px solid #fff7;border-radius:4px;padding:1px 3px}
+.deedCard>strong{display:grid;place-items:center;min-height:40px;font:20px/1 var(--display);padding:0 2px;text-transform:uppercase}
+.deedCard[data-street="11"]>strong{font-size:16px}
+#game .paperArt{display:block;width:100%;height:100%;fill:unset;stroke:unset;flex-shrink:0}
+#game .deedCard .paperArt{height:70px;border-block:2px solid var(--ink)}
+.deedStatus{display:block;background:#fff6df;border:2px solid var(--ink);border-radius:4px;align-self:center;font-size:10px;letter-spacing:.55px;padding:3px 7px;transform:rotate(-3deg);margin-top:-12px}
+.deedStatus.paired{background:var(--accent)}
+.deedStatus.lien{background:#9f2645;color:white}
+.deedValue{display:flex;justify-content:center;gap:7px;align-items:center;padding-top:6px}
+.deedValue b{font:19px/1.12 var(--display)}
+.deedEarnings{font-size:11px;line-height:1.1;color:#166451;padding:3px 0}
+.deedCard>small{margin-top:auto;padding:3px 2px 7px;font-size:11px}
+#deedReceived{z-index:6;top:43%;right:13%;transform-origin:50% 50%;margin-top:-113px;pointer-events:none}
+#deedReceived .deedCard{box-shadow:0 5px var(--ink),4px 12px 28px #1918295e;transform:scale(1.13)}
+.rubberStamp{position:absolute;top:39%;left:50%;border:3px solid #a11d35;outline:2px solid var(--paper);border-radius:5px;padding:3px 6px;background:#fff7dff0;color:#a11d35;font:19px/1 var(--display);transform:translateX(-50%) rotate(-13deg);white-space:nowrap;animation:seal .18s .37s backwards ease-in}
+@keyframes seal{from{opacity:0;transform:translateX(-50%) rotate(-22deg) scale(2.2)}}
+.portfolio.publicRecord{display:grid;grid-template-columns:1fr;gap:2px}
+.portfolio.publicRecord button{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;border:0;border-left:6px solid var(--band);box-shadow:none;padding:6px 9px}
+.lotPrint{display:flex;align-items:center;position:relative;height:clamp(46px,8vh,80px);margin:5px 0;border-radius:5px;overflow:hidden;border:2px solid var(--ink)}
+.signedBy{display:flex;align-items:center;gap:6px;min-width:0;text-align:left;border:2px solid var(--ink);color:white;background:var(--ink);padding-right:7px;border-radius:7px}
+.signedBy .face{flex:none;width:35px;height:35px;background:var(--seat);border:0;border-radius:5px}
+.signedBy b{display:block;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.signedBy>span{min-width:0}
+#lotInfo .signedBy small{font:800 9px/1 Arial;letter-spacing:.9px;color:var(--accent)}
+.signedBy.miniSign{position:absolute;bottom:3px;left:3px;max-width:95%}
+.cardRate{display:block;padding:3px;background:var(--accent);font-size:12px}
+#cityNotice{right:var(--edge);top:calc(var(--edge) + var(--rail) + 36px);display:grid;gap:3px;max-width:clamp(178px,17vw,280px);background:var(--paper);border-radius:9px;border:2px solid var(--ink);box-shadow:inset 7px 0 var(--band),0 3px var(--ink);padding:8px 10px 8px 16px;font-size:12px}
+#cityNotice strong{font:18px/1.05 var(--display);text-transform:uppercase}
+#cityNotice b{font-size:12px}
+#cityNotice small{font-size:11px}
+/* The draw animation runs against the host's movement timeline. */
+#cityDraw{inset:0;z-index:6;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 48%,#130c285e 0%,#140e3059 38%,#15133422 80%);pointer-events:none;perspective:1300px}
+#cityDraw article{--deck:#ffcc42;--paperTone:#fff4d4;position:relative;transform:rotate(-1.5deg);margin-top:-2.5vh;width:clamp(285px,43vh,388px);border-radius:15px;border:4px solid var(--ink);box-shadow:0 5px var(--paperTone),0 9px var(--ink),4px 19px 30px #140e354d;background:var(--paperTone);text-align:center;overflow:hidden}
+#cityDraw.fromShop article{--deck:#fa807b;--paperTone:#fff1de}
+#cityDraw header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 14px;background:var(--deck);font:clamp(20px,3vh,30px)/1 var(--display);letter-spacing:1px;border-bottom:3px solid var(--ink)}
+#cityDraw header b{display:grid;place-items:center;min-width:29px;height:29px;border-radius:50%;color:var(--paperTone);background:var(--ink);font:20px/1 var(--display);transform:rotate(8deg)}
+#cityDraw.fromShop header b{font-size:14px}
+.artWindow{height:clamp(102px,19vh,180px);border-bottom:3px solid var(--ink);overflow:hidden}
+#cityDraw .paperProp{transform-box:fill-box;transform-origin:center;animation:wobble 1.8s infinite ease-in-out}
+@keyframes wobble{0%,100%{transform:rotate(-4deg) translateY(1px)}50%{transform:rotate(4deg) translateY(-1px)}}
+.cardCopy{padding:clamp(8px,1.7vh,18px) 15px}
+.cardCopy small{font:900 11px Arial;letter-spacing:1.35px;color:#764333;text-transform:uppercase}
+#cityDraw h2{font:clamp(23px,3.7vh,36px)/1.06 var(--display);margin:5px 0 7px;text-transform:uppercase}
+#cityDraw p{font-size:clamp(14px,2vh,19px);line-height:1.31;margin:0}
+#cityDraw footer{background:var(--ink);color:var(--deck);font:clamp(17px,2.3vh,23px)/1.18 var(--display);padding:10px 14px}
+.readClock{height:5px;transform-origin:left;background:var(--deck);animation:readCard var(--time) linear var(--age) both}
+@keyframes readCard{to{transform:scaleX(0)}}
+body:has(#cityDraw:not([hidden])) :is(#sayBar,#marketDock,#emotes,#cityNotice,#deedHand,#effect){visibility:hidden}
+body:has(#stage:not(.hidden),#market:not([hidden]),#over:not(.hidden),#dice.show) :is(#deedHand,#cityNotice,#deedReceived){visibility:hidden}
+body:has(#deedShelf:not([hidden])) :is(#effect,#sayBar,#deedReceived,#streetPeek){visibility:hidden}
+@media(max-width:1150px){
+ #showDeeds{width:133px}
+ #deedHand{bottom:calc(var(--edge) + 78px)}
+ .handCount{font-size:12px}
+ #cityNotice{max-width:170px}
+}
+@media(max-height:680px){
+ #deedShelf{bottom:137px}
+ #deedFan{height:79px}
+ #deedFan .deedCard{bottom:-16px}
+ #cityDraw header{padding:4px 11px}
+ .cardCopy{padding:7px 12px}
+ #cityDraw p{font-size:14px}
+ #cityDraw h2{margin:3px 0}
+ #cityDraw footer{padding:7px}
+ .artWindow{height:16vh}
+}
+@media(prefers-reduced-motion:reduce){
+ .rubberStamp,#cityDraw .paperProp{animation:none}
+ #deedFan .deedCard{transition:none}
+}

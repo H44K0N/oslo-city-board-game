@@ -6,6 +6,12 @@ A crude browser board game for 2 to 8 friends (best with 4 to 7). Buy Oslo stree
 
 [Play Slumlord Oslo](https://h44k0n.github.io/oslo-city-board-game/)
 
+Press **H** or select **My deeds** to open your hand. You get an illustrated card when you buy or win a street. Each card shows current rent, what you’ve collected since taking ownership and the other half of the pair. Click it to inspect the street. Scroll through long hands. Other players can check the public property register. Only your hand appears on your screen.
+
+The eight street colours stay fixed. A portrait marks the owner and a crown marks your own streets. Frogner and Barcode share the highest band. For the new pairs and prices, start a fresh room with everyone on version 38.
+
+Watch the pawn stop on Anonymous Tip or Liquor Store. The host draws once for the whole table. Some cards change rents on a pair of streets for four more rolls. Flags mark those streets. A new district event replaces the previous one. **Fellesferie** halves rent on Frogner and Barcode. **Cruise invasion** adds 50% on Aker Brygge and Tjuvholmen.
+
 - Choose **Create character** next to your name. Save your outfit, or download a transparent PNG. You can edit it again in the waiting room.
 - Select **Create room**, send your invite link or four-letter code, and start when the crew has joined. Add bots if you want. Choose **Play solo vs. a bot** for a quick game.
 - Scroll or press **− / +** for continuous zoom. Drag to turn the camera. Click any square for details. **M** fits the board using that same lens and restores your previous framing on a second press. **C** follows the action again. Hover over a distant square to magnify its street name, ownership and rent.
@@ -84,6 +90,6 @@ On other machines, or if generation misses the arrival, Due-Dag uses street-spec
 
 ## Regression checks
 
-Run `node tests/economy.cjs 160` to replay 160 seeded matches including auctions, bank decisions and bankruptcies. Run `node tests/dice.cjs` to check every pair of dice, `node tests/exchange.cjs` for cross-client bids, trades and emergency sales, `node tests/market.cjs` to check finance controls and `node tests/ending.cjs` for the bankruptcy sequence and awards.
+Run `node tests/cards.cjs` to check the decks, event duration, payments and two players’ hands. Run `node tests/economy.cjs 160` to replay 160 seeded matches including auctions, bank decisions and bankruptcies. Run `node tests/dice.cjs` to check every pair of dice, `node tests/exchange.cjs` for cross-client bids, trades and emergency sales, `node tests/market.cjs` to check finance controls and `node tests/ending.cjs` for the bankruptcy sequence and awards.
 
 Run `node tests/readability.cjs` to check 2–8 players, card timing, balances and the buy/build decisions. Run `node tests/qa35.cjs` for three desktop clients and `node tests/commentary.cjs` for prompt and fallback behavior. Run `node tests/looks.cjs` for character creation and persistence. The browser checks need a local Chrome, Edge or Chromium installation. Set `CHROME_BIN` to its executable if necessary.

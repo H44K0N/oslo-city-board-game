@@ -17,11 +17,16 @@ const Finance = {
     return !!pid && !!group && SQUARES.filter(q => q.group === group)
       .every(q => s.props[q.idx]?.owner === pid && !s.props[q.idx].mortgaged);
   },
+  rate(s, i, level = 0, pair = false) {
+    const sq = SQUARES[i], event = s.cityEvent;
+    const price = sq.baseRent * BALANCE.rentMult[level] * (!level && pair ? 2 : 1);
+    return event?.group === sq.group ? Math.round(price * (100 + event.percent) / 100) : price;
+  },
   rent(s, i) {
     const pr = s.props[i], sq = SQUARES[i];
     if (pr?.mortgaged || !sq?.baseRent) return 0;
     const level = pr?.level || 0;
-    return sq.baseRent * BALANCE.rentMult[level] * (!level && Finance.full(s, pr?.owner, sq.group) ? 2 : 1);
+    return Finance.rate(s, i, level, Finance.full(s, pr?.owner, sq.group));
   },
   upgrade(i) { return Math.round(SQUARES[i].price * BALANCE.upgradeCostFactor / 10) * 10; },
   levelSale(i) { return Math.round(Finance.upgrade(i) * BALANCE.sellBackFactor); },
@@ -60,15 +65,16 @@ class Game {
       dice: [1, 1], rollSeq: 0, doubles: 0, challenge: null, card: null, log: [], travel: null,
       settings: { minutes: 45, startMoney: BALANCE.startMoney }, endsAt: null, winner: null,
       auction: null, debt: null, bills: [], trades: [], bankruptcy: null,
-      lastLand: {}, landing: null, decision: null, readyAt: 0, deadline: 0,
+      cityEvent: null, lastLand: {}, landing: null, decision: null, readyAt: 0, deadline: 0,
     };
     this.tipDeck = shuffle(TIPS.map((_, i) => i));
+    this.boozeDeck = shuffle(BOOZE.map((_, i) => i));
     this.tradeTimer = null; this.botTimer = null; this.clockTimer = null; this.timeLowSaid = false;
   }
 
   // A host save includes the shuffled deck. Only s is sent to other players.
   snapshot() {
-    return { s: JSON.parse(JSON.stringify(this.s)), tipDeck: this.tipDeck.slice(), at: Date.now() };
+    return { s: JSON.parse(JSON.stringify(this.s)), tipDeck: this.tipDeck.slice(), boozeDeck: this.boozeDeck.slice(), at: Date.now() };
   }
 
   dispose() {
@@ -88,7 +94,8 @@ class Game {
     this.dispose();
     this.s = s;
     s.bills ??= []; s.trades ??= [];
-    if (Array.isArray(saved.tipDeck)) this.tipDeck = saved.tipDeck.slice();
+    if (Array.isArray(saved.tipDeck)) this.tipDeck = saved.tipDeck.filter(i => Number.isInteger(i) && TIPS[i]);
+    if (Array.isArray(saved.boozeDeck)) this.boozeDeck = saved.boozeDeck.filter(i => Number.isInteger(i) && BOOZE[i]);
     for (const p of s.players) {
       p.connected = p.bot || p.id === this.hostId;
       p.loan ??= 0;
@@ -353,7 +360,9 @@ class Game {
       case 'tax': this._charge(p, sq.amount, null, sq.name); break;
       case 'gotojail': this._toJail(p); break;
       case 'tip': this._drawTip(p); return;
-      case 'booze': this._applyCard(p, BOOZE[rnd(BOOZE.length)], 'booze'); return;
+      case 'booze':
+        if (!this.boozeDeck.length) this.boozeDeck = shuffle(BOOZE.map((_, i) => i));
+        this._applyCard(p, BOOZE[this.boozeDeck.pop()], 'booze'); return;
     }
     this._after();
   }
@@ -370,22 +379,53 @@ class Game {
 
   _applyCard(p, c, kind) {
     const s = this.s;
-    s.card = { kind, text: c.text, seq: s.rollSeq };
-    this.log((kind === 'tip' ? 'Tip: ' : 'Liquor store: ') + c.text);
+    const pack = kind === 'tip' ? 'Anonymous Tip' : 'Liquor Store';
+    const t = s.travel;
+    if (t && t.legs.length) {
+      // Start the reveal on the draw square. Hold the pawn there before any
+      // second leg. All clients and the decision clock use this same interval.
+      t.drawAt = t.duration - 500;
+      t.drawMs = DRAW_MS;
+      t.duration += DRAW_MS;
+    }
     const others = this.alive().filter(o => o.id !== p.id);
-    const reason = kind === 'tip' ? 'Anonymous Tip' : 'Liquor Store';
+    const levels = this.owned(p.id).reduce((n,i) => n+s.props[i].level,0);
+    const total = c.kind === 'payPct' ? Math.round(p.money * c.pct / 100 / 10) * 10 :
+      c.kind === 'perLevel' ? levels * c.amount :
+      ['payEach','collectEach'].includes(c.kind) ? others.length * c.amount : c.amount || 0;
+    const to = c.kind === 'back' ? (p.pos - c.steps + SQUARES.length) % SQUARES.length : c.to;
+    const reason = c.title || pack;
+    const income = c.kind === 'moveTo' && to < p.pos ? BALANCE.passStart - (p.loan || 0) : 0;
+    const streets = c.group ? SQUARES.filter(q=>q.group===c.group).map(q=>q.name).join(' + ') : '';
+    const result = {
+      gain: 'Collect ' + kr(total),
+      pay: 'Pay ' + kr(total),
+      payPct: c.pct + '% of cash · Pay ' + kr(total),
+      perLevel: levels ? kr(c.amount || 0) + ' × ' + levels + ' · Pay ' + kr(total) : 'No upgrades · No bill',
+      payEach: 'Pay ' + kr(c.amount || 0) + ' each · ' + kr(total) + ' total',
+      collectEach: 'Each rival owes you ' + kr(c.amount || 0),
+      jail: 'Straight to the Drunk Tank',
+      jailCard: 'Keep this · One free release',
+      back: 'Back ' + c.steps + ' → ' + SQUARES[to]?.name,
+      moveTo: 'Go to ' + SQUARES[to]?.name + (income ? ' · +' + kr(income) : ''),
+      city: streets + ' · Rent ' + (c.percent>0?'+':'') + c.percent + '% for 4 rolls'
+    }[c.kind];
+    s.card = { kind, text:c.text, title:reason, art:c.art || 'cash', action:c.kind,
+      idx:p.pos, result, total, seq:s.rollSeq };
+    this.log(p.name + ' drew ' + reason + '. ' + result);
     switch (c.kind) {
-      case 'gain': p.money += c.amount; break;
-      case 'pay': this._charge(p, c.amount, null, reason); break;
-      case 'payPct': this._charge(p, Math.round(p.money * c.pct / 100 / 10) * 10, null, reason); break;
-      case 'payEach':
-        this._charge(p, c.amount * others.length, null, 'Round for ' + others.length + ' players', others.map(o => o.id)); break;
+      case 'gain': p.money += total; break;
+      case 'pay': case 'payPct': case 'perLevel': this._charge(p, total, null, reason); break;
+      case 'payEach': this._charge(p, total, null, reason, others.map(o=>o.id)); break;
       case 'collectEach': others.forEach(o => this._charge(o, c.amount, p, reason)); break;
-      case 'perLevel': this._charge(p, c.amount * this.owned(p.id).reduce((a, i) => a + s.props[i].level, 0), null, reason); break;
       case 'jail': this._toJail(p); break;
       case 'jailCard': p.jailCards++; break;
-      case 'moveTo': return this._moveTo(p, c.to);
-      case 'back': this._step(p, (p.pos - c.steps + SQUARES.length) % SQUARES.length, 'back'); return this._land(p);
+      case 'moveTo': return this._moveTo(p, to);
+      case 'back': this._step(p, to, 'back'); return this._land(p);
+      case 'city':
+        if (s.cityEvent) this.log(s.cityEvent.title + ' ended.');
+        s.cityEvent = { group:c.group, percent:c.percent, title:c.title, art:c.art, rolls:4, seq:s.rollSeq };
+        break;
     }
     this._after();
   }
@@ -493,8 +533,8 @@ class Game {
         const from = this.P(t.from);
         p.money += t.giveCash - t.takeCash;
         from.money += t.takeCash - t.giveCash;
-        for (const i of t.give) s.props[i].owner = p.id;
-        for (const i of t.take) s.props[i].owner = from.id;
+        for (const i of t.give) { s.props[i].owner = p.id; delete s.props[i].collected; }
+        for (const i of t.take) { s.props[i].owner = from.id; delete s.props[i].collected; }
         p.stats.trades++; from.stats.trades++;
         const summary = (deeds, cash) => [...deeds.map(i => SQUARES[i].name),
           ...(cash ? [kr(cash)] : [])].join(' + ') || 'a favor';
@@ -629,6 +669,8 @@ class Game {
     if (bill.challengeId && s.challenge?.id === bill.challengeId) {
       s.challenge.paid = paid; s.challenge.due = 0;
       p.stats.rentPaid += paid; creditor.stats.rentEarned += paid;
+      const deed = s.props[s.challenge.idx];
+      if (deed?.owner === creditor.id) deed.collected = (deed.collected || 0) + paid;
     }
     if (paid > p.stats.biggestBill) {
       p.stats.biggestBill = paid;
@@ -766,6 +808,15 @@ class Game {
   }
   _endTurn() {
     const s = this.s;
+    // A restored game has already resolved the landing and has no travel animation.
+    // Count that roll once, and never count a skipped turn or the initial draw.
+    if (s.cityEvent && s.cityEvent.seq !== s.rollSeq) {
+      s.cityEvent.seq = s.rollSeq;
+      if (--s.cityEvent.rolls <= 0) {
+        this.log(s.cityEvent.title + ' ended. Rent is back to normal.');
+        s.cityEvent = null;
+      }
+    }
     s.offer = s.challenge = s.card = s.travel = s.landing = s.decision = null;
     if (this.alive().length <= 1) return this._gameOver();
     if (s.endsAt && Date.now() >= s.endsAt) return this._gameOver();
@@ -823,7 +874,7 @@ class Game {
       const result = !!s.challenge?.result && previous === 'challenge';
       const resolved = previous === 'buy' || previous === 'build';
       const hold = previous === 'bankruptcy' ? 450 : previous === 'debt' || previous === 'auction' ? 2300 :
-        result ? 2500 : resolved ? 1600 : s.card ? 4200 : 2600;
+        result ? 2500 : resolved ? 1600 : s.travel?.drawMs ? 1800 : s.card ? 4200 : 2600;
       const durations = { roll: 25000, buy: 20000, build: 15000, challenge: BALANCE.challengeTimeoutMs, auction: 12000,
         debt: 40000, bankruptcy: 11000, auto: hold };
       s.decision = next;
