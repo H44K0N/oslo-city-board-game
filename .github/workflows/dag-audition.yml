@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        take: ['0', '1', '2', pocket]
+        take: ['3', '4', 'followup']
     env:
       HF_HUB_DISABLE_XET: '1'
       HF_HUB_DOWNLOAD_TIMEOUT: '180'
@@ -31,12 +31,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg sox > /dev/null
           pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
-          if [ "${{ matrix.take }}" = pocket ]; then
-            pip install -q pocket-tts==4.0.1 soundfile
-          else
-            pip install -q qwen-tts==0.1.1 'gradio<6' 'huggingface-hub<1' 'numpy<2.3' 'setuptools<81'
-          fi
-      - name: Read three lines
+          pip install -q qwen-tts==0.1.1 'gradio<6' 'huggingface-hub<1' 'numpy<2.3' 'setuptools<81'
+      - name: Test character direction and voice continuity
         run: python -u tools/dag-audition.py "${{ matrix.take }}"
       - uses: actions/upload-artifact@v4
         with:
@@ -63,5 +59,5 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- auditions/*.mp3
-          git diff --cached --quiet || git commit -m "Save alternate readings of the Brugata, auction and Barcode lines"
+          git diff --cached --quiet || git commit -m "Save two character takes and a continuity check using the synthetic second take"
           git push origin HEAD:refs/heads/dag-audition-46
