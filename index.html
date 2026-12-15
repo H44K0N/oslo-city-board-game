@@ -112,20 +112,24 @@
     <canvas id="dagBig" width="200" height="200" aria-hidden="true"></canvas>
     <div><h3>Due-Dag</h3><div id="voiceQuote" role="status">Oslo’s least trusted estate agent</div></div>
    </div>
-   <div class="row spread"><b id="testLabel">Test voice</b><small id="testNote"></small></div>
+   <div class="row spread"><b id="testLabel">Preview English AI voice</b><small id="testNote"></small></div>
    <div id="voiceSamples" role="group" aria-labelledby="testLabel" aria-describedby="testNote">
     <button class="small" id="testVoice" aria-pressed="false">Brugata</button>
     <button class="small" aria-pressed="false">Majorstuen</button>
     <button class="small" aria-pressed="false">Barcode</button>
    </div>
    <div class="voiceChoices">
-    <label for="voiceSel">Voice<select id="voiceSel"><option value="browser">Desktop voice</option><option value="robot">Classic robot</option></select></label>
+    <div>
+     <div class="row"><label>Say player names <input type="checkbox" id="sayNames" aria-describedby="namesSize namesStatus"></label></div>
+     <small id="namesSize">~115 MB on first use</small>
+    </div>
     <label for="otherVoice">Commentary<select id="otherVoice">
      <option value="highlights">My turns + highlights</option>
      <option value="all">Every turn</option>
      <option value="mine">My turns only</option>
     </select></label>
    </div>
+   <small id="namesStatus" role="status"></small>
    <div class="voiceVolume">
     <label for="vol">Narrator volume<input type="range" id="vol" min="0" max="1" step="0.05" value=".75"></label>
     <button id="btnMute" class="small"></button>
@@ -148,8 +152,12 @@
 <script src="js/net.js?v=40"></script>
 <script src="js/districts.js?v=44"></script>
 <script src="js/commentary.js?v=44"></script>
-<script src="js/narrator.js?v=44"></script>
-<script src="js/engine.js?v=44"></script>
+<script src="js/dag-stories.js?v=45"></script>
+<script src="js/dag-lines.js?v=45"></script>
+<script src="js/dag-memory.js?v=45"></script>
+<script src="js/dag-voice.js?v=45"></script>
+<script src="js/narrator.js?v=45"></script>
+<script src="js/engine.js?v=45"></script>
 <script src="js/looks.js?v=40"></script>
 <script src="js/actors.js?v=40"></script>
 <script src="js/props.js?v=40"></script>
@@ -163,15 +171,15 @@
 <script src="js/dice.js?v=40"></script>
 <script src="js/director.js?v=42"></script>
 <script src="js/scenes.js?v=42"></script>
-<script src="js/session.js?v=44"></script>
+<script src="js/session.js?v=45"></script>
 <script src="js/studio.js?v=40"></script>
 <script src="js/market.js?v=42"></script>
 <script src="js/cash.js?v=40"></script>
 <script src="js/social.js?v=40"></script>
-<script src="js/ending.js?v=44"></script>
+<script src="js/ending.js?v=45"></script>
 <script src="js/paper.js?v=40"></script>
 <script src="js/cards.js?v=42"></script>
 <script src="js/turn.js?v=40"></script>
-<script src="js/app.js?v=44"></script>
+<script src="js/app.js?v=45"></script>
 </body>
 </html>

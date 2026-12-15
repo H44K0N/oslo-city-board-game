@@ -111,6 +111,7 @@ class Game {
   snapshot() {
     return { s: JSON.parse(JSON.stringify(this.s)), tipDeck: this.tipDeck.slice(), boozeDeck: this.boozeDeck.slice(),
       dagSpecials: Array.from(this.brain.specials || []),
+      dagMemory: this.brain.memory?.snapshot(),
       at: Date.now(), responseScale: RESPONSE_SCALE };
   }
 
@@ -131,6 +132,8 @@ class Game {
     this.dispose();
     this.s = s;
     this.brain.specials = new Set(Array.isArray(saved.dagSpecials) ? saved.dagSpecials : []);
+    // The commit below reconnects the saved seat numbers to this room's players.
+    this.brain.memory?.restore(saved.dagMemory);
     s.bills ??= []; s.trades ??= [];
     if (Array.isArray(saved.tipDeck)) this.tipDeck = saved.tipDeck.filter(i => Number.isInteger(i) && TIPS[i]);
     if (Array.isArray(saved.boozeDeck)) this.boozeDeck = saved.boozeDeck.filter(i => Number.isInteger(i) && BOOZE[i]);
@@ -531,8 +534,10 @@ class Game {
     if (a.success) {
       p.winStreak++; p.stats.dodges++; p.failStreak = 0;
       this.log(p.name + ' beat the challenge on ' + sq.name + ' and paid nothing!');
-      if (p.winStreak >= 2) this.brain.line('mgWinStreak', { p: p.name, n: p.winStreak }, 2);
-      else this.brain.line('mgWin', { p: p.name, o: o.name }, 2);
+      this.brain.line(p.winStreak >= 2 ? 'mgWinStreak' : 'mgWin', {
+        p: p.name, o: o.name, s: sq.name, a: c.rent, n: p.winStreak,
+        payerId: p.id, ownerId: o.id
+      }, 2);
     } else {
       p.failStreak++; p.winStreak = 0;
       this.log(p.name + ' failed the challenge on ' + sq.name + (a.timeout ? ' (timed out).' : '.'));
@@ -747,6 +752,7 @@ class Game {
         const paidHere = deed.byTenant[seat] = (deed.byTenant[seat] || 0) + paid;
         if (paid === bill.amount) this.brain.line('rentPaid', {
           p: p.name, o: creditor.name, s: sq.name, a: paid, cash: p.money,
+          payerId: p.id, ownerId: creditor.id,
           price: deed.paid ?? null,
           collected: deed.collected, paidHere, streak: p.failStreak
         }, 2);
