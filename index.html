@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#191829">
 <title>Slumlord Oslo • The city is yours</title>
-<link rel="stylesheet" href="oslo.css?v=35">
-<link rel="stylesheet" href="studio.css?v=35">
+<link rel="stylesheet" href="oslo.css?v=36">
+<link rel="stylesheet" href="studio.css?v=36">
 </head>
 <body class="entry">
 <canvas id="world" aria-label="Oslo board. Scroll to zoom, drag to rotate and click a space for details."></canvas>
@@ -63,7 +63,6 @@
 <section id="game" class="hidden">
  <button id="heads" aria-label="Player balances"></button>
  <button id="clock" aria-label="Room and game timer"><span id="codeSmall"></span><b id="timer"></b></button>
- <button id="location" aria-label="Space details"><span id="tileNo"></span><b id="place"></b><span id="streetMeta"></span></button>
  <div id="zoomBox">
    <div id="zoomTools">
     <button id="zoomOut" aria-label="Zoom out" title="Zoom out (−)">−</button>
@@ -72,10 +71,17 @@
    </div>
    <button id="cam" title="Reset the camera and follow the action (C)">Follow action</button>
  </div>
- <div id="mapKey"></div>
+ <aside id="inspect" hidden aria-label="Square details">
+   <button id="dismissLot" aria-label="Close details" data-icon="x"></button>
+   <div id="lotInfo"></div>
+ </aside>
  <div id="controls">
    <div id="cardBox" class="hidden"></div>
-   <div id="turnLine" role="status"><span id="turnInfo"></span><b id="seconds"></b></div>
+   <button id="location" aria-label="Space details"><span id="tileNo"></span><b id="place"></b><span id="streetMeta"></span></button>
+   <div id="turnLine" role="status">
+     <div class="now"><span id="turnInfo"></span><b id="seconds"></b></div>
+     <div id="context"></div>
+   </div>
    <div id="actions"></div>
    <div id="upgrades"></div>
  </div>
@@ -107,22 +113,22 @@
 </div>
 <div id="netStatus" role="alert"></div>
 <script src="js/peerjs.min.js"></script>
-<script src="js/data.js?v=35"></script>
-<script src="js/net.js?v=35"></script>
-<script src="js/commentary.js?v=35"></script>
-<script src="js/narrator.js?v=35"></script>
-<script src="js/engine.js?v=35"></script>
-<script src="js/looks.js?v=35"></script>
-<script src="js/actors.js?v=35"></script>
-<script src="js/props.js?v=35"></script>
-<script src="js/foley.js?v=35"></script>
-<script src="js/dag.js?v=35"></script>
-<script src="js/scenery.js?v=35"></script>
-<script src="js/city.js?v=35"></script>
-<script src="js/director.js?v=35"></script>
-<script src="js/scenes.js?v=35"></script>
-<script src="js/session.js?v=35"></script>
-<script src="js/studio.js?v=35"></script>
-<script src="js/app.js?v=35"></script>
+<script src="js/data.js?v=36"></script>
+<script src="js/net.js?v=36"></script>
+<script src="js/commentary.js?v=36"></script>
+<script src="js/narrator.js?v=36"></script>
+<script src="js/engine.js?v=36"></script>
+<script src="js/looks.js?v=36"></script>
+<script src="js/actors.js?v=36"></script>
+<script src="js/props.js?v=36"></script>
+<script src="js/foley.js?v=36"></script>
+<script src="js/dag.js?v=36"></script>
+<script src="js/scenery.js?v=36"></script>
+<script src="js/city.js?v=36"></script>
+<script src="js/director.js?v=36"></script>
+<script src="js/scenes.js?v=36"></script>
+<script src="js/session.js?v=36"></script>
+<script src="js/studio.js?v=36"></script>
+<script src="js/app.js?v=36"></script>
 </body>
 </html>

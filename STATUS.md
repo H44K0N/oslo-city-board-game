@@ -4,6 +4,20 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
+## Camera and turn clarity
+
+See [Camera notes and the Vaterland comparison](CAMERA-NOTES.md) for the reference observations and two screenshots of the same decision.
+
+- The default shot looks diagonally along the route. It follows a few squares ahead and settles at the destination. Distant handoffs use a short cut. Scroll to zoom closer or farther, drag to rotate, and press M twice to return to your framing. C resets it.
+- Arrows show the current leg. The turn strip shows the origin, destination, total and remaining spaces. The first destination of a card draw stays visible until the player reaches the card.
+- The player strip keeps every balance in turn order through the map view. Purchases and builds show their financial effects next to the action, and the affected lot briefly lights up. Landing balance changes wait for arrival on clients watching the roll.
+- Clicking a lot shows the pair and upgrade rents beside the board. Inspection leaves the timer and action buttons accessible. Press Esc to dismiss.
+- The game uses the existing host rules, timers, minigames, narrator, original cutouts and street images.
+
+### Camera test results
+
+Eight local desktop cases covered two through eight seats from 1120 × 680 to 1440 × 900. These exercised changing zoom and returning from the map, delaying the Toll Ring loss, revealing an Anonymous Tip diversion to Barcode in sequence, buying Vaterland after passing Oslo S, building a tent on Brugata, and handing off to the next player. The three-client regression, character tests and commentary checks also passed. These tests used local rooms on one computer. A new internet match across separate computers was not part of this check.
+
 ## Work from the playtest
 
 | Task | What to verify |
