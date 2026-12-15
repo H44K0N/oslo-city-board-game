@@ -40,7 +40,7 @@ function game(n = 3, bots = false, minutes = 0) {
   alarms.clear();
   const g = new Game({ onChange() {}, onSay() {} });
   for (let i = 0; i < n; i++) g.addPlayer({ id: 'p' + i, name: 'N' + i, bot: bots });
-  g.start({ minutes });
+  g.start({ minutes, startMoney: 15000 }); // The checks below use a 15 000 kr bankroll.
   g.hostId = g.cur.id;
   const { s } = g;
   return { g, s, players: s.players };

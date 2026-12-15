@@ -87,8 +87,8 @@ The gold tab marks the active player. Select any player to see their properties,
 - **New narrator line:** add a string to the right list in `LINES` in `js/narrator.js`. `{p}` is the player, `{o}` the owner, `{s}` the street, `{a}` an amount, `{n}` a number, `{g}` a street group.
 - **New narrator trigger:** call `this.brain.line('yourKey', { p: ... }, prio)` from `js/engine.js` and add `yourKey` to `LINES`. Priority 2 and up cuts in front of queued chatter.
 - **Retheme a street's minigame:** edit its entry in `SCENES` (`game`, `title`, `hint`, `sprite`, `lines`).
-- **New minigame type:** add a function to `MINIGAMES` in `js/scenes.js` with the signature `(canvas, { d, rand, sprite, bg }, done) => ({ stop })`, where `d` is difficulty 0 to 1 and `done(true|false)` reports the result. Then set `game: 'yourType'` on a street in `SCENES`.
-- **Balance:** `BALANCE` and the prices in `js/data.js`. Minigame difficulty is computed in `_startChallenge` in `js/engine.js`.
+- **New minigame type:** add a function to `MINIGAMES` in `js/scenes.js` with the signature `(canvas, { d, rand, sprite, bg }, done) => ({ stop })`, where `d` is difficulty 0 to 1 and `done(ok, report)` reports the result with a small score report. Put its tuning numbers in `MG_RULES` and teach `mgWinReport` in `js/data.js` to check that report, because the host rejects a win it cannot check. Then set `game: 'yourType'` on a street in `SCENES`.
+- **Balance:** `BALANCE` and the prices in `js/data.js`. Minigame tuning lives in `MG_RULES` and `MG_DIFFICULTY` in `js/data.js`: difficulty is 0.35 on the cheapest street and rises with the price band and each upgrade.
 
 ## Due-Dag
 
@@ -100,6 +100,6 @@ On other machines, or if generation misses the arrival, Due-Dag uses street-spec
 
 ## Regression checks
 
-Run `node tests/independent.cjs` to check turn deadlines, stale building requests, offers and settlement. Run `node tests/viewports.cjs` with Chromium for three independent cameras. Run `node tests/cards.cjs` to check the decks, event duration, payments and two players’ hands. Run `node tests/economy.cjs 160` to replay 160 seeded matches including auctions, bank decisions and bankruptcies. Run `node tests/dice.cjs` to check every pair of dice, `node tests/exchange.cjs` for cross-client bids, trades and emergency sales, `node tests/market.cjs` to check finance controls and `node tests/ending.cjs` for the bankruptcy sequence and awards.
+Run `node tests/minigames.cjs` to check minigame difficulty and the host's check of reported wins. Run `node tests/independent.cjs` to check turn deadlines, stale building requests, offers and settlement. Run `node tests/viewports.cjs` with Chromium for three independent cameras. Run `node tests/cards.cjs` to check the decks, event duration, payments and two players’ hands. Run `node tests/economy.cjs 160` to replay 160 seeded matches including auctions, bank decisions and bankruptcies. Run `node tests/dice.cjs` to check every pair of dice, `node tests/exchange.cjs` for cross-client bids, trades and emergency sales, `node tests/market.cjs` to check finance controls and `node tests/ending.cjs` for the bankruptcy sequence and awards.
 
 Run `node tests/readability.cjs` to check 2–8 players, card timing, balances and the buy/build decisions. Run `node tests/qa35.cjs` for three desktop clients and `node tests/commentary.cjs` for prompt and fallback behavior. Run `node tests/looks.cjs` for character creation and persistence. The browser checks need a local Chrome, Edge or Chromium installation. Set `CHROME_BIN` to its executable if necessary.

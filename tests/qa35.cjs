@@ -108,7 +108,7 @@ function play() {
     await connect();
     const owns = () => game().props[5]?.owner===player('Owner').id;
     if (role==='rejoin') {
-      expect(App.myId===player('Owner').id && owns() && player('Owner').money===14250,'lost rejoined seat');
+      expect(App.myId===player('Owner').id && owns() && player('Owner').money===BALANCE.startMoney-750,'lost rejoined seat');
       tell('rejoined'); window.slowFrames=true;
       return;
     }
@@ -157,7 +157,7 @@ function play() {
       await act(/buy/i);
     }
     await wait('purchase',owns);
-    expect(player('Owner').money===14000,'wrong price');
+    expect(player('Owner').money===BALANCE.startMoney-1000,'wrong price');
     inspectSquare(5);
     expect(/Owner.*250/.test(id('lotInfo').textContent),'owner/rent missing after purchase');
     id('dismissLot').click();
@@ -212,11 +212,11 @@ function play() {
       await wait('observer score',()=>orange(145) && !orange(400),8500);
       tell('observed live input');
     }
-    await wait('rent',()=>player('Owner').money===14250,14000);
+    await wait('rent',()=>player('Owner').money===BALANCE.startMoney-750,14000);
     const cast=[...document.querySelectorAll('.rentCast')];
     expect(cast.length===2 && /Challenger.*−250/.test(cast[0].textContent) &&
       /Owner.*\+250/.test(cast[1].textContent), 'rent outcome failed to identify both players');
-    expect(player('Challenger').money===14750 && owns(),'rent desync');
+    expect(player('Challenger').money===BALANCE.startMoney-250 && owns(),'rent desync');
     tell('rent synchronized');
     await wait('host next',()=>active().name==='Host');
     const due = game().deadline;
@@ -227,14 +227,14 @@ function play() {
       await wait('disconnect',()=>!player('Owner').connected);
       tell('disconnected',App.code);
       await wait('return',()=>player('Owner').connected);
-      expect(game().players.length===3 && owns() && player('Owner').money===14250,'host desync after rejoin');
+      expect(game().players.length===3 && owns() && player('Owner').money===BALANCE.startMoney-750,'host desync after rejoin');
       expect(game().deadline===due,'arrival changed decision deadline');
       tell('restored');
     }
     window.slowFrames=true;
     await wait('idle auto-roll',()=>game().rollSeq===3,31000);
     expect(Date.now()>=due-100 && Date.now()<due+800,'idle auto-roll missed deadline');
-    expect(player('Host').pos===4 && player('Host').money===14000,'timeout debit incorrect');
+    expect(player('Host').pos===4 && player('Host').money===BALANCE.startMoney-1000,'timeout debit incorrect');
     window.slowFrames=false;
     await wait('tax auto-end',()=>active().name==='Owner',8000);
     tell('timeout and tax passed');

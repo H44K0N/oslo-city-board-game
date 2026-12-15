@@ -128,7 +128,7 @@ const roomSession = {
         this.relayChallenge(pid, a.id, a.data);
       } else if (a.type === 'mgResult') {
         if (typeof a.id === 'string' && typeof a.success === 'boolean') {
-          g.act(pid, { type: a.type, id: a.id, success: a.success });
+          g.act(pid, { type: a.type, id: a.id, success: a.success, report: a.report });
         }
       } else if (a.type === 'upgrade') {
         if (Number.isInteger(a.idx) && SQUARES[a.idx]?.type === 'street')

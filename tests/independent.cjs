@@ -36,7 +36,7 @@ function game(bot = '') {
   tasks.clear();
   const g = new Game({ onChange(){}, onSay(){} });
   for (const id of ['a','b','c']) g.addPlayer({id, name:id, bot:id===bot});
-  g.start({ minutes:0 });
+  g.start({ minutes:0, startMoney:15000 }); // fixture bankroll
   const s = g.s;
   for (const [i,owner] of [[1,'b'],[3,'b'],[8,'c'],[9,'c']]) s.props[i] = {owner,level:0};
   assert.equal(g.cur.id,'a');

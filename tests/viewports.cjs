@@ -188,7 +188,7 @@ function exercise() {
       await wait('compact draw', () => visible(query('#remoteDraw')), 1600);
     }
     if (!guest) expect(query('#remoteDraw').textContent.includes('Bo drew Liquid assets'), 'Wrong card in compact display');
-    await wait('collection', () => !App.animating && seat('Bo').money === 15500);
+    await wait('collection', () => !App.animating && seat('Bo').money === BALANCE.startMoney + 500);
     await wait('third turn', () => App.S.turn === 2);
     checkRoll('Cy');
     if (independent) {

@@ -95,7 +95,7 @@ for (const id of ['mover','poor','host','guest','out']) {
   game.addPlayer({id,name:id});seats.push(client(id));
 }
 const [mover,poor,host,guest,out]=seats;
-game.start({minutes:0});
+game.start({minutes:0,startMoney:15000}); // fixture bankroll
 game.P('poor').money=75;
 game.P('out').bankrupt=true;
 game.P('out').money=0;

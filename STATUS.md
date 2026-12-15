@@ -4,6 +4,17 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
+## Desktop release 42 · Balance pass
+
+- Rent escapes are harder. A simulation of each minigame showed dodge was escaped about 95% of the time and mash was won almost every time by drumming two keys.
+- Difficulty now starts at 0.35 instead of 0.15, so the cheap streets still cost something. It rises 0.045 for each price band and 0.07 for each upgrade (`MG_DIFFICULTY` in `js/data.js`).
+- Dodge lasts 10 seconds instead of 7. 60% of the junk is aimed at you instead of 35%, and you move at 340 instead of 460.
+- Mash counts only Space. Enter and mouse clicks no longer count. The target is lower (18 + 22 × difficulty in 4 seconds) so one finger can still win a cheap street.
+- The reaction limit runs from about 267 ms down to 225 ms instead of dropping to 180 ms, so it stays humanly possible.
+- Everyone starts with 10 000 kr instead of 15 000.
+- A win now has to carry a score report (reaction time, press times, hit times or survival time). The host checks it against the rules and how long the attempt could have taken. A bare "I won" counts as a fail. A fully forged report can still get through.
+- All node tests pass, including the new `tests/minigames.cjs`. The browser tests `exchange`, `qa35` and `viewports` pass. `readability` failed before this change on main too ("wrong balance for Ada") and still fails.
+
 ## Desktop release 41
 
 - Enlarged each pavement sign and the prices, bids and rent figures printed on it by 35%. The compact map tickets and their numbers use the same scale. Adjusted the stands to keep the figures clear of the active pawn and the feet on their own paving.

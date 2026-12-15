@@ -14,7 +14,7 @@ const {Game,Finance,SQUARES,GROUPS,TIPS,BOOZE,PaperArt,DRAW_MS,ROLL_MS} =
 function game(){
   const g = new Game({ onChange(){}, onSay(){} });
   for (const id of ['a','b','c']) g.addPlayer({id,name:id.toUpperCase(),bot:false});
-  g.hostId='a'; g.start({minutes:0});
+  g.hostId='a'; g.start({minutes:0,startMoney:15000}); // fixture bankroll
   return g;
 }
 const own = (g,i,owner) => g.s.props[i]={owner,level:0};
