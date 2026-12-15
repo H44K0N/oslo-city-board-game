@@ -22,7 +22,7 @@ const roomSession = {
     return Array.from(crypto.getRandomValues(new Uint8Array(4)), b => letters[b % letters.length]).join('');
   },
   controls(pending, text = '') {
-    for (const id of ['btnCreate', 'btnJoin', 'btnResume', 'btnSolo']) {
+    for (const id of ['btnCreate', 'btnJoin', 'btnResume', 'btnSolo', 'editLook', 'roomLook']) {
       const button = $(id);
       if (button) button.disabled = pending;
     }
@@ -46,7 +46,30 @@ const roomSession = {
   },
   display(m) {
     const age = m.s.travel ? Math.max(0, m.sentAt - m.s.travel.startedAt) : 0;
+    m.s.hostNow = m.sentAt;
     applyState(m.s, Number.isFinite(age) ? age : 0);
+  },
+  // A live preview never mutates the game, advances a turn or reports a result.
+  // Only accept the current victim's own data, and rebuild every outbound packet.
+  relayChallenge(pid, id, data) {
+    const s = App.game?.s, c = s?.challenge;
+    if (!App.isHost || s?.phase !== 'playing' || s.turnPhase !== 'challenge' ||
+        !c || c.result || c.id !== id || c.victim !== pid) return;
+    const now = performance.now();
+    if (this.previewId === id && now - this.previewAt < 24) return;
+    if (!validChallengeFrame(c.game, data)) return;
+    this.previewId = id;
+    this.previewAt = now;
+    const preview = { t: 'mgFrame', id, data: Array.from(data) };
+    if (pid !== App.myId) Stage.watchFrame(id, preview.data);
+    for (const [conn, player] of App.conn2player) {
+      if (player !== pid) App.net.send(conn, preview);
+    }
+  },
+  showAttempt(id, data) {
+    if (!App.net || App.solo || !App.S) return;
+    if (App.isHost) this.relayChallenge(App.myId, id, data);
+    else App.net.sendHost({ t: 'act', rollSeq: App.S.rollSeq, a: { type: 'mgFrame', id, data } });
   },
   save(game) {
     const key = this.saveKey();
@@ -89,7 +112,11 @@ const roomSession = {
       if (!pid || pid === g.hostId || g.P(pid)?.bot || !m.a || typeof m.a !== 'object') return;
       if (m.rollSeq !== g.s.rollSeq) return;
       const a = m.a;
-      if (a.type === 'mgResult') {
+      if (a.type === 'look') {
+        g.setLook(pid, a.look);
+      } else if (a.type === 'mgFrame') {
+        this.relayChallenge(pid, a.id, a.data);
+      } else if (a.type === 'mgResult') {
         if (typeof a.id === 'string' && typeof a.success === 'boolean') {
           g.act(pid, { type: a.type, id: a.id, success: a.success });
         }
@@ -118,7 +145,7 @@ const roomSession = {
     App.conn2player.set(cid, id);
     App.net.approve(cid);
     // The first state must precede the guest's own welcome line.
-    g.addPlayer({ id, name: player?.name || name });
+    g.addPlayer({ id, name: player?.name || name, look: m.look });
   },
   disconnected(cid) {
     const id = App.conn2player.get(cid);
@@ -130,6 +157,32 @@ const roomSession = {
     } else if (App.game.s.phase === 'playing') App.game.setConnected(id, false);
   }
 };
+
+// Cache one choice per tab so local guests can dress differently even when
+// their browser shares localStorage. Editing a draft never mutates a seat.
+const LOOK_KEY = 'oslo-look-v1';
+let myLook;
+function getMyLook() {
+  if (myLook === undefined) myLook = cleanPlayerLook(roomSession.read(LOOK_KEY));
+  return myLook && { ...myLook };
+}
+
+function saveMyLook(look) {
+  if (App.S && App.S.phase !== 'lobby') return false;
+  const next = cleanPlayerLook(look);
+  if (!next && look !== null) return false;
+  myLook = next;
+  const saved = roomSession.write(LOOK_KEY, next);
+  if (App.S?.phase === 'lobby' && App.net) {
+    if (App.isHost) App.game.setLook(App.myId, next);
+    else {
+      // RoomTransport reuses this greeting on a dropped connection.
+      if (App.net.hello) App.net.hello.look = next;
+      App.net.sendHost({ t: 'act', rollSeq: App.S.rollSeq, a: { type: 'look', look: next } });
+    }
+  }
+  return saved;
+}
 
 function initSession() {
   App.myId = 'p' + roomSession.random(12);
@@ -194,7 +247,7 @@ async function createRoom(saved = null, solo = false) {
     if (App.net !== net) return false;
     roomSession.controls(false);
     if (saved) game.restore(saved);
-    else game.addPlayer({ id: App.myId, name });
+    else game.addPlayer({ id: App.myId, name, look: getMyLook() });
     return true;
   } catch (e) {
     roomSession.fail(net, e.message || 'Could not open the room. Try again.');
@@ -221,6 +274,13 @@ async function joinRoom() {
         if (net !== App.net || !m) return;
         if (m.t === 'error') return roomSession.fail(net, String(m.msg));
         if (m.t === 'say' && typeof m.text === 'string') { App.mouth.push(m.text, m.prio); return; }
+        if (m.t === 'mgFrame') {
+          const c = App.S?.challenge;
+          if (c && !c.result && c.id === m.id && c.victim !== App.myId && validChallengeFrame(c.game, m.data)) {
+            Stage.watchFrame(m.id, m.data);
+          }
+          return;
+        }
         if (m.t !== 'state') return;
         const s = m.s;
         if (!Array.isArray(s?.players) || s.players.length > 8 || !s.players.some(p => p?.id === App.myId && !p.bot)) {
@@ -232,6 +292,7 @@ async function joinRoom() {
           return roomSession.fail(net, 'Room version mismatch. Refresh the game on both devices.');
         }
         if (App.S?.seq > s.seq) return;
+        for (const p of s.players) p.look = p.bot ? null : cleanPlayerLook(p.look);
         if (!App.S) {
           roomSession.write(seat.ref, { id: seat.id, key: seat.key, at: Date.now() });
           roomSession.controls(false);
@@ -247,7 +308,7 @@ async function joinRoom() {
       onDisconnect() { roomSession.fail(net, 'Host unavailable. Reopen the invite when the host resumes.'); }
     });
     if (App.net !== net) return false;
-    return net.sendHost({ t: 'hello', id: seat.id, name, key: seat.key });
+    return net.sendHost({ t: 'hello', id: seat.id, name, key: seat.key, look: getMyLook() });
   } catch (e) {
     roomSession.fail(net, e.message || 'Could not join the room.');
     return false;

@@ -1,16 +1,19 @@
 // Cutout puppets. The ground is at local y=0, the crown at about y=-200.
 function drawActor(ctx, who, pose = {}) {
   who = ((who | 0) % 8 + 8) % 8;
-  const rival = who % 2 === 1, view = pose.view || 'front', rear = view === 'back';
+  const wardrobe = globalThis.window?.OsloLooks;
+  const look = pose.look && wardrobe?.clean(pose.look);
+  const head = look?.head ?? who;
+  const outfit = look?.outfit ?? who % 2;
+  const rival = outfit === 1, view = pose.view || 'front', rear = view === 'back';
   const turn = view.endsWith('3') ? .63 : /^(left|right)$/.test(view) ? 1 : 0;
   const side = turn === 1;
   const t = pose.time || 0, a = pose.phase || 0, walk = pose.walk || 0;
   const win = pose.mood === 'happy', lose = pose.mood === 'sad', roll = pose.mood === 'roll';
   const sin = Math.sin, cos = Math.cos, max = Math.max;
   const ink = '#191829', white = '#fff9e6', trim = '#cec4be';
-  // The room assigns seats. Keep each silhouette and face attached to the seat
-  // even if the host changes the jacket palette between matches.
-  const [team, skin, shade, blush, hair, shine, hat, hatDark, hatHi] = [
+  // Keep the original cast for seats without a saved look, including bots.
+  let [team, skin, shade, blush, hair, shine, hat, hatDark, hatHi] = [
     ['#e6194b','#ffb684','#e07b5d','#fa886e','#763a24','#a6582e','#3065ee','#213cb4','#72b9ff'],
     ['#3cb44b','#c37c50','#905039','#ac593c','#271e30','#4e3642','#9651f2','#5630a5','#cf94ff'],
     ['#ffe119','#f8ca99','#b66e56','#e8876a','#22233a','#5e587c','#ec4861','#a81d4b','#ffb199'],
@@ -20,16 +23,28 @@ function drawActor(ctx, who, pose = {}) {
     ['#42d4f4','#ffceb5','#d2826c','#e7816d','#c44519','#ec8631','#f86639','#98372e','#ffbc52'],
     ['#f032e6','#bc7155','#874746','#dd7255','#291c31','#61405b','#ffca35','#e3912a','#ffec87']
   ][who];
-  const pants = rival ? '#373451' : '#323142', gold = '#ffcb40';
+  const mix = (hex, scale, offset) => {
+    const n = parseInt(hex.slice(1), 16);
+    return 'rgb(' + [16,8,0].map(i => Math.round(((n>>i)&255)*scale+offset)).join(',') + ')';
+  };
+  if (look) {
+    const swatch = k => wardrobe.options[k].colors[look[k]];
+    skin = swatch('skin'); shade = mix(skin,.75,3);
+    blush = ['#f2a193','#fa886e','#ec8f70','#d67360','#be5543','#ac514a','#a44743','#8e4040'][look.skin];
+    hair = swatch('hair'); shine = mix(hair,.82,39);
+    hat = swatch('accent'); hatDark = mix(hat,.68,3); hatHi = mix(hat,.55,114);
+  }
+  const pants = ['#323142','#373451','#203251','#262536','#495757','#303240'][outfit], gold = '#ffcb40';
   ctx.save();
   ctx.fillStyle = team;
   if (pose.color) ctx.fillStyle = pose.color;
-  const coat = ctx.fillStyle;
-  const rgb = parseInt((/^#[0-9a-f]{6}$/i.test(coat) ? coat : team).slice(1),16);
-  const tint = (k,b) => 'rgb(' + [16,8,0].map(n=>Math.round(((rgb>>n)&255)*k+b)).join(',') + ')';
-  const dark = tint(.66,4), high = tint(.55,114);
-  const beard = who === 1;
-  const hoop = who === 2 || who === 4 || who === 7;
+  const seat = ctx.fillStyle, coat = look ? wardrobe.options.dye.colors[look.dye] : seat;
+  const base = /^#[0-9a-f]{6}$/i.test(coat) ? coat : team;
+  const dark = mix(base,.66,4), high = mix(base,.55,114);
+  const facial = look?.facial ?? [1,2,5,3,0,3,5,0][who];
+  const eyes = look?.eyes ?? (who===2 || who===5 ? 2 : 0);
+  const beard = facial === 2;
+  const hoop = head === 2 || head === 4 || head === 7;
 
   ctx.translate(0, -200);
   if (view.startsWith('left')) ctx.scale(-1, 1);
@@ -86,7 +101,7 @@ function drawActor(ctx, who, pose = {}) {
     const toe = 14 + 9 * Math.abs(out), heel = -12;
     path(white, 3.1, heel, -3, heel+1, -13, [-9,-18,1,-16], 8,-16,
       [11,-10,toe-1,-13,toe,-6], toe,-2, [5,0,heel,-3]);
-    path(coat, 0, -10,-12, -4,-14, 4,-7, -10,-6);
+    path(look ? seat : coat, 0, -10,-12, -4,-14, 4,-7, -10,-6);
     if (rear) {
       path(hat, 2, -6,-15, 6,-15, 7,-6, -6,-6);
       path(null, 1.6, -3,-11,4,-11);
@@ -110,7 +125,9 @@ function drawActor(ctx, who, pose = {}) {
       knee-10,ky+4, knee-8,ky);
     if (!far) {
       path(null, 2, knee-8,ky+2, knee-1,ky+4);
-      path('#53516b', 0, hip-9,hy+4, hip-6,hy+4, knee-6,ky-3, knee-8,ky-1);
+      path(outfit===2 ? hat : '#53516b', 0, hip-9,hy+4, hip-6,hy+4, knee-6,ky-3, knee-8,ky-1);
+      if (outfit===2) path(hat,0,knee-8,ky-1,knee-5,ky-3,ankle-4,ay-18,ankle-7,ay-19);
+      if (outfit===4) path('#f4e583',1.4,ankle-9,ay-29,ankle+8,ay-28,ankle+8,ay-23,ankle-9,ay-23);
       path(null, 2, ankle-8,ay-18, ankle+7,ay-19);
     }
     ctx.save();
@@ -144,10 +161,21 @@ function drawActor(ctx, who, pose = {}) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
-      path(shadeArm ? dark : coat, 3.2, 0,-r, [l*.5,-r-2,l,-r+1],
+      const sleeveColor = outfit===5 && !half ? skin : outfit===4 ? '#39364b' : shadeArm ? dark : coat;
+      path(sleeveColor, 3.2, 0,-r, [l*.5,-r-2,l,-r+1],
         [l+r,-r+1,l+r,r-1,l,r-1], [l*.5,r+2,0,r],
         [-r*1.25,r,-r*1.25,-r,0,-r]);
       if (!shadeArm && half) path(high, 0, -4,6, [-4,10,10,8], 10,5, [4,7,-4,6]);
+      if (outfit===2) {
+        path(hat,1.2,-3,2,l+2,2,l+2,8,-3,8);
+        path(white,0,-3,-4,l+2,-4,l+2,-1,-3,-1);
+      }
+      if (half && (outfit===4 || outfit===5)) path(outfit===4?'#f5ef87':hat,1.5,l-7,-r+1,l,-r+1,l,r-1,l-7,r-1);
+      if (look && half) {
+        oval(ink,4,-2,6.2,6.2);
+        oval(white,4,-2,4.7,4.7);
+        oval(seat,4,-2,3.6,3.6);
+      }
       ctx.restore();
     }
     const wristX = handX - cos(lower)*9, wristY = handY - sin(lower)*9;
@@ -163,7 +191,83 @@ function drawActor(ctx, who, pose = {}) {
     ctx.restore();
   }
 
+  function tailored() {
+    const zip=turn*26;
+    const suit=outfit===3, vest=outfit===4, shirt=outfit===5;
+    const hem=suit?157:shirt?147:151;
+    ctx.save();
+    path(coat,3.8,-30,103,[-25,90,-13,90],18,91,[34,93,31,113],
+      33,hem,[5,hem+6,-32,hem],-30,103);
+    ctx.clip();
+    path(dark,0,-32,97,-15,100,-22,137,[-21,148,36,hem-4],35,hem+7,-35,hem+7);
+    path(high,0,10,107,[27,106,31,99],31,109,[18,114,10,110]);
+    if (shirt) {
+      for (let k=-2;k<=2;k++) {
+        const x=k*23+zip;
+        path(hat,1,x-6,96,x+5,95,x+6,151,x-5,151);
+      }
+      if (rear) {
+        // Oversize, slightly mangled kit number.
+        path(white,2.2,-14,109,14,109,13,116,1,142,-10,142,3,118,-15,118);
+      } else {
+        path(white,2.6,zip-17,94,zip+16,94,zip,114);
+        path(skin,1.5,zip-11,95,zip+11,95,zip,108);
+        path(white,2,zip+6,113,zip+21,111,zip+19,124,zip+14,128,zip+7,124);
+        oval(seat,zip+14,119,4,4,1.2);
+        path(white,1.5,zip-22,116,zip-9,115,zip-10,120,zip-21,122);
+      }
+      path(hat,2,-33,143,36,141,35,151,-34,151);
+    } else if (vest) {
+      // Reflective strips, little contractor badge and overly large pockets.
+      for (const k of [-1,1]) {
+        const x=zip+k*19;
+        path('#eafa76',1.5,x-6,92,x+5,91,x+5,139,x-5,139);
+        path(white,0,x-3,95,x+1,94,x+2,132,x-2,132);
+      }
+      path('#eafa76',2.2,-34,126,[0,131,34,126],33,138,[0,142,-34,137]);
+      path(white,0,-33,129,[4,134,33,129],33,133,[0,138,-34,133]);
+      if(!rear){
+        path(ink,2,-12+zip,92,12+zip,92,zip,120);
+        path(null,3,zip,117,zip+1,153);
+        path(hat,1.7,zip-25,110,zip-9,108,zip-8,123,zip-23,124);
+        path(white,0,zip-21,112,zip-12,111,zip-12,115,zip-21,116);
+      }
+      path(hat,1.8,-34,145,33,144,33,154,-34,154);
+    } else if (suit) {
+      if (rear) {
+        path(null,2,-2,109,0,145,-5,158);
+        path(null,2,-20,115,-16,132);
+        path(hat,2,-24,96,25,99,7,111,-9,110);
+      } else {
+        path(white,2,zip-21,94,zip+19,94,zip+1,144);
+        path(hat,2.3,zip-2,111,zip+3,111,zip+9,135,zip,142,zip-6,135);
+        path(hat,2,zip-6,103,zip+7,102,zip+3,113,zip-2,113);
+        for(const k of [-1,1]) {
+          const x=n=>zip+k*n;
+          path(dark,2.1,x(13),96,x(27),106,x(17),111,x(23),116,zip,139);
+          path(null,2.1,x(13),141,x(26),139);
+        }
+        path(white,1.6,zip+14,125,zip+18,118,zip+20,121,zip+25,119,zip+26,125);
+        oval(gold,zip,144,2.8,3.2,1.7);
+        path(null,2.2,zip,146,zip+3,161);
+      }
+    } else {
+      // A sharp V cut from a second layer of paper on the tracksuit.
+      path(hat,2,-36,104,zip,123,36,102,36,119,zip,137,-36,120);
+      path(white,1.7,-36,111,zip,130,36,109,36,114,zip,134,-36,116);
+      if(!rear) {
+        path(null,2.8,zip,100,zip+1,150);
+        path(gold,1.8,zip-2,106,zip+3,105,zip+3,117,zip-2,117);
+        path(null,2.5,zip-23,142,zip-14,134);
+        path(null,2.5,zip+22,142,zip+14,134);
+      }
+      path(ink,2,-34,146,34,145,33,156,-34,156);
+    }
+    ctx.restore();
+  }
+
   function body() {
+    if (outfit >= 2) return tailored();
     const zip = turn * 28;
     path(coat, 3.7, -30,104, [-28,92,-16,90], 15,89,
       [31,92,31,109], [36,117,32,123], [36,132,33,137],
@@ -207,12 +311,13 @@ function drawActor(ctx, who, pose = {}) {
         ctx.restore();
       }
     }
-    path(rival?white:dark, 3, -30,92, [-20,85,23,88],
+    path(look?hat:rival?white:dark, 3, -30,92, [-20,85,23,88],
       [33,88,31,101], [12,110,-15,106], [-31,104,-30,92]);
+    if (look) path(hat,2,-31,145,[5,151,32,144],31,151,[0,157,-30,152]);
   }
 
   function cap() {
-    if (who === 2) {
+    if (head === 2) {
       // A crooked bun held up by two red chopsticks.
       path(hat,2.8,-26,0,-22,0,6,29,1,29);
       path(hat,2.8,-26,9,-26,5,5,24,2,28);
@@ -224,7 +329,7 @@ function drawActor(ctx, who, pose = {}) {
       path(shine,0,-30,35,[-20,20,3,26],[-8,30,-16,30],-14,32);
       return;
     }
-    if (who === 3) {
+    if (head === 3) {
       // Nordic skier with a bleached mullet and goggles on his forehead.
       path(hair,3.4,-35,49,-39,25,-32,28,-38,10,-19,15,-24,2,-4,9,
         7,0,9,9,37,1,29,15,42,12,34,43,-22,40);
@@ -241,7 +346,7 @@ function drawActor(ctx, who, pose = {}) {
       }
       return;
     }
-    if (who === 4) {
+    if (head === 4) {
       // The cloud of curls extends well past the ears in every view.
       for (let j=0;j<6;j++) {
         const x=j*14-35, y=j%2?28:23;
@@ -252,7 +357,7 @@ function drawActor(ctx, who, pose = {}) {
       if (!rear) oval(white,-24+turn*5,41,3.5,3.5,1.6);
       return;
     }
-    if (who === 5) {
+    if (head === 5) {
       // Receding hairline and a single heroic comb-over.
       path(skin,3.8,-35,48,[-40,-7,28,-12,35,42]);
       path(skin,0,-33,45,[-30,29,33,35],33,47);
@@ -263,7 +368,7 @@ function drawActor(ctx, who, pose = {}) {
       } else path(hair,2.5,-35,40,[-7,58,35,36],33,62,-32,65);
       return;
     }
-    if (who === 6) {
+    if (head === 6) {
       // Red ear-flap hat lined with sheepskin.
       path(hat,3.7,-36,33,[-39,4,-3,4],[38,4,36,34],36,45,-35,46);
       path(hatDark,0,-34,33,[-36,14,-12,8],[-25,19,-21,36]);
@@ -280,7 +385,7 @@ function drawActor(ctx, who, pose = {}) {
       }
       return;
     }
-    if (who===7) {
+    if (head===7) {
       path(hair,3.7,-38,59,[-45,10,-9,12],[30,4,38,39],
         [27,49,7,35],9,41,[-10,42,-20,34],[-25,57,-38,59]);
       path(shine,0,-34,36,[-23,9,8,17],[-11,21,-14,29],-18,26);
@@ -289,7 +394,55 @@ function drawActor(ctx, who, pose = {}) {
       oval(hatDark,x,20,6,7,2.3);
       return;
     }
-    if (!rival) {
+    if (head===8) {
+      // A strip of weatherproof hair gel, plus two fresh razor lines.
+      path(skin,3.4,-34,48,[-37,13,2,12],[34,14,35,43],30,42,28,36,
+        [-1,31,-27,43],-28,47);
+      const x = turn*16;
+      path(hair,3.7,x-17,36,-39,24,-26,19,-41,6,-19,11,-22,-5,-4,4,
+        2,-9,13,5,28,-3,26,11,39,8,30,29,x+10,40,[x+1,33,x-17,36]);
+      path(shine,0,-22,22,-14,19,-20,14,-8,18,0,4,0,21,15,11,7,27);
+      if(turn) {
+        path(null,2,-32,45,-19,38);
+        path(null,2,-31,50,-18,43);
+      }
+      return;
+    }
+    if (head===9) {
+      path(hair,3.9,-38,59,[-57,19,-21,7],[-6,-2,14,9],[40,10,41,35],
+        38,56,[31,44,20+turn*7,28],[4+turn*16,43,-17+turn*13,44],-12+turn*7,36,
+        [-23+turn*6,50,-38,59]);
+      path(shine,0,-38,37,[-32,7,-5,11],[-20,15,-27,27],-27,22);
+      if(!rear) {
+        path(hat,2,-35,30,-21,36,-22,40,-36,34);
+        oval(hatHi,-34,32,2,2);
+      }
+      return;
+    }
+    if (head===10) {
+      path(hair,3.7,-35,48,[-39,9,-16,9,-2,8],[16,7,36,10,35,42],
+        29,34,3,32,-12,34,-26,33,-29,44);
+      path(shine,0,-28,25,[-24,11,3,13],[-18,18,-18,24]);
+      for(let i=-3;i<=3;i++) {
+        const x=i*8;
+        path(null,1.7,x,24+(i%2)*4,x+2,20+(i%2)*4);
+      }
+      return;
+    }
+    if (head===11) {
+      path(hat,3.6,-37,34,-26,6,[-20,1,28,7],37,36);
+      path(hatDark,0,-35,30,-25,9,-16,8,-18,29);
+      path(hatHi,0,-12,9,22,10,27,16,-8,14);
+      path(hatDark,3.5,-48,43,-35,26,[6,19,35,25],48,40,[0,36,-48,43]);
+      path(hat,2.2,-45,39,-34,26,[1,19,34,25],45,36,[1,31,-45,39]);
+      if(!rear) {
+        const x=turn*22;
+        path(white,2,x-8,10,x+11,10,x+10,22,x-7,21);
+        path(ink,0,x-5,18,x-2,13,x,16,x+5,12,x+8,18);
+      }
+      return;
+    }
+    if (head===0) {
       path(hat, 3.9, -37,34, [-39,14,-24,7], [-10,-1,10,3],
         [35,5,37,32], 28,40, -30,41);
       path(hatDark, 0, -35,29, [-35,10,-15,6], [-25,15,-23,26], 23,28);
@@ -334,6 +487,15 @@ function drawActor(ctx, who, pose = {}) {
   function eye(x,y,rx,ry,which) {
     const u = (t + who*.74) % 3.84;
     const blink = u > 2.97 && u < 3.1 || u > 3.25 && u < 3.34;
+    if (eyes===3) {
+      // Oversized black shades with diagonal cut-paper reflections.
+      path(ink,2,x-rx-2,y-10,x+rx+1,y-10,x+rx-1,y+5,
+        [x+rx-4,y+14,x-3,y+12],[x-rx,y+11,x-rx-2,y-10]);
+      path('#565675',0,x-rx,y-8,x+rx-1,y-8,x+rx-2,y+1,x-rx+1,y-1);
+      path(white,0,x-rx+3,y-7,x-rx+8,y-7,x-rx+3,y+1);
+      path(white,0,x-rx+10,y-7,x-rx+13,y-7,x-rx+5,y+4);
+      return;
+    }
     if (blink || (win && which < 0)) {
       path(null,3.4,x-rx+2,y+2,[x,y-6,x+rx-2,y+2]);
     } else {
@@ -342,28 +504,48 @@ function drawActor(ctx, who, pose = {}) {
       const py = y + (lose ? 4 : win ? -1 : 1);
       oval(ink,px,py,3.8,4.8);
       oval(white,px+1.2,py-1.6,1.3,1.4);
+      if (eyes===5) {
+        path(skin,2.2,x-rx,y-1,[x-rx,y-ry*1.45,x+rx,y-ry*1.38,x+rx,y+1]);
+        path(null,1.8,x-rx*.65,y+ry+1,[x-2,y+ry+6,x+rx*.6,y+ry+2]);
+      }
     }
     const dir = which * (lose ? 1 : rival || roll ? -1 : .25);
     const b = y - ry - (which < 0 ? 3.8 : 1);
     path(ink,1.6,x-rx+1,b-dir*5, [x-4,b-5,x+rx-1,b+dir*5],
       x+rx-1,b+dir*5+2, [x,b+1,x-rx+3,b-dir*5+4]);
     if (beard && which < 0) path(skin,0,x-7,b-1,x-5,b-2,x-2,b+6,x-4,b+5);
-    if (hoop && !blink) {
+    if ((look ? eyes===1 : hoop) && !blink) {
       const k=which<0?-1:1;
       path(null,2.6,x+k*(rx-1),y-5,x+k*(rx+3),y-10);
       path(null,2.1,x+k*(rx-3),y-9,x+k*(rx+1),y-14);
+    }
+    if (eyes===4 && which<0) {
+      oval(ink,x-12,y+12,4,5,1.6);
+      path(null,3,x-12,y+13,[x-14,y+26,x-22,y+31]);
+      for(let i=0;i<5;i++)oval(gold,x-13-i*1.8,y+15+i*3.8,1.7,2,1);
+      oval('#fff7b62d',x,y,16.9,17.8,1.9);
+      ctx.strokeStyle=gold;ctx.lineWidth=2.9;ctx.stroke();
+      ctx.strokeStyle=ink;ctx.lineWidth=1.7;
+      ctx.beginPath();ctx.ellipse(x,y,18.3,19.5,0,0,Math.PI*2);ctx.stroke();
+      path('#ffffffbb',0,x-13,y+1,x-10,y-9,x-5,y-12,x+1,y-13);
     }
   }
 
   function face() {
     const mid = turn * 30;
-    if (who===4) {
+    if (head===9) {
+      path(hair,3.6,-37,38,[-50,63,-36,79,-51,98],[-39,100,-34,94],
+        [-44,111,-31,117],[-26,103,-16,104],19,110,29,100,
+        39,109,39,94,48,98,[39,73,45,29]);
+      path(shine,0,-42,46,-40,82,-46,92,-41,88,-36,101,-38,71);
+    }
+    if (head===4) {
       for(let j=0;j<4;j++) {
         oval(hair,-34-turn*2,43+14*j,16,15,2.9);
         if(!turn)oval(hair,35,43+14*j,15,16,2.9);
       }
     }
-    if (who===3 || who===7) {
+    if (head===3 || head===7) {
       path(hair,3.7,-36,37,[-49,49,-46,99],-35,94,-30,103,-22,97,
         14,99,24,102,33,96,[44,93,39,37]);
       path(shine,0,-39,56,-38,87,-42,92);
@@ -403,22 +585,28 @@ function drawActor(ctx, who, pose = {}) {
     } else {
       oval(blush,-19+turn*23,74,7,4.3);
       if (!turn) oval(blush,21,73,6,3.8);
-      if(who===6 || who===2) {
+      if(facial===5) {
         for(let j=0;j<4;j++)oval('#994023',-25+turn*23+j*4,73+j%2*3,1.25,1.25);
         if(!turn)for(let j=0;j<4;j++)oval('#994023',16+j*4,73+j%2*3,1.25,1.25);
       }
-      if(who===0 || who===6)for (let j=0; j<4; j++) {
+      if(facial===1 || (!look && who===6))for (let j=0; j<4; j++) {
         const x=-17+turn*20+j*6;
         const y=87+j*(4-j)*1.1;
         path(null,1.65,x,y,x+1.5,y+2.6);
       }
     }
-    if (who!==2 && who!==5) {
+    if(facial===4) {
+      const x=mid*.85;
+      path(hair,2.5,x-12,91,[x-5,95,x+9,91],x+5,103,x+2,102,x-6,110,x-7,103);
+      path(shine,0,x-7,96,x-2,99,x-5,104);
+    }
+    if (eyes!==2) {
+      if(eyes===3)path(null,4,-29+turn*11,57,-10+turn*22,55,18+turn*14,56);
       if (!side) eye(13+turn*20,58,12.5-turn*3,12.7,1);
       eye(-11+turn*28,59,14,14,-1);
     }
-    if (who===2 || who===5) {
-      const g=who===2?ink:'#683246',gy=60;
+    if (eyes===2) {
+      const g=look?hat:who===2?ink:'#683246',gy=60;
       const left=-12+turn*28,right=14+turn*20;
       path(null,3,-30+turn*11,58,left-11,59);
       if(!side){
@@ -450,10 +638,10 @@ function drawActor(ctx, who, pose = {}) {
       path(white,2.4,-12,-1, [1,1,13,-4], [9,8,-8,7,-12,-1]);
       path(ink,0,-4,0,-1,0,-1,4,-3,3);
     }
-    if(who===3 || who===5) {
+    if(facial===3) {
       const myLip=(lose?-11:-6);
       ctx.translate(0,myLip);
-      const curl=who===3?9:-5;
+      const curl=head===3?9:-5;
       path(hair,2.5,-1,-3,[-10,-9,-14,3,-22,curl],[-15,11,-3,5,0,1],
         [5,6,14,9,19,curl],[11,4,9,-9,-1,-3]);
       path(shine,0,-15,4,[-8,-3,-3,-2],[-9,2,-15,4]);
