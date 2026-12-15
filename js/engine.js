@@ -14,12 +14,43 @@ class Game {
     this.brain = new NarratorBrain((text, prio) => onSay(text, prio));
     this.s = {
       phase: 'lobby', seq: 0, players: [], props: {}, turn: 0, turnPhase: 'roll',
-      dice: [1, 1], rollSeq: 0, doubles: 0, challenge: null, card: null, log: [],
+      dice: [1, 1], rollSeq: 0, doubles: 0, challenge: null, card: null, log: [], travel: null,
       settings: { minutes: 45, startMoney: BALANCE.startMoney }, endsAt: null, winner: null,
       lastLand: {},
     };
     this.tipDeck = shuffle(TIPS.map((_, i) => i));
     this.botTimer = null; this.idleTimer = null; this.challengeTimer = null; this.timeLowSaid = false;
+  }
+
+  // A host save includes the shuffled deck. Only s is sent to other players.
+  snapshot() {
+    return { s: JSON.parse(JSON.stringify(this.s)), tipDeck: this.tipDeck.slice(), at: Date.now() };
+  }
+
+  dispose() {
+    clearTimeout(this.botTimer);
+    clearTimeout(this.idleTimer);
+    clearTimeout(this.challengeTimer);
+  }
+
+  // Set hostId before restoring. One commit refreshes all UI and bot timers.
+  restore(saved) {
+    const s = JSON.parse(JSON.stringify(saved.s));
+    if (s.phase !== 'playing' || !s.players[s.turn] || !s.players.some(p => !p.bot && p.id === this.hostId)) {
+      throw new Error('This save does not belong to this host.');
+    }
+    this.dispose();
+    this.s = s;
+    if (Array.isArray(saved.tipDeck)) this.tipDeck = saved.tipDeck.slice();
+    for (const p of s.players) p.connected = p.bot || p.id === this.hostId;
+    if (s.endsAt && Number.isFinite(saved.at)) s.endsAt += Math.max(0, Date.now() - saved.at);
+    // Position and payments already reflect the last landing. Don't replay them.
+    s.travel = null;
+    if (s.turnPhase === 'challenge' && s.challenge && !s.challenge.result) {
+      s.challenge.startedAt = Date.now();
+      this._armChallenge();
+    } else s.challenge = null;
+    this.commit();
   }
 
   // ---------- helpers ----------
@@ -48,15 +79,22 @@ class Game {
 
   // ---------- lobby ----------
   addPlayer({ id, name, bot }) {
+    if (typeof id !== 'string' || !id || this.s.phase === 'over') return null;
+    name = typeof name === 'string' ? name.trim().slice(0, 16) : '';
     let p = this.P(id);
-    if (p) { p.connected = true; if (name) p.name = name; this.commit(); return p; }
+    if (p) {
+      if (p.bot !== !!bot) return null;
+      p.connected = true;
+      if (name) p.name = name;
+      this.commit(); return p;
+    }
     if (this.s.phase !== 'lobby' || this.s.players.length >= 8) return null;
     const n = this.s.players.length;
-    p = { id, name: (name || 'Anon').slice(0, 16), color: PLAYER_COLORS[n], token: PLAYER_TOKENS[n], money: 0, pos: 0,
+    p = { id, name: name || 'Anon', color: PLAYER_COLORS[n], token: PLAYER_TOKENS[n], money: 0, pos: 0,
       jail: 0, jailCards: 0, bankrupt: false, connected: true, bot: !!bot, failStreak: 0, winStreak: 0 };
     this.s.players.push(p);
-    this.brain.line('join', { p: p.name });
     this.commit();
+    this.brain.line('join', { p: p.name });
     return p;
   }
   removePlayer(id) {
@@ -82,8 +120,12 @@ class Game {
   // ---------- actions ----------
   act(pid, a) {
     const s = this.s;
-    if (s.phase !== 'playing') return;
-    if (a.type === 'mgResult') return this._mgResult(pid, a);
+    if (s.phase !== 'playing' || !a || typeof a !== 'object' || Array.isArray(a) ||
+        typeof pid !== 'string' || !this.P(pid) || this._travelLeft()) return;
+    if (a.type === 'mgResult') {
+      if (typeof a.id !== 'string' || typeof a.success !== 'boolean') return;
+      return this._mgResult(pid, { id: a.id, success: a.success });
+    }
     if (a.type === 'forceEnd') return this._forceEnd(pid);
     const p = this.cur;
     if (!p || p.id !== pid || p.bankrupt) return;
@@ -91,18 +133,40 @@ class Game {
       case 'roll': if (s.turnPhase === 'roll') this._roll(p); break;
       case 'buy': if (s.turnPhase === 'action' && s.offer === p.pos) this._buy(p); break;
       case 'skip': if (s.turnPhase === 'action' && s.offer != null) { this.brain.line('skipBuy', { p: p.name, s: SQUARES[s.offer].name }); s.offer = null; this.commit(); } break;
-      case 'upgrade': if ((s.turnPhase === 'action' || s.turnPhase === 'roll') && this.canUpgrade(p.id, a.idx)) this._upgrade(p, a.idx); break;
+      case 'upgrade': if ((s.turnPhase === 'action' || s.turnPhase === 'roll') && Number.isInteger(a.idx) &&
+        SQUARES[a.idx]?.type === 'street' && this.canUpgrade(p.id, a.idx)) this._upgrade(p, a.idx); break;
       case 'payJail': if (s.turnPhase === 'roll' && p.jail && p.money >= BALANCE.jailFine) { p.money -= BALANCE.jailFine; p.jail = 0; this.log(p.name + ' paid bail.'); this.brain.line('jailOut', { p: p.name }); this.commit(); } break;
       case 'jailCard': if (s.turnPhase === 'roll' && p.jail && p.jailCards) { p.jailCards--; p.jail = 0; this.log(p.name + ' called their cop cousin.'); this.brain.line('jailOut', { p: p.name }); this.commit(); } break;
       case 'end': if (s.turnPhase === 'action') this._endTurn(); break;
     }
   }
 
+  // Rules resolve synchronously. Everyone receives the exact path in that same
+  // state update, so a card or arrest cannot be mistaken for a long forward roll.
+  _travelLeft() {
+    const t = this.s.travel;
+    return t ? Math.max(0, t.startedAt + t.duration - Date.now()) : 0;
+  }
+  _step(p, to, kind) {
+    const t = this.s.travel;
+    const steps = ((kind === 'back' ? p.pos - to : to - p.pos) + SQUARES.length) % SQUARES.length;
+    const ms = kind === 'jump' ? 800 : 300 * steps;
+    if (ms > 0) {
+      t.legs.push({ to, kind, ms });
+      t.duration += ms;
+    }
+    p.pos = to;
+  }
+
   _roll(p) {
     const s = this.s;
     const d = [1 + rnd(6), 1 + rnd(6)];
     const dbl = d[0] === d[1];
-    s.dice = d; s.rollSeq++; s.card = null; s.offer = null;
+    s.dice = d; s.rollSeq++; s.card = null; s.offer = null; s.challenge = null;
+    s.travel = {
+      seq: s.rollSeq, id: p.id, from: p.pos, legs: [], startedAt: Date.now(),
+      duration: 850 + 250, // Dice first, then each leg, then the arrival shot.
+    };
     const sum = d[0] + d[1];
     if (p.jail) {
       if (dbl) { p.jail = 0; this.log(p.name + ' rolled doubles and walked out of the drunk tank.'); this.brain.line('jailOut', { p: p.name }); s.doubles = 0; s.noExtra = true; }
@@ -120,14 +184,14 @@ class Game {
     this._moveBy(p, sum);
   }
 
-  _moveBy(p, steps) {
+  _moveBy(p, steps, kind = 'walk') {
     const from = p.pos;
     const to = (from + steps + SQUARES.length) % SQUARES.length;
     if (steps > 0 && to < from) { p.money += BALANCE.passStart; this.log(p.name + ' passed Oslo S: +' + kr(BALANCE.passStart)); if (Math.random() < 0.4) this.brain.line('passStart', { p: p.name }, 0); }
-    p.pos = to;
+    this._step(p, to, kind);
     this._land(p);
   }
-  _moveTo(p, to) { const steps = (to - p.pos + SQUARES.length) % SQUARES.length; this._moveBy(p, steps); }
+  _moveTo(p, to) { const steps = (to - p.pos + SQUARES.length) % SQUARES.length; this._moveBy(p, steps, 'jump'); }
 
   _land(p) {
     const s = this.s; const sq = SQUARES[p.pos];
@@ -160,7 +224,7 @@ class Game {
   }
 
   _toJail(p) {
-    p.pos = JAIL_IDX; p.jail = 1; this.s.doubles = 0; this.s.noExtra = true;
+    this._step(p, JAIL_IDX, 'jump'); p.jail = 1; this.s.doubles = 0; this.s.noExtra = true;
     this.log(p.name + ' was thrown in the drunk tank.');
     this.brain.line('jail', { p: p.name }, 2);
   }
@@ -186,7 +250,7 @@ class Game {
       case 'jail': this._toJail(p); break;
       case 'jailCard': p.jailCards++; break;
       case 'moveTo': return this._moveTo(p, c.to);
-      case 'back': p.pos = (p.pos - c.steps + SQUARES.length) % SQUARES.length; return this._land(p);
+      case 'back': this._step(p, (p.pos - c.steps + SQUARES.length) % SQUARES.length, 'back'); return this._land(p);
     }
     this._after();
   }
@@ -220,19 +284,29 @@ class Game {
     // difficulty 0..1: tier sets the base, upgrades crank it up.
     const difficulty = Math.min(1, 0.15 + (sq.tier - 1) * 0.06 + level * 0.08);
     s.challenge = { id: s.seq + '-' + rnd(1e6), victim: p.id, owner: owner.id, idx, rent: this.rentFor(idx), game: scene.game,
-      difficulty, seed: rnd(1e9), startedAt: Date.now(), result: null };
+      difficulty, seed: rnd(1e9), startedAt: Date.now() + this._travelLeft(), result: null };
     s.turnPhase = 'challenge';
-    clearTimeout(this.challengeTimer);
-    this.challengeTimer = setTimeout(() => this._mgResult(p.id, { type: 'mgResult', id: s.challenge && s.challenge.id, success: false, timeout: true }), BALANCE.challengeTimeoutMs);
+    this._armChallenge();
     this.commit();
+  }
+
+  _armChallenge() {
+    clearTimeout(this.challengeTimer);
+    const c = this.s.challenge;
+    // Capture the challenge id. A delayed callback must never settle a later bill.
+    this.challengeTimer = setTimeout(() => this._mgResult(c.victim, {
+      id: c.id, success: false, timeout: true,
+    }), this._travelLeft() + BALANCE.challengeTimeoutMs);
   }
 
   _mgResult(pid, a) {
     const s = this.s; const c = s.challenge;
-    if (!c || c.id !== a.id || c.victim !== pid || c.result) return;
+    if (s.phase !== 'playing' || s.turnPhase !== 'challenge' ||
+        !c || c.id !== a.id || c.victim !== pid || c.result) return;
     clearTimeout(this.challengeTimer);
     const p = this.P(c.victim); const o = this.P(c.owner); const sq = SQUARES[c.idx];
     c.result = a.success ? 'win' : 'fail';
+    c.paid = 0;
     if (a.success) {
       p.winStreak++; p.failStreak = 0;
       this.log(p.name + ' beat the challenge on ' + sq.name + ' and paid nothing!');
@@ -241,6 +315,7 @@ class Game {
     } else {
       p.failStreak++; p.winStreak = 0;
       const paid = this._charge(p, c.rent, o);
+      c.paid = paid;
       this.log(p.name + ' failed' + (a.timeout ? ' (timed out)' : '') + ' and paid ' + kr(paid) + ' to ' + o.name + '.');
       if (p.failStreak >= 3) this.brain.line('mgFailStreak', { p: p.name, n: p.failStreak }, 2);
       else if (paid >= 3000) this.brain.line('payBig', { p: p.name, o: o.name, a: paid }, 2);
@@ -301,6 +376,7 @@ class Game {
   }
   _endTurn() {
     const s = this.s;
+    clearTimeout(this.challengeTimer);
     s.offer = null; s.challenge = null; s.card = null;
     if (this.alive().length <= 1) return this._gameOver();
     if (s.endsAt && Date.now() >= s.endsAt) return this._gameOver();
@@ -320,7 +396,8 @@ class Game {
   }
   _gameOver() {
     const s = this.s;
-    s.phase = 'over'; s.challenge = null;
+    this.dispose();
+    s.phase = 'over'; s.challenge = null; s.offer = null; s.card = null;
     const ranked = s.players.slice().sort((a, b) => (a.bankrupt - b.bankrupt) || (this.netWorth(b) - this.netWorth(a)));
     s.ranking = ranked.map(p => ({ id: p.id, name: p.name, worth: p.bankrupt ? 0 : this.netWorth(p) }));
     s.winner = ranked[0].id;
@@ -335,7 +412,7 @@ class Game {
     const s = this.s; if (s.phase !== 'playing') return;
     const p = this.cur; if (!p || p.bot) return;
     const mark = s.seq;
-    this.idleTimer = setTimeout(() => { if (this.s.seq === mark && this.s.turnPhase !== 'challenge') this.brain.line('idle', { p: p.name }, 1); }, 25000);
+    this.idleTimer = setTimeout(() => { if (this.s.seq === mark && this.s.turnPhase !== 'challenge') this.brain.line('idle', { p: p.name }, 1); }, this._travelLeft() + 25000);
   }
 
   // ---------- bots (host-side) ----------
@@ -346,12 +423,14 @@ class Game {
       const v = this.P(s.challenge.victim);
       if (v.bot) {
         const c = s.challenge;
-        this.botTimer = setTimeout(() => this._mgResult(v.id, { type: 'mgResult', id: c.id, success: Math.random() < 0.45 - c.difficulty * 0.3 }), 9000);
+        const remaining = Math.max(0, c.startedAt + 9000 - Date.now());
+        this.botTimer = setTimeout(() => this._mgResult(v.id, { type: 'mgResult', id: c.id, success: Math.random() < 0.45 - c.difficulty * 0.3 }), remaining);
       }
       return;
     }
     const p = this.cur; if (!p || !p.bot || p.bankrupt) return;
-    this.botTimer = setTimeout(() => this._botStep(p), 1100);
+    // Keep the 2.2 s result on screen before a bot can take the next action.
+    this.botTimer = setTimeout(() => this._botStep(p), this._travelLeft() + (s.challenge?.result ? 2500 : 1100));
   }
   _botStep(p) {
     const s = this.s; if (this.cur !== p) return;
