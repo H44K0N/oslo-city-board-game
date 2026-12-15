@@ -110,11 +110,11 @@ function client(myId){
   const nodes={}, $=id=>nodes[id]??=element();
   const env=vm.createContext({window:{},document:{createElement:element,addEventListener(){}},$,
     matchMedia:()=>({matches:true}),App:{myId},Market:{},Ending:{},Social:{play(){},hide(){}},
-    setTimeout(){},clearTimeout(){},fx(){},esc:String,button:element,kr:n=>n+' kr',
+    setTimeout(){},clearTimeout(){},fx(){},esc:String,button:(_,fn,className)=>Object.assign(element(),{className,onclick:fn}),kr:n=>n+' kr',
     BUILDINGS:['Lot','Tent','House','Apartments','Hotel'],SQUARES,GROUPS,Finance,PaperArt});
   vm.runInContext(read('cards'),env);
   const hand=env.window.StreetCards;hand.init();
-  return {hand,$,held:()=>$('deedBook').children.map(e=>e.children[0]||e)};
+  return {hand,$,held:()=>$('deedBook').children.filter(e=>e.className!=='pairHint').map(e=>e.children[0]||e)};
 }
 {
   const g=game(),s=g.s,a=client('a'),b=client('b');
@@ -122,6 +122,12 @@ function client(myId){
   for(const seat of [a,b])seat.hand.update(s);
   assert.deepEqual(a.held().map(c=>c.dataset.street),[20]);
   assert.deepEqual(b.held().map(c=>c.dataset.street),[3]);
+  const hint=()=>a.$('deedBook').children.at(-1).innerHTML;
+  assert.match(hint(),/Barcode.*4000 kr.*3900 kr/);
+  own(g,27,'c');a.hand.update(s);assert.match(hint(),/Held by C/);
+  s.cityEvent={title:'Fellesferie',group:8,percent:-50,rolls:4};
+  a.hand.update(s);assert.match(hint(),/1950 kr/);
+  delete s.props[27];s.cityEvent=null;
   const before=structuredClone(s);
   s.props[20].owner='b';s.props[20].collected=950;
   for(const seat of [a,b])seat.hand.update(s,before);

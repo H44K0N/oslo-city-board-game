@@ -19,6 +19,15 @@
 #deedBook p{font-size:14px;max-width:350px;margin:4px 0;line-height:1.5}
 #deedBook .selectDeed{padding:0;border:0;box-shadow:none;background:none;display:block}
 #deedBook .selectDeed:hover,#deedBook .selectDeed:focus-visible{transform:translateY(-7px) rotate(-1deg)}
+#deedBook .pairHint{display:flex;flex:0 0 176px;flex-direction:column;align-items:start;gap:6px;min-height:226px;justify-content:center;padding:8px 12px;border:0;box-shadow:none;background:transparent;color:var(--paper);font-size:12px;text-align:left;overflow-wrap:anywhere}
+#deedBook .pairHint:hover{background:#ffffff0d}
+.pairHint small{letter-spacing:.8px;color:var(--accent);font-size:10px}
+.pairHint strong{font:23px/1.08 var(--display);border-bottom:5px solid var(--band);padding-bottom:2px;max-width:100%}
+.pairHint span{max-width:100%}
+.pairSum{margin-top:9px;color:var(--dim)}
+.pairSum b{display:block;color:#86e8c9;font:24px/1.25 var(--display)}
+.pairLink{color:var(--accent);margin-top:7px}
+#deedBook>.voucher:only-child{margin:auto}
 .deedCard{--band:#644690;position:relative;display:flex;flex-direction:column;align-items:stretch;flex:0 0 auto;width:160px;height:226px;background:var(--paper);border:3px solid var(--ink);color:var(--ink);border-radius:10px;overflow:hidden;text-align:center;box-shadow:0 3px var(--ink);font:800 13px/1.1 'Trebuchet MS',Arial,sans-serif}
 .deedBand{display:flex;align-items:center;justify-content:space-between;padding:5px 9px 4px;color:white;background:linear-gradient(#0002,#0002),var(--band);text-shadow:0 1px 2px #1e142c;letter-spacing:1px;font-size:10px;border-bottom:2px solid var(--ink)}
 .deedBand i{font-style:normal;border:1px solid #fff7;border-radius:4px;padding:1px 3px}

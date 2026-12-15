@@ -73,6 +73,19 @@ window.StreetCards=(()=>{
     d.mortgaged?'Redeem '+kr(Finance.redeem(i)):(paired?BUILDINGS[d.level]+' · '+kr(q.price):'Pair with '+esc(partner.name)))+'</small>';
   return card
  }
+ // The match is a public tip beside a first deed, never a second card in the fan.
+ function pairHint(s,lot,other){
+  const d=s.props[other.idx],owner=s.players.find(p=>p.id===d?.owner);
+  const sum=[lot,other].reduce((n,q)=>n+Finance.rate(s,q.idx,s.props[q.idx]?.level||0,true),0);
+  const locked=s.props[lot.idx].mortgaged||d?.mortgaged;
+  const hint=button('',()=>{close();inspectSquare(other.idx)},'pairHint');
+  hint.style.setProperty('--band',band(lot));
+  hint.innerHTML='<small>COMPLETE THE PAIR</small><strong>'+esc(other.name)+'</strong>'+
+   '<span>'+(owner?'Held by '+esc(owner.name):'For sale · '+kr(other.price))+'</span>'+
+   '<span class="pairSum">'+(locked?'After redemption':'Combined pair rent')+'<b>'+kr(sum)+'</b></span>'+
+   '<span class="pairLink">Inspect street →</span>';
+  return hint
+ }
  function voucher(n){
   const tag=document.createElement('span');tag.className='deedCard voucher';
   tag.innerHTML='<span class="deedBand">COP COUSIN <i>×'+n+'</i></span><strong>Free release</strong>'+PaperArt.event('siren')+
@@ -114,7 +127,10 @@ window.StreetCards=(()=>{
    lastHand=null;book.replaceChildren();fan.replaceChildren();received.replaceChildren();return
   }
   const owned=lots(s,p),passes=p.jailCards||0;
-  const key=JSON.stringify([p.id,passes,...owned.map(q=>[q.idx,s.props[q.idx].level,!!s.props[q.idx].mortgaged,s.props[q.idx].collected||0]),ev]);
+  const match=owned.length===1&&!passes?members(owned[0].group).find(q=>q.idx!==owned[0].idx):null;
+  const other=match&&s.props[match.idx];
+  const key=JSON.stringify([p.id,passes,...owned.map(q=>[q.idx,s.props[q.idx].level,!!s.props[q.idx].mortgaged,s.props[q.idx].collected||0]),
+    ev,other?.owner,other?.level,!!other?.mortgaged]);
   if(key===lastHand)return;
   lastHand=key;
   const gained=prev?.phase==='playing'?owned.filter(q=>prev.props[q.idx]?.owner!==p.id):[];
@@ -138,6 +154,7 @@ window.StreetCards=(()=>{
    const el=button('',()=>{close();inspectSquare(q.idx)},'selectDeed');el.append(c);
    el.title='Inspect '+q.name;book.append(el)
   }
+  if(match)book.append(pairHint(s,owned[0],match));
   if(!cards.length)book.innerHTML='<p>Buy a street, win an auction or make a trade. Your signed deeds stay here.</p>';
   book.scrollLeft=left;
   if((gained.length||added)&&!App.animating&&!s.bankruptcy)deal(s,gained[0],p,gained.length)
