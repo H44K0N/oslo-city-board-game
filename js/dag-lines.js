@@ -9,7 +9,7 @@ const DAG_SAMPLES = [
 const DAG_CUTS = {
   start: ["I'm Due-Dag. I'll be taking a small percentage.", "Welcome to Oslo. I’ve just put the rent up.", "Before we start, does anyone here actually read contracts?"],
   tip: ["Anonymous Tip. I recognise that handwriting.", "Anonymous Tip. My wife does the little circles over the i’s.", "Anonymous Tip. Who gave my wife a printer?", "Anonymous Tip. I’m changing the locks when I get home."],
-  booze: ["Liquor Store. You hold the door. I’ll get the expensive stuff.", "Liquor Store. I’m only here for the cardboard boxes."],
+  booze: ["Polet. You hold the door. I’ll get the expensive stuff.", "Polet. I’m only here for the cardboard boxes."],
   paid: ["Funny. I hardly felt a thing.", "I’d count that again. Slowly. I like the sound.", "Do you need the envelope back?", "I’ve put that through as a voluntary contribution.", "I’ll give you two a moment.", "I think you’ve just paid for my watch."],
   heavy: ["For that kind of money I’d have stayed for breakfast.", "Look at that. My watch has a little brother.", "That was the nightly rate.", "Breakfast wasn’t included.", "Lovely. I can afford to be rude again."],
   repeatRent: ["You know the Wi-Fi password by now, surely.", "Did you leave something here? Apart from the money.", "At this point, I’d ask for a drawer.", "Shall I set up a direct debit?", "I’ll get your usual room ready."],
@@ -25,7 +25,7 @@ const DAG_CUTS = {
   lowCash: ["I’d offer to lend you some money. I’ve met you, though.", "Shall I save you half this cigarette?", "Do you want the receipt? It’s quite filling.", "Sit down. Standing burns calories."],
   empty: ["There goes the last of it. Need bus fare?", "No cash left. I’ll cancel the car."],
   debt: ["We’re a little short. What can we sell?", "I’ll give you a minute with the bank."],
-  covered: ["That’s the purchase price back. The rest is between you and the tax office."],
+  covered: ["That’s the purchase price back. The rest is between you and Skatteetaten."],
   personal: ["You’ve paid more in rent than they paid to buy it. They still own it."],
   thirdJail: ["You can leave a toothbrush here now.", "I’ve changed your mailing address. Saves the postman a trip."],
   hotel: ["I’ve left a mint on every pillow. Count them.", "I’ve taken the penthouse. You won’t know I’m there."],
@@ -35,12 +35,12 @@ const DAG_CUTS = {
   bankrupt: ["Bankrupt. Take your time. The viewing’s in five minutes.", "The court will see you now. I’ll watch your stuff."],
   win: ["And there’s our winner. My oldest friend. How are we spelling that?", "To the new owner of Oslo. I’ve saved you a seat."],
   timeLow: ["Five minutes left."],
-  jail: ["Drunk Tank. I see you kept the room.", "Drunk Tank. The view’s better from this side of the bars."],
+  jail: ["Glattcelle. I see you kept the room.", "Glattcelle. The view’s better from this side of the bars."],
   park: ["Sofienberg Park. That bench was my first office.", "Sofienberg Park. My old desk’s gone. Some bastard’s sitting on it."],
   startSquare: ["Oslo S. In comes the salary. Enjoy the next six seconds."],
   toll: ["Toll Ring. This is why I fly."],
   inspector: ["Ticket Inspector. That was a very expensive two stops."],
-  tax: ["Tax Office. I’d like a word with my accountant."],
+  tax: ["Skatteetaten. I’d like a word with my accountant."],
   rent: ["I know that doormat. You’re in trouble.", "They’ve left a light on. That’s never good."],
   returnHome: ["Your own place. Try the key before you kick it in."]
 };

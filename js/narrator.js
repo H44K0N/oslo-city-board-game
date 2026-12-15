@@ -355,7 +355,7 @@ class NarratorBrain {
       case 'bankrupt': detail = 'Bankrupt.'; break;
     }
     if (s.card && t.legs.length > 1)
-      intro = (s.card.kind==='tip'?'An anonymous tip sends ':'The liquor store sends ') + p.name + ' to ' + sq.name + '.';
+      intro = (s.card.kind==='tip'?'An anonymous tip sends ':'Polet sends ') + p.name + ' to ' + sq.name + '.';
     const short = debtor ? Math.max(0, s.debt.amount - debtor.money) : 0;
     if (debtor) {
       detail = (debtor === p ? 'Owes ' : debtor.name + ' owes ') + s.debt.amount + ' kr.' +

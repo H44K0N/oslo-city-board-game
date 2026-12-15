@@ -85,7 +85,7 @@ const Social=(()=>{
    const d=document.createElement('details');d.open=active===p.id;
    d.className='pl'+(p===s.players[s.turn]?' turn':'')+(p.bankrupt?' dead':'');d.style.borderColor=p.color;
    const summary=document.createElement('summary');
-   const flags=[p.bot?'Bot':p.id===App.myId?'You':p.connected?'Online':'Away',p.jail?'Drunk tank':'',p.jailCards?'Cop cousin':'',all.length+(all.length===1?' street':' streets'),pairs+(pairs===1?' pair':' pairs'),p.loan?'Loan '+kr(p.loan):''].filter(Boolean);
+   const flags=[p.bot?'Bot':p.id===App.myId?'You':p.connected?'Online':'Away',p.jail?'Glattcelle':'',p.jailCards?'Cop cousin':'',all.length+(all.length===1?' street':' streets'),pairs+(pairs===1?' pair':' pairs'),p.loan?'Loan '+kr(p.loan):''].filter(Boolean);
    summary.innerHTML='<div class="top"><b>'+esc(p.name)+'</b><b>'+(p.bankrupt?'OUT':kr(p.money))+'</b></div><div class="sub">'+flags.join(' · ')+'</div>';
    summary.onclick=()=>{active=d.open?null:p.id;for(const other of list.children)if(other!==d)other.open=false};
    const meta=document.createElement('div');meta.className='row spread equity';

@@ -219,17 +219,17 @@ const DAG_DISTRICTS = {
     local: 'Ruter asks riders to buy before boarding. A last second ticket scramble is the joke.',
     lines: ['Suddenly everyone checks their phone.', 'Funny time to lose your signal.', 'Battery dead. Inspector very much alive.']
   },
-  'Tax Office': {
+  'Skatteetaten': {
     tag: 'An exciting letter from Skatteetaten',
     local: 'The Norwegian tax settlement can bring either a refund or a bill for unpaid tax.',
     lines: ['Big day for the treasury.', 'Some refund that was.', 'Should have declared the crumbs.']
   },
-  'Liquor Store': {
+  'Polet': {
     tag: 'Wine queue with camping rights',
     local: 'Collectors have slept outside the Aker Brygge Vinmonopolet ahead of a Burgundy release.',
     lines: ['You brought a corkscrew. They brought tents.', 'Sleeping bags for a bloody Burgundy.', 'Vintage queue. Excellent legs.']
   },
-  'Drunk Tank': {
+  'Glattcelle': {
     tag: 'Breakfast and dignity excluded',
     local: 'Fictional holding cell in the game with a toilet and a hangover. Distinguish visiting from being detained.'
   },
@@ -240,6 +240,6 @@ const DAG_DISTRICTS = {
   },
   Arrested: {
     tag: 'One way transfer',
-    local: 'Fictional transfer to the drunk tank.'
+    local: 'Fictional transfer to glattcelle.'
   }
 };

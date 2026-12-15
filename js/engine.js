@@ -369,10 +369,10 @@ class Game {
     };
     const sum = d[0] + d[1];
     if (p.jail) {
-      if (dbl) { p.jail = 0; this.log(p.name + ' rolled doubles and walked out of the drunk tank.'); this.brain.line('jailOut', { p: p.name }); s.doubles = 0; s.noExtra = true; }
+      if (dbl) { p.jail = 0; this.log(p.name + ' rolled doubles and walked out of glattcelle.'); this.brain.line('jailOut', { p: p.name }); s.doubles = 0; s.noExtra = true; }
       else if (p.jail >= 3) {
         s.noExtra = true;
-        this._charge(p, BALANCE.jailFine, null, 'Drunk tank bail');
+        this._charge(p, BALANCE.jailFine, null, 'Glattcelle bail');
         if (s.debt) {
           // The original roll must still move this player once bail clears.
           s.bailSteps = sum;
@@ -380,7 +380,7 @@ class Game {
         }
         p.jail = 0;
       }
-      else { p.jail++; this.log(p.name + ' stays in the drunk tank.'); s.turnPhase = 'action'; s.noExtra = true; return this.commit(); }
+      else { p.jail++; this.log(p.name + ' stays in glattcelle.'); s.turnPhase = 'action'; s.noExtra = true; return this.commit(); }
     } else {
       s.noExtra = !dbl;
       if (dbl) {
@@ -435,7 +435,7 @@ class Game {
 
   _toJail(p) {
     this._step(p, JAIL_IDX, 'jump'); p.jail = 1; p.stats.jail++; this.s.doubles = 0; this.s.noExtra = true;
-    this.log(p.name + ' was thrown in the drunk tank.');
+    this.log(p.name + ' was thrown in glattcelle.');
   }
 
   _drawTip(p) {
@@ -445,7 +445,7 @@ class Game {
 
   _applyCard(p, c, kind) {
     const s = this.s;
-    const pack = kind === 'tip' ? 'Anonymous Tip' : 'Liquor Store';
+    const pack = kind === 'tip' ? 'Anonymous Tip' : 'Polet';
     const t = s.travel;
     if (t && t.legs.length) {
       // Start the reveal on the draw square. Hold the pawn there before any
@@ -470,7 +470,7 @@ class Game {
       perLevel: levels ? kr(c.amount || 0) + ' × ' + levels + ' · Pay ' + kr(total) : 'No upgrades · No bill',
       payEach: 'Pay ' + kr(c.amount || 0) + ' each · ' + kr(total) + ' total',
       collectEach: 'Each rival owes you ' + kr(c.amount || 0),
-      jail: 'Straight to the Drunk Tank',
+      jail: 'Straight to Glattcelle',
       jailCard: 'Keep this · One free release',
       back: 'Back ' + c.steps + ' → ' + SQUARES[to]?.name,
       moveTo: 'Go to ' + SQUARES[to]?.name + (income ? ' · +' + kr(income) : ''),

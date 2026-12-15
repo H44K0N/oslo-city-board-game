@@ -103,7 +103,7 @@ window.StreetCards=(()=>{
  function voucher(n){
   const tag=document.createElement('span');tag.className='deedCard voucher';
   tag.innerHTML='<span class="deedBand">COP COUSIN <i>×'+n+'</i></span><strong>Free release</strong>'+PaperArt.event('siren')+
-   '<span class="deedStatus">DRUNK TANK</span><span class="deedValue">Use on your turn</span><small>Call cop cousin to leave</small>';
+   '<span class="deedStatus">GLATTCELLE</span><span class="deedValue">Use on your turn</span><small>Call cop cousin to leave</small>';
   return tag
  }
  // The visible state deliberately stays one landing behind while a pawn walks.
@@ -294,7 +294,7 @@ window.StreetCards=(()=>{
   const art=PaperArt.event(c.art);
   drawBox.hidden=false;
   drawBox.className=booze?'fromShop':'fromTip';
-  drawBox.innerHTML='<article><header><span>'+(booze?'LIQUOR STORE':'ANONYMOUS TIP')+'</span><b>'+(booze?'18+':'?')+'</b></header>'+
+  drawBox.innerHTML='<article><header><span>'+(booze?'POLET':'ANONYMOUS TIP')+'</span><b>'+(booze?'18+':'?')+'</b></header>'+
    '<div class="artWindow">'+art+'</div><div class="cardCopy"><small></small><h2>'+esc(c.title)+'</h2><p>'+esc(c.text)+'</p></div>'+
    '<footer>'+esc(c.result)+'</footer><div class="readClock"></div></article>';
   drawBox.querySelector('small').textContent=player.id===App.myId?'YOUR DRAW':player.name+' DREW';

@@ -159,7 +159,7 @@ const DiceThrow = (() => {
     cost=rent(s,idx);msg=kr(cost)+' rent';type='rent'
    }
   }else if(sq.type==='tax'){cost=sq.amount;msg=kr(cost)+' fine';type='fee'}
-  else if(sq.type==='gotojail'){msg='Drunk tank';type='fee'}
+  else if(sq.type==='gotojail'){msg='Glattcelle';type='fee'}
   else if(sq.type==='start')msg=income===BALANCE.passStart?'Collect '+kr(income):kr(income)+' after loan';
   else if(sq.type==='tip'||sq.type==='booze')msg='Draw a card';
   else if(sq.type==='jail')msg='Just visiting';
@@ -197,7 +197,7 @@ const DiceThrow = (() => {
    const third=s.doubles===2&&value%2===0;
    const ways=6-Math.abs(7-value),forced=third&&ways===1;
    const idx=forced?JAIL_IDX:(p.pos+value)%SQUARES.length;
-   const item=forced?{type:'fee',name:'Drunk Tank',msg:'Three doubles'}:outcome(s,p,idx);
+   const item=forced?{type:'fee',name:'Glattcelle',msg:'Three doubles'}:outcome(s,p,idx);
    const chip=button(String(value),()=>inspectSquare(idx));
    chip.dataset.type=item.type;
    // Only project a wallet here, before the roll. Never apply a payday
@@ -222,7 +222,7 @@ const DiceThrow = (() => {
   const worst=options.sort((a,b)=>b.score-a.score)[0];
   const reset=()=>{
    if(s.doubles===2){
-    readout.dataset.type='fee';readout.textContent='Doubles → Drunk Tank';
+    readout.dataset.type='fee';readout.textContent='Doubles → Glattcelle';
     for(const el of track.children)el.classList.remove('lit')
    }else worst.show()
   };
@@ -236,8 +236,8 @@ const DiceThrow = (() => {
   const taps=pair.flatMap(d=>d.hops.map(({hit},i)=>({hit,gain:.94*.58**i}))).sort((a,b)=>a.hit-b.hit);
   const first=t.legs[0];
   let place;
-  if(!first)place={name:'Drunk Tank',msg:s.debt?'Bail due':'Still locked up',type:'fee',stay:true};
-  else if(first.kind==='jump')place={name:'Drunk Tank',msg:'Three doubles',type:'fee',jump:true};
+  if(!first)place={name:'Glattcelle',msg:s.debt?'Bail due':'Still locked up',type:'fee',stay:true};
+  else if(first.kind==='jump')place={name:'Glattcelle',msg:'Three doubles',type:'fee',jump:true};
   else {
    place=outcome(prior,p,first.to);
    if(place.type==='sale'&&s.auction?.idx===first.to)place.msg='Auction · list '+kr(SQUARES[first.to].price);
@@ -266,7 +266,7 @@ const DiceThrow = (() => {
   if($('turnInfo').textContent===turn)return;
   $('turnInfo').textContent=turn;
   $('tileNo').textContent=(place.stay?'STAY':'FROM')+'  /  '+String(from+1).padStart(2,'0');
-  $('context').textContent=place.stay?place.msg:place.jump?'Three doubles → Drunk Tank':
+  $('context').textContent=place.stay?place.msg:place.jump?'Three doubles → Glattcelle':
    (place.type==='rent'?'Dodge rent at ':'To ')+place.name
  }
  function paint(age){
