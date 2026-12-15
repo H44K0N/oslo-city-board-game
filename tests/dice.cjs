@@ -53,7 +53,7 @@ function check(){
   const label=n=>chips[n-2].getAttribute('aria-label');
   expect(label(8).includes('Barcode')&&label(8).includes(kr(15000)),'incorrect hotel rent');
   expect(label(4).includes('Own street')&&label(6).includes('Mortgaged'),'false rent risk');
-  expect(label(2).includes('Drunk tank')&&label(5).includes(kr(2000)),'arrest/fine missing');
+  expect(label(2).includes('Glattcelle')&&label(5).includes(kr(2000)),'arrest/fine missing');
   expect(label(9).includes('Oslo S')&&label(9).includes(kr(BALANCE.passStart)),'start wrap');
   chips[6].click();
   expect(!$('inspect').hidden&&$('lotInfo').innerText.includes('Barcode'),'risk inspection');

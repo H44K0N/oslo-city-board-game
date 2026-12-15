@@ -18,7 +18,7 @@ Press **H** or select **My deeds** to open your hand. You get an illustrated car
 
 The eight street colours stay fixed. A solid marker on each street matches its owner's player colour. Zoom out to see the asking price in quotes on a white ticket. A coloured ticket shows the owner's current rent. Frogner and Barcode share the highest band. Everyone should refresh to the same version before starting a room.
 
-Watch the pawn stop on Anonymous Tip or Liquor Store. The host draws once for the whole table. Some cards change rents on a pair of streets for four more rolls. Flags mark those streets. A new district event replaces the previous one. **Fellesferie** halves rent on Frogner and Barcode. **Cruise invasion** adds 50% on Aker Brygge and Tjuvholmen.
+Watch the pawn stop on Anonymous Tip or Polet. The host draws once for the whole table. Some cards change rents on a pair of streets for four more rolls. Flags mark those streets. A new district event replaces the previous one. **Fellesferie** halves rent on Frogner and Barcode. **Cruise invasion** adds 50% on Aker Brygge and Tjuvholmen.
 
 - Choose **Create character** next to your name. Save your outfit, or download a transparent PNG. You can edit it again in the waiting room.
 - Select **Create room**, send your invite link or four-letter code, and start when the crew has joined. Add bots if you want. Choose **Play solo vs. a bot** for a quick game.
@@ -40,7 +40,7 @@ The gold tab marks the active player. Select any player to see their properties,
 2. On an unowned street, buy within 30 seconds or pass. Passing, running out of time or having too little cash starts an open auction. Own both streets in a group to double base rent and unlock construction. Street signs, squares and the match log show ownership and rent.
 3. Build a tent, house, apartments and finally a hotel. Before rolling, press **Build** to open your options. During the 22.5-second building decision they open automatically. Select the street, check the new rent and remaining cash, then press the button showing the building and price. **Done** skips unused building time. Other turns advance automatically.
 4. On a rival’s property, beat a minigame or pay rent. Friends watch the live attempt. You have 6 seconds to mash, 12 seconds to hit the target twice, or 10.5 seconds to dodge the same sequence of hazards at a slower pace. The reaction test shows its limit in milliseconds. A timed-out attempt charges rent. Bot outcomes are simulated.
-5. Passing Oslo S pays 2,000 kr. Three doubles or the Arrested corner sends you to the drunk tank. If you owe more than your cash, choose how to raise it in the bank. An eliminated player gets one of three short court and prison endings. The rest of the table sees the same ending.
+5. Passing Oslo S pays 2,000 kr. Three doubles or the Arrested corner sends you to glattcelle. If you owe more than your cash, choose how to raise it in the bank. An eliminated player gets one of three short court and prison endings. The rest of the table sees the same ending.
 6. Highest net worth wins after the timer runs out. With no timer, play until only one player remains.
 
 ## Bids, deals and the bank
@@ -56,7 +56,7 @@ The gold tab marks the active player. Select any player to see their properties,
 | File | What it does |
 | --- | --- |
 | `index.html` | Page and controls |
-| `js/data.js` | **All content and balance**: board squares, prices, street groups, per-street cutscene lines and minigame skins, Tip and Liquor Store cards, `BALANCE` numbers |
+| `js/data.js` | **All content and balance**: board squares, prices, street groups, per-street cutscene lines and minigame skins, Tip and Polet cards, `BALANCE` numbers |
 | `js/market.js`, `market.css` | Auctions, deals, debt and voluntary banking |
 | `js/signs.js` | Street signs, sales stamps, owner flags and map prices |
 | `js/cash.js`, `cash.css` | Wallet stacks, banknotes and payment animations |

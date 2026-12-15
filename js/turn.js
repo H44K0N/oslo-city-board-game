@@ -72,7 +72,7 @@ const TurnView=(()=>{
    draw.hidden=false;return
   }
   if(!ready)detail.textContent='Rolling the dice…';
-  else if(!destination)detail.textContent=s.debt?'Bail due':'Staying in the Drunk Tank';
+  else if(!destination)detail.textContent=s.debt?'Bail due':'Staying in Glattcelle';
   else if(cue.leg>0&&s.card)detail.textContent=s.card.result;
   else detail.textContent=(cue.leg<0?'Rolled '+(s.dice[0]+s.dice[1])+' → ':cue.remaining?'Heading to ':'Landed on ')+
      destination+(cue.remaining?' · '+cue.remaining+' left':'')
@@ -92,7 +92,7 @@ const TurnView=(()=>{
   else {
    const delta=s.landing?.amount||0;
    const result=App.receipt||(s.challenge?.result?(s.challenge.paid?'Paid '+kr(s.challenge.paid):'Escaped rent'):
-    p.jail?'In the Drunk Tank':s.card?.result|| (delta?(delta>0?'+':'−')+kr(Math.abs(delta)):
+    p.jail?'In Glattcelle':s.card?.result|| (delta?(delta>0?'+':'−')+kr(Math.abs(delta)):
     q.type==='jail'?'Just visiting':q.group&&s.props[p.pos]?.owner===p.id?'Own street':q.name));
    text=result+' · '+handoff(s)
   }
