@@ -58,6 +58,7 @@ const Social=(()=>{
  }
  const owned=(s,p)=>Object.keys(s.props).filter(k=>s.props[k].owner===p.id).map(Number);
  function badges(s,p,box){
+  Cash.stack(p,box);
   const all=owned(s,p);
   const full=GROUPS.filter(g=>Finance.full(s,p.id,g.id)).length;
   box.title+=' · '+full+(full===1?' pair':' pairs')+' · Worth '+kr(p.bankrupt?0:worth(s,p));
@@ -105,58 +106,8 @@ const Social=(()=>{
   list.replaceChildren(...entries);list.scrollTop=top
  }
  function transfers(s,prev){
-  if(!prev||s.phase!=='playing'||prev.phase!=='playing')return;
-  const changes=s.players.map((p,i)=>{
-   const start=prev.players.find(q=>q.id===p.id)?.money??p.money;
-   const box=$('heads').children[i];
-   return {p,box,start,delta:p.money-start}
-  }).filter(c=>c.delta);
-  const sales=Object.keys(s.props).filter(k=>s.props[k].owner!==prev.props[k]?.owner);
-  if(!changes.length&&!sales.length)return;
-  const at=c=>{const r=c.box.getBoundingClientRect();return [r.left+r.width*.5,r.bottom+6]};
-  const bank=[innerWidth*.50,innerHeight*.59];
-  const losers=changes.filter(c=>c.delta<0),winners=changes.filter(c=>c.delta>0);
-  const senders=losers.length>1?losers:winners.length?winners:losers;
-  const quiet=Director.background(s)&&!changes.some(c=>c.p.id===App.myId)&&!sales.some(i=>s.props[i].owner===App.myId);
-  if(!quiet)fx('cash');
-  for(const c of changes){
-   if(c.p.bankrupt)continue;
-   if(c.delta>0)play(c.p.id,'victory',true);
-   else if(winners.length||s.challenge?.result==='fail')play(c.p.id,'cry',true);
-   if(reduced())continue;
-   const counter=c.box.querySelector('.balance b');
-   const begin=performance.now();
-   // Keep the settled balance accessible throughout the animation.
-   counter.setAttribute('aria-label',kr(c.p.money));
-   function count(t){
-    if(!counter.isConnected)return;
-    const phase=Math.max(0,(t-begin)/720);
-    if(phase>=1){counter.textContent=kr(c.p.money);return}
-    counter.textContent=kr(Math.round(c.start+c.delta*(1-(1-phase)**3)));
-    requestAnimationFrame(count)
-   }
-   count(begin)
-  }
-  if(quiet||reduced())return;
-  for(const c of senders){
-   const src=c.delta<0?c:losers[0],dst=c.delta>0?c:winners[0];
-   for(let n=0;n<3;n++)fly(src?at(src):bank,dst?at(dst):bank,'kr',n)
-  }
-  for(const k of sales){
-   if(s.props[k].owner===App.myId)continue;
-   const src=prev.props[k]?.owner,dst=s.props[k].owner;
-   const find=pid=>[...$('heads').children].find(box=>box.dataset.id===pid);
-   if(find(dst))fly(find(src)?at({box:find(src)}):bank,at({box:find(dst)}),'◆',2,GROUPS[SQUARES[k].group-1].color)
-  }
- }
- function fly(a,b,title,n,band){
-  const el=document.createElement('b');el.className='paperCash'+(band?' paperTitle':'');
-  if(band)el.style.borderTopColor=band;
-  el.textContent=title;document.body.append(el);
-  const frame=(x,y,r,k,opacity)=>({transform:'translate('+x+'px,'+y+'px) translate(-50%,-50%) rotate('+r+'deg) scale('+k+')',opacity});
-  const arc=Math.min(innerHeight*.36,120+Math.abs(a[0]-b[0])*.08);
-  const move=el.animate([frame(...a,-15,0,0),frame((a[0]+b[0])*.5+n*9,Math.max(arc,(a[1]+b[1])*.5),15-n*11,1,1),frame(...b,24,.5,0)],{duration:band?1040:690,delay:n*85,easing:'ease-in-out'});
-  move.onfinish=move.oncancel=()=>el.remove()
+  globalThis.PawnCash?.update(s,prev);
+  Cash.transfers(s,prev)
  }
  return {init,relay,play,pose,badges,roster,portfolio,transfers,update,toggle,hide,get isOpen(){return !choices.hidden}};
 })();

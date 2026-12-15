@@ -31,8 +31,8 @@
 #deedBook>.voucher:only-child{margin:auto}
 #deedBook .deedBuild{width:160px;height:226px;flex:none;display:grid;gap:7px;align-content:start}
 #deedBook .deedBuild .deedCard{height:191px}
-#deedBook .deedBuild .deedCard .paperArt{height:47px}
-#deedBook .deedBuild .deedCard>strong{min-height:33px}
+#deedBook .deedBuild .deedCard .paperArt{height:40px}
+#deedBook .deedBuild .deedCard>strong{min-height:30px}
 #deedBook .deedBuild .deedCard>small{padding-bottom:3px}
 #deedBook .deedBuild button:not(.selectDeed){width:100%;height:27px;font-size:13px;line-height:1;padding:2px 5px;color:var(--ink);background:#86e8c9;box-shadow:none;border:0;border-radius:6px}
 #deedBook .deedBuild button:not(.selectDeed):hover:enabled{background:var(--accent)}
@@ -50,17 +50,29 @@
 .deedCard>strong{display:grid;place-items:center;min-height:40px;font:20px/1 var(--display);padding:0 2px;text-transform:uppercase}
 .deedCard[data-street="11"]>strong{font-size:16px}
 #game .paperArt{display:block;width:100%;height:100%;fill:unset;stroke:unset;flex-shrink:0}
-#game .deedCard .paperArt{height:70px;border-block:2px solid var(--ink)}
+#game .deedCard .paperArt{height:64px;border-block:2px solid var(--ink);flex-shrink:1;min-height:30px}
 .deedStatus{display:block;background:#fff6df;border:2px solid var(--ink);border-radius:4px;align-self:center;font-size:10px;letter-spacing:.55px;padding:3px 7px;transform:rotate(-3deg);margin-top:-12px}
 .deedStatus.paired{background:var(--accent)}
 .deedStatus.lien{background:#9f2645;color:white}
 .deedValue{display:flex;justify-content:center;gap:7px;align-items:center;padding-top:6px}
 .deedValue b{font:19px/1.12 var(--display)}
-.deedEarnings{font-size:11px;line-height:1.1;color:#166451;padding:3px 0}
+.deedAccount{display:grid;justify-items:stretch;gap:3px;color:var(--ink);font:800 11px/1 'Trebuchet MS',Arial,sans-serif;margin:3px 10px;text-align:center;font-variant-numeric:tabular-nums}
+.deedEarnings{color:#166451}
+.deedTrack{background:#ded4bb;height:5px;border-radius:2px;overflow:hidden}
+.deedTrack:after{content:'';display:block;height:100%;width:var(--paid);background:#168164}
+.deedReturn{font-weight:700;color:#514657}
+#lotInfo .deedAccount{margin:9px 0;grid-template-columns:1fr auto;text-align:left}
+#lotInfo .deedTrack{grid-area:2/1/3/-1}
+#lotInfo .deedReturn{text-align:right}
 .deedCard>small{margin-top:auto;padding:3px 2px 7px;font-size:11px}
 #deedReceived{z-index:6;top:43%;right:13%;transform-origin:50% 50%;margin-top:-113px;pointer-events:none}
 #deedReceived .deedCard{box-shadow:0 5px var(--ink),4px 12px 28px #1918295e;transform:scale(1.13)}
-.rubberStamp{position:absolute;top:39%;left:50%;border:3px solid #a11d35;outline:2px solid var(--paper);border-radius:5px;padding:3px 6px;background:#fff7dff0;color:#a11d35;font:19px/1 var(--display);transform:translateX(-50%) rotate(-13deg);white-space:nowrap;animation:seal .18s .37s backwards ease-in}
+#deedReceived.rentReceipt{right:calc(var(--edge) + 6px);top:auto;bottom:calc(var(--edge) + 183px);margin:0}
+#deedReceived.rentReceipt .deedCard{transform:none}
+.rubberStamp{position:absolute;top:39%;left:50%;border:3px solid #a11d35;outline:2px solid var(--paper);border-radius:5px;padding:3px 6px;background:#fff7dff0;color:#a11d35;font:19px/1 var(--display);transform:translateX(-50%) rotate(-13deg);white-space:nowrap;animation:seal .18s var(--impact,.37s) backwards ease-in;pointer-events:none}
+.rentStamp{background:#9bf2c1;color:#105043;border-color:#105043;font-size:23px;box-shadow:0 3px #19182982}
+.rentStamp[data-covered]{background:var(--accent);color:var(--ink);border-color:var(--ink)}
+.rentStamp[data-covered]:before{content:'PRICE COVERED';display:block;font:900 10px/1.2 Arial,sans-serif;letter-spacing:.65px}
 @keyframes seal{from{opacity:0;transform:translateX(-50%) rotate(-22deg) scale(2.2)}}
 .portfolio.publicRecord{display:grid;grid-template-columns:1fr;gap:2px}
 .portfolio.publicRecord button{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;border:0;border-left:6px solid var(--band);box-shadow:none;padding:6px 9px}
@@ -93,7 +105,7 @@
 #cityDraw footer{background:var(--ink);color:var(--deck);font:clamp(17px,2.3vh,23px)/1.18 var(--display);padding:10px 14px}
 .readClock{height:5px;transform-origin:left;background:var(--deck);animation:readCard var(--time) linear var(--age) both}
 @keyframes readCard{to{transform:scaleX(0)}}
-body:has(#cityDraw:not([hidden])) :is(#sayBar,#marketDock,#emotes,#cityNotice,#deedHand,#effect){visibility:hidden}
+body:has(#cityDraw:not([hidden])) :is(#sayBar,#marketDock,#emotes,#cityNotice,#deedHand,#deedReceived,#effect){visibility:hidden}
 body:has(#stage:not(.hidden),#market:not([hidden]),#over:not(.hidden),#dice.show) :is(#deedHand,#cityNotice,#deedReceived){visibility:hidden}
 body:has(#deedShelf:not([hidden])) :is(#effect,#sayBar,#deedReceived,#streetPeek){visibility:hidden}
 @media(max-width:1150px){
@@ -106,6 +118,8 @@ body:has(#deedShelf:not([hidden])) :is(#effect,#sayBar,#deedReceived,#streetPeek
  #deedShelf{bottom:137px}
  #deedFan{height:79px}
  #deedFan .deedCard{bottom:-16px}
+ #deedReceived.rentReceipt{bottom:calc(var(--edge) + 128px)}
+ #deedReceived.rentReceipt .deedCard{transform:scale(.88)}
  #cityDraw header{padding:4px 11px}
  .cardCopy{padding:7px 12px}
  #cityDraw p{font-size:14px}

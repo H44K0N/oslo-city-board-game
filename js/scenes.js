@@ -247,6 +247,7 @@ const Stage = {
           g.translate(106, 316 - (!still && happy ? Math.abs(Math.sin(9*t))*22 : 0));
           g.scale(1.31,1.31);
           drawActor(g, seat(p), {view:i?'left3':'right3', time:t, color:p.color,
+            player:p, cashResult:!!ch.paid, still,
             look:p.look, mood:happy?'happy':'sad', gesture:happy?'victory':'cry', beat:t});
         });
         if (!still && t < 2.3) requestAnimationFrame(animate)

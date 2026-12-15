@@ -4,7 +4,7 @@
 window.StreetCards=(()=>{
  const portraits=new Map(),quiet=matchMedia('(prefers-reduced-motion: reduce)');
  let hand,fan,shelf,book,drawBox,notice,received,lastHand,activeDraw,stampTimer;
- let shown,plan,planTimer;
+ let shown,plan,planTimer,stampMark;
  const band=q=>GROUPS[q.group-1].color;
  const members=g=>SQUARES.filter(q=>q.group===g);
  const delta=e=>(e.percent>0?'+':'')+e.percent+'%';
@@ -56,10 +56,21 @@ window.StreetCards=(()=>{
   el.innerHTML=PaperArt.block(q.idx);
   if(p)el.append(sign(q,p,true));
   info.append(el);
+  if(p&&p.id===App.myId)info.insertAdjacentHTML('beforeend',account(s.props[q.idx]));
   if(s.cityEvent?.group===q.group){
    const event=document.createElement('b');event.className='cardRate';
    event.textContent=s.cityEvent.title+' · Rent '+delta(s.cityEvent);info.append(event)
   }
+ }
+ // Rental income belongs to this owner. Use only a known cash price, never
+ // assume the listing price for a swap or a game resumed from an older save.
+ function account(d){
+  const collected=d.collected||0,price=d.paid;
+  const pct=price>0?Math.min(100,Math.floor(100*collected/price)):null;
+  return '<span class="deedAccount"><span class="deedEarnings">Collected '+kr(collected)+'</span>'+
+   (pct===null?'':'<span class="deedTrack" aria-hidden="true" style="--paid:'+pct+'%"></span>'+
+     '<span class="deedReturn">'+(pct===100?kr(price)+' earned back':pct+'% of '+kr(price)+' back')+'</span>')+
+   '</span>'
  }
  function face(s,q){
   const i=q.idx,d=s.props[i],paired=Finance.full(s,d.owner,q.group),ev=s.cityEvent;
@@ -71,9 +82,9 @@ window.StreetCards=(()=>{
    '<strong>'+esc(q.name)+'</strong>'+PaperArt.block(i)+
    '<span class="deedStatus'+(d.mortgaged?' lien':paired?' paired':'')+'">'+label+'</span>'+
    '<span class="deedValue">Rent <b>'+kr(Finance.rent(s,i))+'</b></span>'+
-   '<span class="deedEarnings">Collected '+kr(d.collected||0)+'</span>'+
+   account(d)+
    '<small>'+(ev?.group===q.group&&!d.mortgaged?'Rent '+delta(ev)+' · '+ev.rolls+(ev.rolls===1?' roll':' rolls'):
-    d.mortgaged?'Redeem '+kr(Finance.redeem(i)):(paired?BUILDINGS[d.level]+' · '+kr(q.price):'Pair with '+esc(partner.name)))+'</small>';
+    d.mortgaged?'Redeem '+kr(Finance.redeem(i)):(paired?BUILDINGS[d.level]:'Pair with '+esc(partner.name)))+'</small>';
   return card
  }
  // The match is a public tip beside a first deed, never a second card in the fan.
@@ -142,24 +153,67 @@ window.StreetCards=(()=>{
   card.append(back,details,confirm);slot.append(card);
   return slot
  }
- function deal(s,q,p,many){
-  clearTimeout(stampTimer);received.replaceChildren();
-  const card=q?face(s,q):voucher(p.jailCards);
-  const stamp=document.createElement('b');stamp.className='rubberStamp';
-  stamp.textContent=!q?'KEEP IT':many>1?many+' NEW DEEDS':Finance.full(s,p.id,q.group)?'PAIR COMPLETE':'YOURS';
-  card.append(stamp);received.append(card);received.hidden=false;
-  fx('paper');if(q)Social.play(p.id,'victory',true);
-  const target=fan.getBoundingClientRect(),src=received.getBoundingClientRect();
-  const dx=target.x+target.width/2-src.x-src.width/2,dy=target.y+target.height/2-src.y-src.height/2;
+ function clearDeal(){
+  clearTimeout(stampTimer);stampMark?.remove?.();stampMark=null;
   for(const a of received.getAnimations())a.cancel();
-  if(!quiet.matches)received.animate([
-   {transform:'translate(-55px,80px) rotate(-21deg) scale(.2)',opacity:0},
-   {transform:'translate(0,-5px) rotate(5deg) scale(1.1)',opacity:1,offset:.19},
-   {transform:'rotate(2deg)',opacity:1,offset:.30},
-   {transform:'rotate(2deg)',opacity:1,offset:.74},
-   {transform:'translate('+dx+'px,'+dy+'px) rotate(12deg) scale(.26)',opacity:.2}
-  ],{duration:1670,fill:'forwards',easing:'ease-in-out'});
-  stampTimer=setTimeout(()=>{fx('stamp');stampTimer=setTimeout(()=>received.hidden=true,1270)},400)
+  received.hidden=true;received.replaceChildren()
+ }
+ // Pay into the open card in place. Never scroll the book or take focus away
+ // from a quote. With the book closed, a copy can lift out of the fan.
+ function present(s,q,p,rent,impact){
+  clearDeal();
+  const end=impact+1080;
+  let card,rect;
+  if(shelf.hidden){
+   card=q?face(s,q):voucher(p.jailCards);
+   received.className=rent?'rentReceipt':'';
+   received.append(card);received.hidden=false;
+   rect=received.getBoundingClientRect();
+   if(!quiet.matches){
+    const target=fan.getBoundingClientRect();
+    const dx=target.x+target.width/2-rect.x-rect.width/2,dy=target.y+target.height/2-rect.y-rect.height/2;
+    const pocket='translate('+dx+'px,'+dy+'px) rotate(12deg) scale(.26)';
+    received.animate([
+     {transform:rent?pocket:'translate(-55px,80px) rotate(-21deg) scale(.2)',opacity:0},
+     {transform:'translate(0,-5px) rotate(4deg) scale(1.05)',opacity:1,offset:(rent?165:270)/end},
+     {transform:'rotate(1deg)',opacity:1,offset:(rent?225:355)/end},
+     {transform:'rotate(1deg)',opacity:1,offset:1-320/end},
+     {transform:pocket,opacity:.15}
+    ],{duration:end,fill:'forwards',easing:'ease-in-out'})
+   }
+  }else{
+   card=book.querySelector(q?'[data-inspect-deed="'+q.idx+'"] .deedCard':'.voucher');
+   if(!card)return null;
+   rect=card.getBoundingClientRect();
+   const view=book.getBoundingClientRect();
+   if(rect.left<view.left||rect.right>view.right)return null
+  }
+  stampMark=document.createElement('b');stampMark.className=rent?'rubberStamp rentStamp':'rubberStamp';
+  stampMark.style.setProperty('--impact',Math.max(0,impact-135)+'ms');
+  card.append(stampMark);
+  if(!quiet.matches)card.animate([0,-4,3,-2,1,0].map(a=>({rotate:a+'deg'})),{duration:260,delay:impact});
+  stampTimer=setTimeout(clearDeal,end);
+  return {x:rect.x+rect.width/2,y:rect.y+rect.height*.46}
+ }
+ function deal(s,q,p,many){
+  const purchase=q&&s.props[q.idx].paid!=null;
+  const impact=purchase?900:400;
+  if(!present(s,q,p,false,impact))return;
+  stampMark.textContent=!q?'KEEP IT':many>1?many+' NEW DEEDS':purchase?'SOLGT':Finance.full(s,p.id,q.group)?'PAIR COMPLETE':'YOURS';
+  if(!purchase){fx('paper');if(q)Social.play(p.id,'victory',true)}
+  const mark=stampMark;
+  setTimeout(()=>{if(mark===stampMark)fx('stamp')},impact)
+ }
+ function rentReceipt(idx,amount,ms){
+  const q=SQUARES[idx],d=shown?.props[idx];
+  if(!q||d?.owner!==App.myId||!(amount>0)||hand.hidden||Ending.active||Market.isOpen||!drawBox.hidden||
+     getComputedStyle(hand).visibility!=='visible'||!$('panel').classList.contains('hidden'))return null;
+  const target=present(shown,q,me(shown),true,Math.max(0,ms||0));
+  if(!target)return null;
+  stampMark.textContent='+'+kr(amount);
+  const price=d.paid;
+  if(price>0&&d.collected>=price&&d.collected-amount<price)stampMark.dataset.covered='yes';
+  return target
  }
  function update(s,prev){
   shown=s;
@@ -172,7 +226,7 @@ window.StreetCards=(()=>{
   }
   hand.hidden=!live;
   if(!live||App.animating&&local(s)||s.debt?.pid===App.myId||s.decision==='challenge'&&s.challenge?.victim===App.myId){
-   close();received.hidden=true;clearTimeout(stampTimer)
+   close();clearDeal()
   }
   if(!live){
    lastHand=null;book.replaceChildren();fan.replaceChildren();received.replaceChildren();return
@@ -192,7 +246,7 @@ window.StreetCards=(()=>{
   }
   const match=owned.length===1&&!passes?members(owned[0].group).find(q=>q.idx!==owned[0].idx):null;
   const other=match&&s.props[match.idx];
-  const key=JSON.stringify([p.id,passes,...owned.map(q=>[q.idx,s.props[q.idx].level,!!s.props[q.idx].mortgaged,s.props[q.idx].collected||0]),
+  const key=JSON.stringify([p.id,passes,...owned.map(q=>[q.idx,s.props[q.idx].level,!!s.props[q.idx].mortgaged,s.props[q.idx].collected||0,s.props[q.idx].paid]),
     ev,other?.owner,other?.level,!!other?.mortgaged,plan,available,plan&&p.money,plan&&s.rollSeq]);
   if(key===lastHand)return;
   lastHand=key;
@@ -303,5 +357,5 @@ window.StreetCards=(()=>{
    g.restore()
   },1.4,-.55)
  }
- return {init,inspection,update,toggle,close,place,draw,hideDraw,get open(){return !!shelf&&!shelf.hidden}}
+ return {init,inspection,update,toggle,close,place,draw,hideDraw,rentReceipt,get open(){return !!shelf&&!shelf.hidden}}
 })();

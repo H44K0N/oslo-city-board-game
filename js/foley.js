@@ -94,12 +94,30 @@ function makeSound() {
         bell(0,440,.12,.4);
         bell(.087,659,.14,.62);
         break;
-      case 'cash':
-        [0,.06,.117,.15].forEach((t,i)=>voice(t,1600+i*440,.11,.23,'noise'));
-        voice(.16,325,.105,.185,'triangle',145);
-        bell(.21,1175,.16,.42);
-        bell(.28,1568,.095,.6);
+      case 'cash': {
+        // One cue per settlement. Match the papery flicks to the departures
+        // and the drawer to the last incoming note. The deed has its own stamp.
+        const {kind,ms=740,count=1,gap=100,amount=0}=parameter;
+        const t=ms/1000,weight=Math.min(1,Math.sqrt(amount/4000));
+        if(kind==='rent')voice(0,1035,.12,.115);
+        const flicks=Math.min(5,count);
+        for(let i=0;i<flicks;i++){
+          const at=.015+i*gap/1000;
+          voice(at,2300+i*260,.12,.145,'noise');
+          voice(at+.04,590,.078,.08,'noise');
+        }
+        if(kind==='receive'){
+          voice(t-.08,330,.11,.16,'noise');
+          voice(t,185,.14,.24,'triangle',73);
+          bell(t+.02,1175,.13,.39);
+          bell(t+.095,1568,.078,.45);
+        }else if(kind!=='buy'){
+          voice(t-.08,198,.16,.21,'triangle',84);
+          voice(t,126,.22+weight*.1,.10+weight*.11,'sine',61);
+          voice(t+.02,764,.115,.09+weight*.07,'noise');
+        }
         break;
+      }
       case 'siren':
         voice(0,550,.38,.13,'triangle',855);
         voice(.22,855,.36,.14,'triangle',550);

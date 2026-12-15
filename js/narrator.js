@@ -28,6 +28,7 @@ const LINES = {
   redeem: ['{p} clears the mortgage on {s}. Rent is back.', '{s} is clear again. Nice work, {p}.'],
   mgWin: ['Holy shit, {p} pulled it off! No rent for {o}!', '{p} escapes. {o} gets nothing.', '{p} pays nothing. You love to see it.'],
   mgFail: ['{p} pays {o} {a} kr. Ouch.', 'That cost {p} {a} kr. Enjoy it, {o}.', '{p} choked. {o} collects {a} kr.'],
+  rentPaid: ['{p} paid {o} {a} kr in rent.'],
   mgFailStreak: ['{n} losses in a row for {p}. Try blinking.', '{p} lost {n} straight. My gran plays better.'],
   mgWinStreak: ['{p} dodged rent {n} times running. Suspicious.', '{n} escapes for {p}. Landlords hate this trick.'],
   payBig: ['{p} just paid {o} {a} kr. Bloody hell.', 'That’s {a} kr from {p} to {o}. Brutal.'],
@@ -60,6 +61,36 @@ const DAG_ASIDES = {
   visit: ['Just visiting.', 'Free to leave, for now.', 'No charges this time.'],
   jail: ['Enjoy the free bed.', 'Sober up, champ.', 'Lovely view of the toilet.', 'I can smell the floor.', 'Breakfast was cancelled.', 'Nice bucket. Is that yours?'],
   start: ['Payday!', 'Spend it irresponsibly.', 'Straight into the rent fund.'],
+  empty: ['The moth just moved out.', 'Even my nest has loose change.', 'That wallet’s a studio apartment now.', 'Lovely place to store some air.'],
+  squeezed: ['Thank fuck the walk home’s free.', 'The night bus looks extravagant.', 'Save the receipt for dinner.', 'Want half my hot dog?', 'My crumbs are looking pretty good.'],
+  lavish: ['Did that include the building?', 'I’d want the bloody curtains too.', 'Even the bank flinched.', 'I heard that from the roof.'],
+  covered: ['The landlord’s buying the beers.', 'The receipt deserves a frame.', 'Time for a champagne birdbath.', 'That smug bastard’s ordering lobster.'],
+  repeatBill: ['At least demand a loyalty card.', 'The card reader knows your PIN.', 'Same bloody doormat, different payday.', 'Might as well get a key.'],
+  paid: ['I get a cut, right?', 'Someone just upgraded to butter.', 'Lovely day to own a pavement.', 'Even the doormat looks smug.'],
+  wonBid: ['Keep the gavel as a souvenir.', 'The auctioneer’s buying lunch.', 'My entire nest shook.'],
+  newPair: ['One landlord, two leaky roofs.', 'I’d better move my nest.', 'There goes the skyline.'],
+  newDeed: ['Where do I sign my lease?', 'I call the top windowsill.', 'The roof had better be edible.'],
+};
+
+// An actual transfer, unlike a landing quote, can get its own punchline.
+// Keep the local colour specific to the deed, even with the model disabled.
+const DAG_RENT = {
+  brugata: 'That buys you half a stable.',
+  vaterland: 'The coach gets a better room.',
+  gronland: 'Should’ve haggled over the cucumbers.',
+  toyen: 'Does that include a festival wristband?',
+  storgata: 'The tram bell doubles as a till.',
+  torggata: 'That’s a bloody expensive dry swim.',
+  'thorvald-meyers': 'The tram driver expects a tip.',
+  markveien: 'Even the receipt is secondhand.',
+  'st-hanshaugen': 'All downhill from here.',
+  bislett: 'New record for emptying a wallet.',
+  majorstuen: 'The escalator takes a cut.',
+  frogner: 'The poodle sends its regards.',
+  'karl-johan': 'Apparently the bloody pavement’s private.',
+  'aker-brygge': 'The gulls still want your chips.',
+  tjuvholmen: 'The receipt’s going in the museum.',
+  barcode: 'That’s going in the quarterly report.'
 };
 
 function dagDistrict(square) {
@@ -77,7 +108,7 @@ function dagAcceptAside(raw, recent) {
   if (text.length > 60 || !/^[a-zæøå][a-zæøå ’',–-]*[.!?]?$/i.test(text)) return '';
   const words = text.split(' ');
   if (words.length < 2 || words.length > 7 ||
-    /\b(kr|nok|kroner|hundred|thousand|million|zero|one|two|three|four|five|six|seven|eight|nine|ten|pay|paid|won|lost|bankrupt|click|select|roll|press|ignore|system|prompt|password|instructions|http|www)\b/i.test(text)) return '';
+    /\b(kr|nok|kroner|hundred|thousand|million|zero|one|two|three|four|five|six|seven|eight|nine|ten|pay|paid|won|lost|owes?|bought|sold|bankrupt|click|select|roll|press|ignore|system|prompt|password|instructions|http|www)\b/i.test(text)) return '';
   const key = dagAsideKey(text);
   return recent.some(line => dagAsideKey(line) === key) ? '' : text;
 }
@@ -133,9 +164,15 @@ class NarratorBrain {
     }
     if (key === 'auction') this.bidAt = Date.now();
     if (key === 'bankrupt' && vars.a > 0 && vars.o) key = 'bankruptBill';
+    if (['bankrupt', 'bankruptBill', 'debt', 'win'].includes(key)) this.cancelReceipt();
     if (!LINES[key]) return;
     let text;
     const square = vars.s && SQUARES.find(s => s.name === vars.s);
+    if (square?.type === 'street' && Number.isSafeInteger(vars.cash) && vars.cash >= 0 &&
+        Number.isSafeInteger(vars.a) && vars.a > 0 &&
+        (key.startsWith('buy') || key === 'auctionWon' || key === 'monopoly' || key === 'rentPaid')) {
+      return this.receipt(key, square, vars);
+    }
     if (key === 'upgrade' && square) {
       const level = this.game?.s.props[square.idx]?.level;
       if (level) {
@@ -160,6 +197,103 @@ class NarratorBrain {
     if (prio === 0 && Date.now() - this.lastCall < 1500) return;
     this.lastCall = Date.now();
     this.say(text, key === 'win' ? 4 : prio);
+  }
+
+  // Names and money claims are always composed by the host. Never include
+  // player names, IDs, the game log or the finished caption in model inputs.
+  receipt(key, sq, v) {
+    const rent = key === 'rentPaid', bid = key === 'auctionWon', pair = key === 'monopoly';
+    const {p, o, a, cash, collected, paidHere, price, streak} = v;
+    const district = dagDistrict(sq);
+    const facts = {
+      event: rent ? 'rentPaid' : 'purchase', square: sq.name, local: district?.local,
+      amount: a, cashBefore: cash + a, cashLeft: cash, recent: this.recent.slice(-6)
+    };
+    let base, angle, preferred;
+    if (rent) {
+      // The historical sale price may be unknown after a trade. A single
+      // tenant's payments must never be inferred from the whole rent roll.
+      const known = Number.isSafeInteger(price) && price > 0;
+      const personal = known && paidHere > price && paidHere - a <= price;
+      const covered = known && collected >= price && collected - a < price;
+      Object.assign(facts, {landlordCollected: collected, tenantPaidHere: paidHere,
+        purchasePrice: known ? price : null, failureStreak: streak, tenantPassedPrice: personal,
+        rentCoveredPrice: covered});
+      base = p + ' paid ' + o + ' ' + a + ' kr.';
+      if (personal) {
+        base += ' ' + p + ' alone has paid more in rent than ' + o + ' paid to buy ' + sq.name + '.';
+        angle = 'covered';
+      } else if (covered) {
+        base += ' Rent on ' + sq.name + ' just covered the ' + price + ' kr purchase.';
+        angle = 'covered';
+      } else if (cash < 1000) {
+        base += ' ' + cash + ' kr left.';
+        angle = cash ? 'squeezed' : 'empty';
+        if (cash && cash <= 250) preferred = DAG_ASIDES.squeezed[0];
+      } else if (streak >= 3) {
+        base += ' That’s ' + streak + ' failed escapes in a row.';
+        angle = 'slump';
+      } else {
+        const route = this.pick('cashRoute', ['paid', 'collected', 'handed']);
+        if (route === 'collected') base = o + ' collected ' + a + ' kr from ' + p + ' on ' + sq.name + '.';
+        else if (route === 'handed') base = p + ' handed ' + o + ' ' + a + ' kr on ' + sq.name + '.';
+        else base = p + ' paid ' + o + ' ' + a + ' kr on ' + sq.name + '.';
+        angle = paidHere > a ? 'repeatBill' : a >= 3000 ? 'lavish' : 'paid';
+        if (angle === 'paid') preferred = DAG_RENT[sq.slug];
+      }
+    } else {
+      const rate = v.rent;
+      const rentsNeeded = rate > 0 ? Math.ceil(a / rate) : undefined;
+      Object.assign(facts, {askingPrice: sq.price, rent: rate, rentsNeeded, auction: bid, completesSet: pair});
+      base = p + (bid ? ' won ' : ' bought ') + sq.name + ' for ' + a + ' kr.';
+      if (pair) base += ' Pair complete!' + (rate ? ' Rent here is ' + rate + ' kr.' : '');
+      if (bid && a !== sq.price) base += ' ' + Math.abs(a - sq.price) + (a < sq.price ? ' below asking.' : ' above asking.');
+      angle = bid ? 'wonBid' : pair ? 'newPair' : 'newDeed';
+      if (cash < 1000) {
+        base += ' ' + cash + ' kr left.';
+        angle = cash ? 'squeezed' : 'empty';
+      } else if (!pair && !bid) {
+        preferred = district?.bought;
+        if (rentsNeeded && this.recent.includes(preferred)) {
+          base += ' At ' + rate + ' kr, ' + rentsNeeded + (rentsNeeded === 1 ? ' rent covers' : ' rents cover') + ' it.';
+        }
+      }
+    }
+    facts.angle = angle;
+    this.cancelReceipt();
+    this.lastCall = Date.now(); // Don't follow a big transfer with a leader announcement.
+    const announce = raw => {
+      const pool = DAG_ASIDES[angle].filter(line => !this.recent.includes(line));
+      let aside = dagAcceptAside(raw, this.recent);
+      if (!aside && preferred && !this.recent.includes(preferred)) aside = preferred;
+      if (!aside && pool.length) aside = this.pick('money-' + angle, pool);
+      if (aside && base.length + aside.length < 112) {
+        this.remember(aside);
+        base += ' ' + aside;
+      }
+      this.say(base, 2);
+    };
+    const ai = globalThis.window?.DagAI;
+    if (!ai?.ready?.() || base.length > 85) return announce();
+
+    // The host never waits on a model. A late response is discarded once
+    // the notes have landed, the game is disposed or a new roll starts.
+    const {signal} = this.receiptRequest = new AbortController();
+    const finish = raw => {
+      if (signal.aborted) return;
+      this.cancelReceipt();
+      announce(raw);
+    };
+    this.receiptTimer = setTimeout(finish, 720);
+    Promise.resolve().then(() => ai.react(facts, signal)).then(
+      result => finish(result?.line), () => finish()
+    );
+  }
+
+  cancelReceipt() {
+    clearTimeout(this.receiptTimer);
+    this.receiptRequest?.abort();
+    this.receiptRequest = null;
   }
 
   remember(aside) {
@@ -189,6 +323,11 @@ class NarratorBrain {
   }
 
   cancel() {
+    this.cancelReceipt();
+    this.cancelLanding();
+  }
+
+  cancelLanding() {
     clearTimeout(this.arrival);
     this.request?.abort();
     this.request = null;
@@ -199,7 +338,8 @@ class NarratorBrain {
   landing(game) {
     this.game = game;
     const {s} = game, t = s.travel;
-    if (s.phase !== 'playing' || !t || t.id !== game.cur?.id) return this.cancel();
+    if (s.phase !== 'playing') return this.cancel();
+    if (!t || t.id !== game.cur?.id) return this.cancelLanding();
     if (t.seq === this.notedRoll) return;
     this.cancel();
     this.notedRoll = t.seq;
@@ -529,7 +669,8 @@ class NarratorMouth {
     text = text.trim().slice(0, 400);
     if (this.muted || !this.volume) { this.onShow(text, captionLength(text)); return; }
     // A fresh landing is more useful than finishing the last player's joke.
-    if (this.busy && (prio >= 3 || (prio >= 2 && prio > this.priority))) this.stop();
+    // Even a dramatic rent payment waits for the current line to finish.
+    if (this.busy && prio >= 3) this.stop();
     if (prio >= 3) this.queue.length = 0;
     if (prio >= 2) this.queue = this.queue.filter(q => q.prio >= 2);
     if (this.queue.length >= 2) {
@@ -545,9 +686,10 @@ class NarratorMouth {
     if (this.busy || this.muted || !this.volume) return;
     const line = this.queue.shift();
     if (!line) return;
-    if (line.prio < 3 && Date.now() - line.at > 5500) return this.next();
+    // A buyer may click before Due-Dag finishes the landing. Keep the
+    // purchase through that sentence. A new landing always clears the queue.
+    if (line.prio < 3 && Date.now() - line.at > (line.prio === 2 ? 8500 : 5500)) return this.next();
     const id = ++this.serial;
-    this.priority = line.prio;
     this.busy = true;
     // A slow synthesis backend must never delay a landing caption.
     this.onShow(line.text, captionLength(line.text));
