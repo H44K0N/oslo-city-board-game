@@ -8,19 +8,21 @@ const DAG_SAMPLES = [
 ];
 const DAG_CUTS = {
   start: ["I'm Due-Dag. I'll be taking a small percentage.", "Welcome to Oslo. I’ve just put the rent up.", "Before we start, does anyone here actually read contracts?"],
-  paid: ["I’ve put that through as a voluntary contribution.", "I’ll give you two a moment.", "I think you’ve just paid for my watch."],
-  heavy: ["That was the nightly rate.", "Breakfast wasn’t included.", "Lovely. I can afford to be rude again."],
-  repeatRent: ["At this point, I’d ask for a drawer.", "Shall I set up a direct debit?", "I’ll get your usual room ready."],
+  tip: ["Anonymous Tip. I recognise that handwriting.", "Anonymous Tip. My wife does the little circles over the i’s.", "Anonymous Tip. Who gave my wife a printer?", "Anonymous Tip. I’m changing the locks when I get home."],
+  booze: ["Liquor Store. You hold the door. I’ll get the expensive stuff.", "Liquor Store. I’m only here for the cardboard boxes."],
+  paid: ["Funny. I hardly felt a thing.", "I’d count that again. Slowly. I like the sound.", "Do you need the envelope back?", "I’ve put that through as a voluntary contribution.", "I’ll give you two a moment.", "I think you’ve just paid for my watch."],
+  heavy: ["For that kind of money I’d have stayed for breakfast.", "Look at that. My watch has a little brother.", "That was the nightly rate.", "Breakfast wasn’t included.", "Lovely. I can afford to be rude again."],
+  repeatRent: ["You know the Wi-Fi password by now, surely.", "Did you leave something here? Apart from the money.", "At this point, I’d ask for a drawer.", "Shall I set up a direct debit?", "I’ll get your usual room ready."],
   soldThenHit: ["Paying rent on your old place. How’s that freedom treating you?", "Your name’s still on the bloody buzzer.", "You used to get that money."],
   revenge: ["You two could just share a wallet. I’ll hold it.", "That money’s come straight back. Didn’t even take its coat off."],
   serialEscape: ["Another unpaid invoice. Lovely collection you’ve got there.", "Have you considered getting paid in advance?", "I’ve stopped licking the envelopes."],
-  escape: ["I’ll tell the landlord you died.", "I saw nothing. I’ll need a little something for that."],
+  escape: ["Lovely footwork. Shame about the deposit.", "Well, there goes my cut.", "I’ll tell the landlord you died.", "I saw nothing. I’ll need a little something for that."],
   comeback: ["Last place to first. I always believed in you. As of now.", "Top of the table. Forget what I said when you were last."],
   bargain: ["That little cough from the seller was a scream.", "At that price I’d change the locks before they sober up."],
   overbid: ["I’d have taken less. But I respect your decision.", "Give me a moment. I’ve never had to count this high."],
   changedMind: ["You passed, then paid more. Walk me through that."],
   sold: ["Sold. My fee’s on the back.", "It’s yours. I’ll tell the tenants.", "Sold. You can put your hand down now."],
-  lowCash: ["Shall I save you half this cigarette?", "Do you want the receipt? It’s quite filling.", "Sit down. Standing burns calories."],
+  lowCash: ["I’d offer to lend you some money. I’ve met you, though.", "Shall I save you half this cigarette?", "Do you want the receipt? It’s quite filling.", "Sit down. Standing burns calories."],
   empty: ["There goes the last of it. Need bus fare?", "No cash left. I’ll cancel the car."],
   debt: ["We’re a little short. What can we sell?", "I’ll give you a minute with the bank."],
   covered: ["That’s the purchase price back. The rest is between you and the tax office."],
@@ -44,11 +46,11 @@ const DAG_CUTS = {
 };
 const DagTape = (()=>{
   const reading = {
-    'Due-Dag':'Doo eh Dahg','Oslo S':'Oslo Ess','Brugata':'Broogata','Vaterland':'Vahterland',
-    'Grønland':'Grunland','Tøyen':'Tuh-yen','Storgata':'Stoorgata','Torggata':'Torgata',
+    'Due-Dag':'Doo eh Daag','Oslo S':'Oslo Ess','Brugata':'Broogata','Vaterland':'Vahterland',
+    'Grønland':'Grunland','Tøyen':'Tuh yen','Storgata':'Stoorgata','Torggata':'Torgata',
     'Thorvald Meyers gate':'Torvald Myers gahteh','Markveien':'Mark-vye-en','Sofienberg':'Sofienberg',
-    'St. Hanshaugen':'Sankt Hans-howgen','Bislett':'Bislett','Majorstuen':'Mayorstuen',
-    'Frogner':'Frogner','Karl Johan':'Karl Yohann','Aker Brygge':'Ahker Briggeh','Tjuvholmen':'Choovholmen',
+    'St. Hanshaugen':'Sankt Hahns how gun','Bislett':'Bislett','Majorstuen':'Mah yoor stoo en',
+    'Frogner':'Frogner','Karl Johan':'Karl Yohann','Aker Brygge':'Ahker Briggeh','Tjuvholmen':'Choov hol men',
     'Haakon':'Hawkon','Nima':'Neema'
   };
   const names=new RegExp('\\b('+Object.keys(reading).join('|').replace(/\./g,'\\.')+')\\b','g');

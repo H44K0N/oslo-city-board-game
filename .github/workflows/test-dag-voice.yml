@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0,1,2,3,4,5]
+        part: [0,1]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,11 +24,13 @@ jobs:
         run: |
           if ! command -v ffmpeg; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
           npm install --no-audit --no-fund --ignore-scripts kokoro-js@1.2.1 @huggingface/transformers@3.5.1
-          node tools/dag-record.mjs ${{ matrix.part }} 6
+          node tools/dag-record.mjs ${{ matrix.part }} 2 8035fc20 889a653d e362f586 90b193bd e31ae4dc 07b3800c 5575fdbf fbf7b11c 23589068 dd290764 432d538f 41926a8a 442aced7 b8c5eba9
+          mkdir takes
+          git ls-files --others --modified --exclude-standard -- 'assets/dag/*.mp3' | xargs -r -I{} cp {} takes/
       - uses: actions/upload-artifact@v4
         with:
           name: audio-${{ matrix.part }}
-          path: assets/dag/*.mp3
+          path: takes/*.mp3
           retention-days: 1
   pack:
     needs: render
@@ -45,9 +47,9 @@ jobs:
           path: assets/dag
       - name: Save only the generated audio on the review branch
         run: |
-          test "$(find assets/dag -maxdepth 1 -type f -name '*.mp3' | wc -l)" = 144
+          test "$(find assets/dag -maxdepth 1 -type f -name '*.mp3' | wc -l)" = 160
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- assets/dag/*.mp3
-          git commit -m "Record 144 English lines for Due-Dag"
+          git commit -m "Adjust place names and record sixteen additional lines"
           git push origin HEAD:refs/heads/due-dag-45

@@ -11,12 +11,13 @@ const clips=[...tape.clips],dir='assets/dag';
 if(new Set(tape.clips.values()).size!==clips.length)throw Error('Clip hash collision');
 fs.mkdirSync(dir,{recursive:true});
 const partition=Number(process.argv[2]||0),partitions=Number(process.argv[3]||1);
+const retake=new Set(process.argv.slice(4));
 const voice=await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'cpu'});
 let count=0;
 for(const [i,[line,hash]] of clips.entries()){
   if(i%partitions!==partition)continue;
   const target=dir+'/'+hash+'.mp3';
-  if(fs.existsSync(target))continue;
+  if(fs.existsSync(target) && !retake.has(hash))continue;
   const out=await voice.generate(tape.spoken(line),{voice:tape.voice,speed:tape.speed});
   const sec=out.audio.length/out.sampling_rate;
   if(sec<.22||sec>14||!out.audio.every(Number.isFinite)||!out.audio.some(v=>Math.abs(v)>.05))throw Error('Invalid recording '+hash);
