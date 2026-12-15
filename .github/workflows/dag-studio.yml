@@ -1,7 +1,7 @@
-name: Record the selected Due-Dag voice
+name: Recover delayed audio batch 13
 on:
   push:
-    branches: [dag-studio-46]
+    branches: [dag-studio-backup-47]
     paths: ['.github/workflows/dag-studio.yml', 'tools/dag-record.py']
 permissions:
   contents: read
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        take: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+        take: [13]
     env:
       HF_HUB_DISABLE_XET: '1'
       HF_HUB_DOWNLOAD_TIMEOUT: '180'
@@ -28,7 +28,7 @@ jobs:
           python-version: '3.11'
       - name: Install speech tools
         run: |
-          sudo apt-get update -qq
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=12 update -qq
           sudo apt-get install -y -qq ffmpeg sox > /dev/null
           pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q qwen-tts==0.1.1 'gradio<6' 'huggingface-hub<1' 'numpy<2.3' 'setuptools<81'
@@ -61,7 +61,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- assets/dag/*.mp3
           git diff --cached --quiet || git commit -m "Save the recorded English lines for the selected character"
-          git push origin HEAD:refs/heads/dag-studio-46
+          git push origin HEAD:refs/heads/dag-studio-backup-47
   listen:
     needs: record
     if: always() && !cancelled()
