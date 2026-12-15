@@ -490,6 +490,17 @@ const Ending = (() => {
     const players=s.ranking.map(r=>byId(r.id));
     const winner=players[0];
     const cards=prizes(s,players);
+    // A comeback here measures the gain from a player's lowest net worth.
+    // It needn't be last place to first, so don't play that match-specific cut.
+    const recordings={
+      'Richest landlord':DAG_CUTS.paid[2],
+      'Biggest bill':DAG_CUTS.heavy[0],
+      'Rent dodger':DAG_CUTS.escape[1],
+      'Worst bid':DAG_CUTS.overbid[0],
+      'Tank regular':DAG_CUTS.jail[1],
+      'Deal maker':DAG_CUTS.trade[1],
+      'Auction shark':DAG_CUTS.sold[2]
+    };
     const wrap=document.createElement('article');
     wrap.className='lastEdition';
     wrap.innerHTML='<header><div class="goldStar" aria-hidden="true"></div>'+
@@ -523,7 +534,8 @@ const Ending = (() => {
       if(user){
         clearInterval(rotation);
         root.classList.add('readingPrize');
-        App.mouth?.push(cards[i].line,3);
+        const card=cards[i];
+        App.mouth?.push(card.line,3,{cut:recordings[card.title]||''});
         cancelAnimationFrame(talkFrame);
         const until=performance.now()+10000;
         let last=0;

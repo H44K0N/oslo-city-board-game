@@ -4,6 +4,13 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
+## Desktop release 45
+
+- Due-Dag has one English voice. I rendered 160 short clips in Kokoro's George voice, levelled them and wired them to the host's event cues. Clients fetch individual recordings as needed. The former robot and computer speech engines are outside the playback path.
+- I wrote a first visit, a return and a purchase line for each street. Anonymous Tip advances a story across four cards. The host remembers sales, rent in both directions, repeat escapes, visits to the tank and changes in the lead. Saved matches keep the story and seat history.
+- I kept the three voice previews and per-player commentary controls. Say player names is optional. It loads a local model and gives a personalised delivery up to 1.8 seconds to start. A slow or unavailable model uses the corresponding recorded line. Neither the board nor the other seats wait for speech.
+- I tested playback and cancellation with simulated Web Audio and worker messages, played samples from the rendered MP3s, and checked the actual host and listener against the street and rent stories. The game tests covered 250 matches and 34,802 rolls. The optional in-browser speech model needs a compatible browser and a successful model download.
+
 ## Desktop release 44
 
 - Due-Dag speaks English throughout. The three local samples in Sound use his actual lines and portraits. He shares the bathroom in Brugata, gets his own at Majorstuen and checks his gold watch at Barcode. Room saves remember which of those lines have played.

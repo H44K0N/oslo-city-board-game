@@ -5,6 +5,8 @@ const LOCAL=params.get('local')==='1';
 const App={net:null,isHost:false,game:null,code:null,myId:null,S:null,conn2player:new Map(),mouth:null,animating:false,shownChallenge:null,resultShown:false,solo:false};
 const audio=makeSound();
 const prefs=roomSession.read('oslo-audio')||{muted:false,fx:true,subs:true,vol:.75};
+// A saved opt-in is required before fetching the optional on-device model.
+prefs.names=prefs.names===true;
 // Preserve an explicit choice from the old off-turn checkbox.
 if(!['all','mine','highlights'].includes(prefs.narration))
  prefs.narration=prefs.otherVoice===false?'mine':prefs.otherVoice===true?'all':'highlights';
@@ -50,7 +52,7 @@ function hearTable(text,prio,cue){
  const offTurn=App.S?.phase==='playing'&&!Director.isLocal(App.S);
  const quiet=offTurn&&prio!==4&&prefs.narration!=='all'&&
   (prefs.narration==='mine'||!cue?.highlight);
- App.mouth.push(text,prio,quiet?{speech:'',tier:cue?.tier}:cue)
+ App.mouth.push(text,prio,quiet?{...cue,speech:''}:cue)
 }
 function paintSpeaker(time){
  for(let id of ['dag','dagBig']){
@@ -64,18 +66,28 @@ function paintSpeaker(time){
 function soundOptions(){
  const mouth=App.mouth;
  mouth.onTalking=on=>talking=on;
+ mouth.backend.onStatus=message=>{
+  $('namesStatus').textContent=prefs.names?message:''
+ };
  function refresh(){
   $('btnMute').textContent=prefs.muted?'Unmute Due-Dag':'Mute Due-Dag';
   $('sound').innerHTML=icon(prefs.muted?'mute':'audio');
   $('vol').value=prefs.vol;$('subs').checked=prefs.subs;$('fx').checked=prefs.fx;
   $('otherVoice').value=prefs.narration;
   $('testNote').textContent=prefs.muted?'Game stays muted':!prefs.vol?'Game volume stays at zero':'Only you hear this';
-  $('voiceSel').value=mouth.engine;
+  $('sayNames').checked=prefs.names;
   mouth.volume=prefs.vol;
   if(mouth.muted!==prefs.muted)mouth.setMuted(prefs.muted);
   roomSession.write('oslo-audio',prefs)
  }
  refresh();
+ mouth.backend.enableNames(prefs.names);
+ $('sayNames').onchange=e=>{
+  prefs.names=e.target.checked;
+  $('namesStatus').textContent='';
+  refresh();
+  mouth.backend.enableNames(prefs.names)
+ };
  $('btnMute').onclick=()=>{prefs.muted=!prefs.muted;refresh()};
  $('vol').oninput=e=>{prefs.vol=Number(e.target.value);refresh()};
  $('subs').onchange=e=>{prefs.subs=e.target.checked;if(!prefs.subs)$('sayBar').classList.remove('visible');refresh()};
@@ -89,7 +101,6 @@ function soundOptions(){
    previewDag(tier)
   }
  });
- $('voiceSel').onchange=e=>{mouth.setEngine(e.target.value);refresh()};
  const unlock=()=>{if(prefs.fx)audio.enable(true);removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock)};
  addEventListener('pointerdown',unlock);addEventListener('keydown',unlock)
 }
@@ -506,7 +517,7 @@ function help(){
  `<p>Auctions open for everyone still playing and start with ${RESPONSE_MS.auction/1000} seconds. A bid in the final ${RESPONSE_MS.extension/1000} seconds adds ${RESPONSE_MS.extension/1000} seconds, up to ${RESPONSE_MS.auctionCap/1000} seconds total. <b>Esc</b> minimizes the auction and <b>A</b> reopens it.</p>`+
  `<p>Check your cash after buying and the number of full rent payments to earn the price back at today’s rate. Your deeds track actual rent received while you own them. Press <b>T</b> to negotiate, <b>B</b> to bank, or <b>E</b> to react. Trade offers last ${RESPONSE_MS.trade/1000} seconds.</p>`+
  `<p>Short on cash? You have ${RESPONSE_MS.debt/1000} seconds to sell buildings or streets, mortgage a lot or take a loan. Mortgaged streets collect no rent. A loan comes out of your next payday.</p>`+
- '<p><b>S</b> changes Due-Dag’s voice and captions. <b>P</b> shows players, invites and the match log. <b>F</b> toggles full screen.</p>'+
+ '<p><b>S</b> opens Due-Dag’s commentary, volume and captions. <b>P</b> shows players, invites and the match log. <b>F</b> toggles full screen.</p>'+
  '<p>Disconnected? The host can resume a saved game for six hours. Rejoin with the same name, browser and room code.</p>'
 }
 function inspectSquare(i){

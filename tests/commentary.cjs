@@ -2,7 +2,7 @@
 // Exercise the host's real prompt and landing scheduler without a model download.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const scripts=['data','districts','commentary','narrator','engine'].map(f=>fs.readFileSync(path.join(__dirname,'..','js',f+'.js'),'utf8')).join('\n');
+const scripts=['data','districts','commentary','dag-stories','dag-lines','dag-memory','dag-voice','narrator','engine'].map(f=>fs.readFileSync(path.join(__dirname,'..','js',f+'.js'),'utf8')).join('\n');
 const App={isHost:true};
 const elements=new Map();
 const $=id=>{
@@ -141,11 +141,11 @@ const {brain,player,state,lines,land,game,board,street,clean}=vm.runInContext(sc
  brain.line('auctionWon',{p:player.name,s:'Brugata',a:900});
  await flush();assert.match(lines.at(-1),/300 above asking/);
  const vars={s:'Barcode',p:'A',o:'B',a:500};
- for(const event of ['auction','auctionBid','auctionFailed','trade','mortgage','redeem','loan','join','leader','mgWin']){
+ for(const event of ['auction','auctionBid','mortgage','redeem','loan','join','leader','mgWin']){
    const num=lines.length;brain.line(event,vars);
    assert.equal(lines.length,num,event+' should be silent');
  }
- for(const event of ['auctionWon','debt','bankrupt']){
+ for(const event of ['auctionFailed','trade','auctionWon','debt','bankrupt']){
    const num=lines.length;brain.line(event,{...vars,a:4000});
    assert.equal(lines.length,num+1,event);
    assert.doesNotMatch(lines.at(-1),/undefined|NaN|[{}]/);
@@ -248,7 +248,7 @@ const {brain,player,state,lines,land,game,board,street,clean}=vm.runInContext(sc
  mouth.push('Mind the gap.',1);mouth.push('Nima paid Haakon 750 kr.',2);
  assert.deepEqual(voices,['Mind the gap.']);
  finish();await flush();
- assert.deepEqual(voices,['Mind the gap.','Nima paid Haakon 750 kroner.']);
+ assert.deepEqual(voices,['Mind the gap.','Nima paid Haakon 750 kr.']);
  finish();await flush();
  mouth.setMuted(true);mouth.push('150 kr left.',2);
  assert.equal(captions.at(-1),'150 kr left.');assert.equal(voices.length,2);
