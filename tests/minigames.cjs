@@ -47,38 +47,42 @@ function play(name, difficulty = 0.5) {
   };
 }
 
-// The target moves through the same wobble curve at two thirds speed.
+// Rent games run at full speed (MG_RULES in js/data.js); only decision windows use RESPONSE_SCALE.
 const needle = play('timing');
 const [x] = needle.until(25);
-const phase = 0.025 / 1.5;
-assert.ok(Math.abs(x - phase*1.5*(1+0.55*Math.sin(phase*3.3)*Math.sin(phase*1.7+1))) < 1e-9);
-needle.until(8025); assert.equal(needle.label(),'4.0s');
-needle.until(12100); assert.ok(Math.abs(needle.done().at-12000)<=25);
+assert.ok(Math.abs(x - 0.025*1.5*(1+0.55*Math.sin(0.025*3.3)*Math.sin(0.025*1.7+1))) < 1e-9);
+needle.until(4025); assert.equal(needle.label(),'4.0s');
+needle.until(8100); assert.ok(Math.abs(needle.done().at-8000)<=25);
 
-// A fixed off-centre spawn lets us see the full wave and the last countdown.
+// A fixed off-centre spawn never reaches the player, so the full 10 seconds run out.
 const dodge = play('dodge',0);
-assert.equal(dodge.until(325).length,4,'stretch the gaps between hazards');
-assert.ok(dodge.until(625)[5]<50,'slow the falling objects');
-dodge.until(7525); assert.equal(dodge.label(),'3.0s');
-dodge.until(10600);
+assert.ok(dodge.until(325).length>4,'hazards spawn at full speed');
+dodge.until(7025); assert.equal(dodge.label(),'3.0s');
+dodge.until(10100);
 const escaped = dodge.done();
-assert.ok(escaped.won && Math.abs(escaped.at-10500)<=25);
+assert.ok(escaped.won && Math.abs(escaped.at-10000)<=25);
 
+// Mash: Space only, 18 + 22 x difficulty presses in 4 seconds, and presses
+// closer than 45 ms apart do not count.
 const mash = play('mash');
-mash.until(5025); assert.equal(mash.label(),'1.0s');
-for (let i=0;i<37;i++) mash.press();
-assert.equal(mash.done().won,true,'original tap target still wins in the extra time');
+mash.until(3025); assert.equal(mash.label(),'1.0s');
+for (let i=0;i<29;i++) mash.press(60);
+assert.equal(mash.done().won,true,'29 steady presses win at half difficulty');
+const drum = play('mash');
+drum.until(100);
+for (let i=0;i<29;i++) drum.press(10);
+drum.until(4600);
+assert.equal(drum.done().won,false,'inhumanly fast presses are ignored');
 const idle = play('mash');
-idle.until(6100); assert.ok(Math.abs(idle.done().at-6000)<=25);
+idle.until(4100); assert.ok(Math.abs(idle.done().at-4000)<=25);
 
-// At half difficulty the old response window was 240ms. Press right at
-// the new boundary and again one millisecond too late.
-for (const delay of [360,361]) {
+// At half difficulty the limit is 258 ms. Press right at it and one millisecond late.
+for (const delay of [258,259]) {
   const reaction = play('reaction');
   for (let ms=25;ms<=4000 && !reaction.go();ms+=25) reaction.until(ms);
   assert.ok(reaction.go());
-  assert.equal(reaction.label(),'Limit 360 ms');
+  assert.equal(reaction.label(),'Limit 258 ms');
   reaction.press(delay);
-  assert.equal(reaction.done().won,delay===360);
+  assert.equal(reaction.done().won,delay===258);
 }
 console.log('Rent games passed for timed input, hazard speed and spectator clocks.');

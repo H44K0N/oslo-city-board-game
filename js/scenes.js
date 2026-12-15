@@ -118,7 +118,7 @@ const Stage = {
     return pane.querySelector('#watchFrame');
   },
 
-  // Plays cutscene, then (if this client is the victim) the minigame. onResult(success) is called once.
+  // Plays cutscene, then (if this client is the victim) the minigame. onResult(success, report) is called once.
   async runChallenge(ch, ctx) {
     this.close();
     const sq = SQUARES[ch.idx]; const sc = SCENES[sq.slug];
@@ -137,9 +137,9 @@ const Stage = {
     await this.cutscene(frame, sq, sc, ctx, token);
     if (this.active !== token || token.watching) return;
     if (ctx.isVictim) {
-      const ok = await this.minigame(frame, sc, ch, ctx, token);
+      const { ok, report } = await this.minigame(frame, sc, ch, ctx, token);
       if (this.active !== token) return;
-      ctx.onResult(ok);
+      ctx.onResult(ok, report);
     } else {
       frame.innerHTML = `<div class="spectate"><div class="big">${esc(ctx.victimName)} · ${esc(sq.name)}</div>
         <div class="mid">${esc(sc.title)}</div><div class="small">${kr(ch.rent)} rent to ${esc(ctx.ownerName)}</div>
@@ -301,8 +301,8 @@ const Stage = {
         if (this.active !== token) { clearInterval(tick); return; }
         n--; if (n > 0) { cd.textContent = n; emit([n]); return; }
         clearInterval(tick); intro.remove();
-        const game = MINIGAMES[ch.game](cv, { d: ch.difficulty, rand: mulberry32(ch.seed), sprite: sc.sprite, bg: sc.bg, emit }, (ok) => {
-          game.stop(); resolve(ok);
+        const game = MINIGAMES[ch.game](cv, { d: ch.difficulty, rand: mulberry32(ch.seed), sprite: sc.sprite, bg: sc.bg, emit }, (ok, report) => {
+          game.stop(); resolve({ ok, report });
         });
         token.stop = () => game.stop();
       }, 800);
@@ -349,23 +349,23 @@ function bgFill(g, bg) { const gr = g.createLinearGradient(0, 0, 0, H); gr.addCo
 const MINIGAMES = {
   // Stop an erratic needle inside a shrinking zone. Twice in a row.
   timing(cv, o, done) {
-    const zoneW = 0.13 - o.d * 0.06, base = 0.9 + o.d * 1.2, need = 2, limit = 8 * RESPONSE_SCALE;
+    const { zoneW, base, need, limit } = MG_RULES.timing(o.d);
+    const hitTimes = [];
     let x = 0, dir = 1, t = 0, hits = 0, zone = 0.2 + o.rand() * 0.6, flash = 0, over = false, speedMul = 1;
     const bgg = bgFill(cv.getContext('2d'), o.bg); const spr = emojiSprite(o.sprite, 64);
     if (o.watch) return paint;
-    const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok), 700); };
+    const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok, { hits: hitTimes }), 700); };
     const unIn = mgInput(cv, () => {
       if (over) return;
-      if (Math.abs(x - zone) <= zoneW / 2) { hits++; flash = 0.25; speedMul *= 1.18; zone = 0.15 + o.rand() * 0.7; if (hits >= need) finish(true); }
+      if (Math.abs(x - zone) <= zoneW / 2) { hits++; hitTimes.push(t); flash = 0.25; speedMul *= 1.18; zone = 0.15 + o.rand() * 0.7; if (hits >= need) finish(true); }
       else { flash = -0.4; finish(false); }
     });
     const stop = mgLoop(cv, (dt) => {
       if (over) { flash *= 0.98; return; }
       t += dt; if (t >= limit) return finish(false);
-      // Stretch each crossing as well as the deadline. Send elapsed real seconds to spectators.
-      const phase = t / RESPONSE_SCALE;
-      const wobble = 1 + 0.55 * Math.sin(phase * 3.3) * Math.sin(phase * 1.7 + 1);
-      x += dir * base * speedMul * wobble * dt / RESPONSE_SCALE;
+      // Rent games run at full speed. RESPONSE_SCALE only stretches decision windows.
+      const wobble = 1 + 0.55 * Math.sin(t * 3.3) * Math.sin(t * 1.7 + 1);
+      x += dir * base * speedMul * wobble * dt;
       if (x > 1) { x = 1; dir = -1; } if (x < 0) { x = 0; dir = 1; }
       if (flash > 0) flash = Math.max(0, flash - dt);
     }, paint, () => [x, zone, t, hits, flash], o.emit);
@@ -386,7 +386,7 @@ const MINIGAMES = {
 
   // Survive falling junk.
   dodge(cv, o, done) {
-    const dur = 7 * RESPONSE_SCALE, spawnEvery = 0.26 - o.d * 0.15, fall = 300 + o.d * 360, R = 20, PR = 20, maxV = 460;
+    const { dur, spawnEvery, fall, aimed: aimShare, maxV } = MG_RULES.dodge(o.d), R = 20, PR = 20;
     const p = { x: W / 2, y: H - 70 }; let tx = p.x, ty = p.y; const keys = {};
     let t = 0, acc = 0, objs = [], over = false, hit = false;
     const bgg = bgFill(cv.getContext('2d'), o.bg); const spr = emojiSprite(o.sprite, 40); const me = emojiSprite('😬', 50);
@@ -396,7 +396,7 @@ const MINIGAMES = {
     const kd = (e) => { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); };
     const ku = (e) => { keys[e.code] = false; };
     cv.addEventListener('pointermove', mv); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
-    const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok), 800); };
+    const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok, { survived: t }), 800); };
     const stop = mgLoop(cv, (dt) => {
       if (over) return;
       t += dt; if (t >= dur) return finish(true);
@@ -405,13 +405,12 @@ const MINIGAMES = {
       const dx = tx - p.x, dy = ty - p.y, dist = Math.hypot(dx, dy), step = Math.min(dist, maxV * dt);
       if (dist > 0.5) { p.x += dx / dist * step; p.y += dy / dist * step; }
       p.x = Math.max(PR, Math.min(W - PR, p.x)); p.y = Math.max(H * 0.45, Math.min(H - PR, p.y));
-      // Keep controls responsive and spread the same wave of hazards over the extra time.
-      const hazardDt = dt / RESPONSE_SCALE;
+      const hazardDt = dt; // full speed, see MG_RULES.dodge
       acc += hazardDt;
       const rate = spawnEvery * (1 - t / dur * 0.45);
       while (acc >= rate) {
         acc -= rate;
-        const aimed = o.rand() < 0.35;
+        const aimed = o.rand() < aimShare;
         const x = aimed ? p.x + (o.rand() - 0.5) * 120 : o.rand() * W;
         objs.push({ x, y: -30, vx: (o.rand() - 0.5) * 140 * (0.5 + o.d), vy: fall * (0.7 + o.rand() * 0.6), r: o.rand() * 6 });
       }
@@ -442,12 +441,24 @@ const MINIGAMES = {
 
   // Mash. No key-repeat cheating.
   mash(cv, o, done) {
-    const dur = 4 * RESPONSE_SCALE, need = Math.round(26 + o.d * 22);
-    let t = 0, n = 0, over = false, pulse = 0;
+    const { dur, need, minGapMs } = MG_RULES.mash(o.d);
+    let t = 0, n = 0, over = false, pulse = 0, startAt = 0;
+    const presses = [];
     const bgg = bgFill(cv.getContext('2d'), o.bg); const spr = emojiSprite(o.sprite, 120);
     if (o.watch) return paint;
-    const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok), 700); };
-    const unIn = mgInput(cv, () => { if (over) return; n++; pulse = 1; if (n >= need) finish(true); });
+    const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok, { presses }), 700); };
+    // One key only: a second key, Enter or the mouse would let two hands drum.
+    const press = (e) => {
+      if (e.code !== 'Space') return;
+      e.preventDefault();
+      if (e.repeat || over) return;
+      const now = performance.now(); startAt ||= now - t * 1000;
+      const ms = Math.round(now - startAt);
+      if (presses.length && ms - presses[presses.length - 1] < minGapMs) return;
+      presses.push(ms); n++; pulse = 1; if (n >= need) finish(true);
+    };
+    window.addEventListener('keydown', press);
+    const unIn = () => window.removeEventListener('keydown', press);
     const stop = mgLoop(cv, (dt) => {
       if (over) return;
       t += dt; pulse = Math.max(0, pulse - dt * 8);
@@ -468,7 +479,7 @@ const MINIGAMES = {
 
   // React on GO. Fake-outs punish twitchy fingers.
   reaction(cv, o, done) {
-    const limit = (300 - o.d * 120) * RESPONSE_SCALE; // ms
+    const { limit } = MG_RULES.reaction(o.d); // ms
     const wait = 1.2 + o.rand() * 2.6;
     const fakes = []; const nf = Math.floor(o.rand() * (1 + o.d * 3));
     for (let i = 0; i < nf; i++) fakes.push(0.4 + o.rand() * (wait - 0.7));
@@ -476,7 +487,7 @@ const MINIGAMES = {
     let t = 0, state = 'wait', goAt = 0, over = false, rt = 0;
     const spr = emojiSprite(o.sprite, 140);
     if (o.watch) return paint;
-    const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok), 1100); };
+    const finish = (ok) => { if (over) return; over = true; setTimeout(() => done(ok, { rt: Math.round(rt) }), 1100); };
     const unIn = mgInput(cv, () => {
       if (over) return;
       if (state !== 'go') { state = 'early'; return finish(false); }

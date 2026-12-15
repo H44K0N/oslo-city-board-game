@@ -488,7 +488,7 @@ function handleChallenge(s){
  if(s.phase!=='playing'||App.animating)return;
  const victim=s.players.find(p=>p.id===c.victim),owner=s.players.find(p=>p.id===c.owner);
  const ctx={victimName:victim.name,ownerName:owner.name,seat:seat(victim),color:victim.color,look:victim.look,isVictim:c.victim===App.myId,
-  onResult:success=>send({type:'mgResult',id:c.id,success})};
+  onResult:(success,report)=>send({type:'mgResult',id:c.id,success,report})};
  if(App.shownChallenge!==c.id){
   App.shownChallenge=c.id;App.resultShown=!!c.result;
   if(!c.result){if(ctx.isVictim)closePanel();Stage.runChallenge(c,ctx)}

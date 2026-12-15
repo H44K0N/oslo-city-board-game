@@ -173,15 +173,15 @@ function exercise() {
 
     // Doubles twice leave the same player in control for the entire sequence.
     roll(2,2);
-    expect(App.S.players[0].money===14000,'Toll Ring debit fixture failed');
+    expect(App.S.players[0].money===BALANCE.startMoney-1000,'Toll Ring debit fixture failed');
     await pause(220);
-    const mover=heads(15000)[0];
-    expect(!hasAmount(mover,14000) && !hasAmount(mover,1000),'tax revealed during dice toss: '+text(mover));
+    const mover=heads(BALANCE.startMoney)[0];
+    expect(!hasAmount(mover,BALANCE.startMoney-1000) && !hasAmount(mover,1000),'tax revealed during dice toss: '+text(mover));
     expect(!/Toll Ring/i.test(turn()),'destination revealed during dice toss: '+turn());
     await wait('first destination',()=>App.animating && /Toll Ring/i.test(turn()));
     await wait('tax arrival',()=>!App.animating);
     await pause(760); // Allow the animated cash counter to settle.
-    const debit=heads(14000)[0].querySelector('.difference');
+    const debit=heads(BALANCE.startMoney-1000)[0].querySelector('.difference');
     expect(debit && hasAmount(debit,1000) && /[−-]/.test(text(debit)),'missing tax change on arrival');
     await wait('roll again',()=>App.S.decision==='roll');
 
@@ -207,24 +207,24 @@ function exercise() {
 
     roll(1,3);
     await wait('Vaterland',()=>!App.animating && App.S.decision==='buy');
-    expect(App.S.offer===3 && App.S.players[0].money===16000,'START income or offer missing');
+    expect(App.S.offer===3 && App.S.players[0].money===BALANCE.startMoney+1000,'START income or offer missing');
     await pause(760);
-    checkTurn(); projection(700,180,360,15300);
+    checkTurn(); projection(700,180,360,(BALANCE.startMoney+300));
     await inspectOffer();
-    await map(); projection(700,180,360,15300);
+    await map(); projection(700,180,360,(BALANCE.startMoney+300));
     action(/buy/i).click();
     await wait('build phase',()=>App.S.decision==='build');
     await pause(760);
-    heads(15300);
+    heads((BALANCE.startMoney+300));
     expect(/Ada bought Vaterland/i.test(text(id('effect'))) && hasAmount(id('effect'),700),'purchase receipt missing');
     for(const [idx,cost,current,next] of [[3,420,360,540],[1,360,300,450]]) {
       const select=reachable(document.querySelector('#upgrades select'));
       select.value=idx;
       select.dispatchEvent(new Event('change',{bubbles:true}));
       await pause(60);
-      projection(cost,current,next,15300-cost);
+      projection(cost,current,next,(BALANCE.startMoney+300)-cost);
       reachable(document.querySelector('#upgrades button'));
-      await map(); projection(cost,current,next,15300-cost);
+      await map(); projection(cost,current,next,(BALANCE.startMoney+300)-cost);
     }
     reachable(document.querySelector('#upgrades button')).click();
     await wait('tent',()=>App.S.props[1].level===1);

@@ -300,6 +300,13 @@ class Game {
     if (s.debt && pid !== s.debt.pid) return;
     if (a.type === 'mgResult') {
       if (typeof a.id !== 'string' || typeof a.success !== 'boolean') return;
+      const c = s.challenge;
+      // Bots are run by this host. A human's win must carry a plausible score.
+      if (a.success && c && c.id === a.id && !this.P(pid)?.bot &&
+          !mgWinReport(c.game, c.difficulty, a.report, Date.now() - c.startedAt)) {
+        this.log(this.P(pid)?.name + '’s win on ' + SQUARES[c.idx].name + ' did not add up. Counted as a fail.');
+        return this._mgResult(pid, { id: a.id, success: false });
+      }
       return this._mgResult(pid, { id: a.id, success: a.success });
     }
     const p = this.P(pid);
@@ -517,7 +524,7 @@ class Game {
     const s = this.s; const sq = SQUARES[idx]; const scene = SCENES[sq.slug];
     const level = s.props[idx].level;
     // difficulty 0..1: tier sets the base, upgrades crank it up.
-    const difficulty = Math.min(1, 0.15 + (sq.tier - 1) * 0.06 + level * 0.08);
+    const difficulty = Math.min(1, MG_DIFFICULTY.floor + (sq.tier - 1) * MG_DIFFICULTY.perTier + level * MG_DIFFICULTY.perLevel);
     s.challenge = { id: s.seq + '-' + rnd(1e6), victim: p.id, owner: owner.id, idx, rent: this.rentFor(idx), game: scene.game,
       difficulty, seed: rnd(1e9), startedAt: Date.now() + this._travelLeft(), result: null };
     s.turnPhase = 'challenge';

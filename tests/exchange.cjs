@@ -181,7 +181,7 @@ function play() {
     await wait('late bid', () => s().auction?.leader === vilde, 20000);
     check(s().deadline === closes + 4500, 'late extension desync');
     await wait('auction sale', () => !s().auction && s().props[5]?.owner === vilde);
-    check(seat('Vilde').money === 5600 && seat('Nora').money === 995 && seat('Host').money === 15000,
+    check(seat('Vilde').money === 5600 && seat('Nora').money === 995 && seat('Host').money === BALANCE.startMoney,
       'incorrect deductions');
     check(query('#market').hidden, 'auction remained open');
     tell('complete', JSON.stringify([s().players, s().props, s().seq, s().deadline]));

@@ -17,7 +17,7 @@ const RESPONSE_MS = Object.freeze({
   debt: responseMs(40), trade: responseMs(60), challenge: responseMs(45),
 });
 const BALANCE = {
-  startMoney: 15000,
+  startMoney: 10000,
   passStart: 2000,
   jailFine: 1000,
   maxLevel: 4,                       // upgrades per street
@@ -27,6 +27,45 @@ const BALANCE = {
   streetSaleFactor: 0.65,            // street resale, before settling any mortgage
   challengeTimeoutMs: RESPONSE_MS.challenge,
 };
+
+// Rent-escape minigames. d is the challenge difficulty, 0..1 (see MG_DIFFICULTY).
+// The clients play with these numbers and the host checks reported wins against them.
+const MG_DIFFICULTY = { floor: 0.35, perTier: 0.045, perLevel: 0.07 };
+const MG_COUNTDOWN_MS = 2400;
+const MG_RULES = {
+  timing: d => ({ zoneW: 0.13 - d * 0.06, base: 0.9 + d * 1.2, need: 2, limit: 8 }),
+  dodge: d => ({ dur: 10, spawnEvery: 0.26 - d * 0.15, fall: 300 + d * 360, aimed: 0.6, maxV: 340 }),
+  mash: d => ({ dur: 4, need: Math.round(18 + d * 22), minGapMs: 45 }), // Space only
+  reaction: d => ({ limit: Math.round(290 - d * 65), minMs: 100 }),
+};
+
+// A win must come with a report that fits the rules, and the host must have
+// waited at least as long as that attempt could take. A failure needs no proof.
+// This stops a bare "I won" message. It cannot stop a fully forged report.
+function mgWinReport(game, d, r, elapsedMs) {
+  const rules = MG_RULES[game]?.(d);
+  if (!rules || !r || typeof r !== 'object') return false;
+  const nums = (a, max) => Array.isArray(a) && a.length <= max && a.every(Number.isFinite);
+  let playMs;
+  switch (game) {
+    case 'timing':
+      if (!nums(r.hits, rules.need) || r.hits.length !== rules.need) return false;
+      if (r.hits.some((h, i) => h <= 0 || h > rules.limit || (i && h <= r.hits[i - 1]))) return false;
+      playMs = r.hits[rules.need - 1] * 1000; break;
+    case 'dodge':
+      if (!Number.isFinite(r.survived) || r.survived < rules.dur) return false;
+      playMs = rules.dur * 1000; break;
+    case 'mash':
+      if (!nums(r.presses, 400) || r.presses.length < rules.need) return false;
+      if (r.presses.some((ms, i) => ms < 0 || ms > rules.dur * 1000 || (i && ms - r.presses[i - 1] < rules.minGapMs))) return false;
+      playMs = r.presses[rules.need - 1]; break;
+    case 'reaction':
+      if (!Number.isFinite(r.rt) || r.rt < rules.minMs || r.rt > rules.limit) return false;
+      playMs = 1200 + r.rt; break;
+    default: return false;
+  }
+  return elapsedMs >= MG_COUNTDOWN_MS + playMs - 500;
+}
 
 // Street groups, from the gutter to the glass towers.
 const GROUPS = [
@@ -93,7 +132,7 @@ const SCENES = {
   gronland: {
     character: 'kebab_boss', emoji: '🧔', bg: ['#5a3a22', '#2a1a10'],
     lines: ['The kebab boss of Grønland wants 400 kroner for a "large" kebab the size of a thumb.', 'Haggle, you cheap bastard. Haggle like your rent depends on it. Because it does.'],
-    game: 'mash', title: 'Haggle the kebab price down', hint: 'Mash SPACE (or click) as fast as humanly possible.', sprite: '🥙',
+    game: 'mash', title: 'Haggle the kebab price down', hint: 'Mash SPACE as fast as humanly possible. Only Space counts.', sprite: '🥙',
   },
   toyen: {
     character: 'road_worker', emoji: '🍺', bg: ['#3d4a2a', '#1a2010'],
@@ -123,7 +162,7 @@ const SCENES = {
   'st-hanshaugen': {
     character: 'stroller_mum', emoji: '👩‍🍼', bg: ['#2a4a3a', '#0e2018'],
     lines: ['A pack of yummy mummies with three-wheeled strollers block the hill.', 'Pedal up the hill past them. Your thighs will hate you.'],
-    game: 'mash', title: 'Pedal up St. Hanshaugen', hint: 'Mash SPACE (or click) until your fingers bleed.', sprite: '🚲',
+    game: 'mash', title: 'Pedal up St. Hanshaugen', hint: 'Mash SPACE until your fingers bleed. Only Space counts.', sprite: '🚲',
   },
   bislett: {
     character: 'ski_fanatic', emoji: '🏃‍♂️', bg: ['#2a3a5a', '#0e1428'],
@@ -148,7 +187,7 @@ const SCENES = {
   'aker-brygge': {
     character: 'yacht_owner', emoji: '🤵', bg: ['#1a3a5a', '#081422'],
     lines: ['Aker Brygge. A yacht owner invites you aboard and pours you champagne. 1900 kroner a glass. He bills you.', 'Chug it and jump off the boat before he finds the card machine.'],
-    game: 'mash', title: 'Chug the yacht champagne', hint: 'Mash SPACE (or click). Do not breathe.', sprite: '🍾',
+    game: 'mash', title: 'Chug the yacht champagne', hint: 'Mash SPACE. Only Space counts. Do not breathe.', sprite: '🍾',
   },
   tjuvholmen: {
     character: 'finance_bro', emoji: '🖼️', bg: ['#2a2a4a', '#0e0e20'],
