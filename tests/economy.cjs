@@ -60,20 +60,20 @@ function roll(g, d1, d2) {
   assert.equal(s.offer, 5, 'actions blocked during roll');
   advance(s.readyAt - now); cmd(g, p, 'skip');
   const { id } = s.auction;
-  assert.equal(s.deadline, now + 12000);
+  assert.equal(s.deadline, now + 18000);
   for (const amount of [50, 350.4, null, '500', Infinity, -60, 20000]) cmd(g, r, 'bid', { id, amount });
   assert.equal(s.auction.bid, 0);
   cmd(g, q, 'bid', { id, amount: 600 });
   cmd(g, q, 'bid', { id, amount: 900 });
   assert.equal(s.auction.bid, 600, 'cannot bid against oneself');
-  advance(10500);
+  advance(16500);
   cmd(g, r, 'bid', { id: 'stale', amount: 900 });
   assert.equal(s.deadline - now, 1500);
   cmd(g, r, 'bid', { id, amount: 1250 });
-  assert.equal(s.deadline - now, 4500);
+  assert.equal(s.deadline - now, 6000);
   cmd(g, p, 'forceEnd');
   assert.ok(s.auction);
-  advance(4500);
+  advance(6000);
   assert.equal(s.props[5].owner, r.id);
   assert.equal(r.money, 13750);
   assert.equal(r.stats.overpaid, 250);
@@ -83,12 +83,12 @@ function roll(g, d1, d2) {
 }
 {
   const { g, s, players: [p, q] } = game();
-  land(g, 27); advance(20000);
+  land(g, 27); advance(30000);
   assert.equal(s.decision, 'auction', 'timeout auctions a skipped property');
   const saved = g.snapshot(); g.dispose();
   advance(8000); g.restore(saved);
-  assert.equal(g.s.deadline - now, 12000);
-  advance(12000);
+  assert.equal(g.s.deadline - now, 18000);
+  advance(18000);
   assert.equal(g.s.props[27], undefined);
   assert.equal(g.s.decision, 'auto');
 }
@@ -99,8 +99,8 @@ function roll(g, d1, d2) {
   assert.ok(s.auction && s.readyAt > now, 'auction scheduled after travel');
   const saved = g.snapshot(); g.dispose();
   advance(9999); g.restore(saved);
-  assert.equal(g.s.deadline - now, 12000);
-  assert.equal(g.s.auction.limitAt - now, 36000, 'resume skips travel without extending the cap');
+  assert.equal(g.s.deadline - now, 18000);
+  assert.equal(g.s.auction.limitAt - now, 54000, 'resume skips travel without extending the cap');
 }
 {
   const { g, s, players: [p, q] } = game();
@@ -158,7 +158,7 @@ for (const timedOut of [false, true]) {
   p.money = 650;
   assert.equal(g.netWorth(p), 2450);
   land(g, 4);
-  if (timedOut) advance(40000);
+  if (timedOut) advance(60000);
   else cmd(g, p, 'sellStreet', { idx: 27 });
   assert.equal(s.debt, null);
   assert.equal(p.money, 50, '400 net proceeds rescue this bill without borrowing');
@@ -223,8 +223,8 @@ for (const timedOut of [false, true]) {
   assert.equal(g.s.bankruptcy.startedAt, now);
   advance(11000);
   assert.equal(g.s.debt.pid, r.id);
-  assert.equal(g.s.deadline, now + 40000);
-  advance(40000);
+  assert.equal(g.s.deadline, now + 60000);
+  advance(60000);
   assert.ok(g.s.props[1].mortgaged, 'timeout retains deed');
   assert.equal(g.P(p.id).money, 15300);
   assert.equal(g.P(r.id).money, 0);
@@ -263,7 +263,7 @@ for (const timedOut of [false, true]) {
   assert.equal(p.jail, 0);
   assert.equal(s.debt.amount, 1150);
   assert.equal(s.readyAt - now, 500 + 5 * 390);
-  assert.equal(s.deadline - s.readyAt, 40000);
+  assert.equal(s.deadline - s.readyAt, 60000);
   advance(s.readyAt - now);
   cmd(g, p, 'loan', { id: s.debt.id });
   assert.equal(s.debt, null);
@@ -292,7 +292,7 @@ for (const timedOut of [false, true]) {
   assert.equal(s.props[1].level, 2);
   assert.equal(s.props[3].owner, q.id);
   assert.equal(r.stats.trades, 1);
-  assert.equal(s.deadline, now + 25000);
+  assert.equal(s.deadline, now + 37500);
 }
 {
   const { g, s, players: [p, q] } = game();
@@ -316,7 +316,9 @@ for (const timedOut of [false, true]) {
   assert.equal(s.props[1].owner, p.id);
   q.bot = false;
   cmd(g, p, 'offerTrade', { to: q.id, give: [1], take: [] });
-  advance(60001);
+  advance(89999);
+  assert.equal(s.trades.length, 1, 'offers survive until the last millisecond');
+  advance(1);
   assert.equal(s.trades.length, 0, 'expired offers removed');
 }
 {

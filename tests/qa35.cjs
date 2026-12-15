@@ -232,7 +232,7 @@ function play() {
       tell('restored');
     }
     window.slowFrames=true;
-    await wait('idle auto-roll',()=>game().rollSeq===3,31000);
+    await wait('idle auto-roll',()=>game().rollSeq===3,44000);
     expect(Date.now()>=due-100 && Date.now()<due+800,'idle auto-roll missed deadline');
     expect(player('Host').pos===4 && player('Host').money===BALANCE.startMoney-1000,'timeout debit incorrect');
     window.slowFrames=false;
@@ -274,7 +274,7 @@ function orchestrate() {
       finish(captions.size===1 && joins===2 && guests===2 ? 'QA_PASSED' : 'QA_FAILED: missing events or mismatched captions');
     }
   };
-  setTimeout(()=>{if(!done)finish('QA_TIMEOUT')},83000);
+  setTimeout(()=>{if(!done)finish('QA_TIMEOUT')},102000);
   child('host');
 }
 const script = fn => '<script>('+fn.toString()+')();</script>';
@@ -296,8 +296,8 @@ try {
   const qa=path.join(dir,'qa.html');
   fs.writeFileSync(qa,'<!doctype html><meta charset="utf-8"><body><pre id="qa">QA</pre>'+script(orchestrate));
   const proc=spawnSync(chrome,['--headless=new','--no-first-run','--no-default-browser-check','--disable-background-networking',
-    '--disable-gpu','--mute-audio','--window-size=1440,940','--virtual-time-budget=84000','--dump-dom',
-    '--user-data-dir='+path.join(dir,'profile'),pathToFileURL(qa).href],{windowsHide:true,encoding:'utf8',timeout:110000,maxBuffer:4194304});
+    '--disable-gpu','--mute-audio','--window-size=1440,940','--virtual-time-budget=103000','--dump-dom',
+    '--user-data-dir='+path.join(dir,'profile'),pathToFileURL(qa).href],{windowsHide:true,encoding:'utf8',timeout:130000,maxBuffer:4194304});
   const report=proc.stdout?.match(/<pre id="qa">([\s\S]*?)<\/pre>/)?.[1];
   console.log(report||proc.stderr||proc.error||'No browser output');
   if(!report?.includes('QA_PASSED'))process.exitCode=1;

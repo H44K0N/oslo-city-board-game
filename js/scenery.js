@@ -486,10 +486,45 @@ function frontage(e,i,sq,pr){
  },2)
 }
 
-// Open-front drunk tank. The unbarred middle keeps the player in view,
-// including when someone is only visiting and a second pawn shares the cell.
-function drunkTank(e,i){
+// Use the *displayed* seats so the latch cannot give away a pending arrest.
+const stillTank=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)');
+let inmates,gateStart=-Infinity;
+function drunkTank(e,i,s){
  const f=(x,y,z=0)=>e.quay(i,23+z,y,x);
+ const inside=s?.players?.filter(p=>p.pos===i&&!p.bankrupt)||[];
+ const count=inside.filter(p=>p.jail>0).length,locked=count>0;
+ if(inmates!==undefined&&(count>inmates||(!count&&inmates)))gateStart=e.tm;
+ inmates=count;
+ const still=stillTank.matches,t=still?0:e.tm,age=still?Infinity:t-gateStart;
+ const progress=e.clamp(age/.6);
+ const bounce=age>.6&&age<.77?.055*sin((age-.6)*PI/.17):0;
+ const shut=locked?progress**2-bounce:(1-progress)**2;
+ // Telescoping grille with a short rebound on impact. Draw the low bars
+ // in front of shoes, leaving heads clear even at a crowded cell.
+ e.add(f(0,0,-.85),(X,Y,scale)=>{
+  const l=e.clamp(scale*.049,.64,2.8);
+  const {rect,paint,cz}=model(e,f,l);
+  if(cz>-.85)return;
+  const h=inside.length>4?.63:inside.length>2?.84:1.06;
+  const span=3.06,edge=(span-.25)*(1-shut),z=-.85;
+  for(const side of [-1,1]){
+   const x=side*span,k=side*edge;
+   rect(x-.095,0,x+.095,h+.13,'#455367',z);
+   rect(x-.14,h+.06,x+.14,h+.2,'#9fb3bf',z);
+   if(scale>9&&shut>.16)for(let j=1;j<5;j++){
+    const a=k+(x-k)*j/5;
+    rect(a-.041,.11,a+.041,h,'#a3b9c1',z,ink,l*.66)
+   }
+   for(const y of [.06,h-.075])rect(k,y,x,y+.12,'#8195a6',z);
+   rect(k-.069,.03,k+.069,h+.05,'#56657b',z)
+  }
+  if(locked&&progress===1){
+   const y=h*.58;
+   paint([[-.15,y,z],[-.15,y+.29,z],[0,y+.39,z],[.15,y+.29,z],[.15,y,z]],null,ink,l*1.8);
+   rect(-.28,y-.21,.28,y+.19,gold,z);
+   rect(-.045,y-.1,.045,y+.07,ink,z,null)
+  }
+ },4,-510);
  e.add(f(0,0,1.1),(X,Y,scale)=>{
   const l=e.clamp(scale*.048,.69,2.7),steel='#424558',blue='#849cab';
   const {box,paint,rect,cz}=model(e,f,l);
@@ -518,6 +553,16 @@ function drunkTank(e,i){
    line([[x-.92,1.59,wall],[x+.92,1.59,wall]],ink,1.35)
   }
   box(0,1.72,1.52,.29,2.25,.19,'#fffbd3',steel);
+  // A rotating reflector, red while occupied and steady green for visitors.
+  const beacon=locked?'#ef4642':'#4ac9a1';
+  box(-2.34,2,.94,.72,2.49,.14,steel,blue);
+  box(-2.34,2,.72,.56,2.63,.46,beacon,locked?'#ff9165':'#abf5bf');
+  const shine=-2.34+(locked?.25*sin(t*4.5):-.19);
+  rect(shine-.05,2.7,shine+.05,3.01,cream,rear?2.29:1.71,null);
+  if(locked&&scale>8)for(const side of [-1,1]){
+   const ray=.68+.14*sin(4.5*t+side);
+   line([[-2.34+side*.46,2.92,2],[-2.34+side*ray,3.14,2]],gold,1.3)
+  }
   // Scratched tally and clamped pipe.
   if(scale>12){
    for(let k=0;k<4;k++)line([[-.4+k*.16,1.26,wall],[-.38+k*.16,1.75,wall]],ink,.75);
@@ -539,6 +584,12 @@ function drunkTank(e,i){
   oval(-2.21,.63,.55,.61,.74,cream);
   oval(-2.21,.66,.55,.42,.51,'#687467');
   oval(-2.21,.69,.55,.31,.36,'#acbe4c',null);
+  if(scale>14&&!still)for(let j=0;j<3;j++){
+   const u=(t*.67+j/3)%1,x=-2.21+.21*sin(t*4+j*7),y=.71+u*.95,r=.123*sin(u*PI);
+   if(r<.02)continue;
+   paint(Array.from({length:8},(_,k)=>[x+r*cos(k*PI/4),y+r*sin(k*PI/4),.44]),'#d9e873','#657527',l*.57);
+   line([[x-r*.45,y+r*.18,.44],[x-r*.14,y+r*.53,.44]],cream,.62)
+  }
   box(-1.11,1.58,.38,.34,.83,.34,cream,cream);
   rect(-1.27,.55,-.96,1.03,cream,1.39);
   const pool=[[-2.57,-.14],[-2.12,-.21],[-1.84,-.1],[-1.3,.15],[-.98,.06],[-1.17,-.31],[-.82,-.38],[-1.2,-.72],[-1.98,-.59],[-2.17,-.83],[-2.56,-.72],[-2.37,-.46]];
@@ -557,13 +608,13 @@ function drunkTank(e,i){
 
 // Ground clutter and brass hotel ropes are fixed to the curb, between the
 // building line and the rails. Keep the playable tile and rent unobstructed.
-function district(e,i,sq,owner,pr){
- if(sq.type==='jail')return drunkTank(e,i);
+function district(e,i,sq,owner,pr,s){
+ if(sq.type==='jail')return drunkTank(e,i,s);
  if(sq.type==='street')frontage(e,i,sq,pr);
  if(pr?.level&&owner)improvement(e,i,pr.level,GROUPS[sq.group-1].color);
  if(!i)return;
  const {quay,add,clamp,rand}=e;
- if(i<7){
+ if(i<7&&sq.type!=='tip'){
   const f=(x,y,z=0)=>quay(i,23+z,y,x);
   add(f(0,0),(X,Y,scale)=>{
    if(scale<16)return;

@@ -4,7 +4,7 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
-## Desktop release 42 · Balance pass
+## Desktop release 45 · Balance pass
 
 - Rent escapes are harder. A simulation of each minigame showed dodge was escaped about 95% of the time and mash was won almost every time by drumming two keys.
 - Difficulty now starts at 0.35 instead of 0.15, so the cheap streets still cost something. It rises 0.045 for each price band and 0.07 for each upgrade (`MG_DIFFICULTY` in `js/data.js`).
@@ -12,8 +12,28 @@ The root page is the current multiplayer game. The historical standalone build a
 - Mash counts only Space. Enter and mouse clicks no longer count. The target is lower (18 + 22 × difficulty in 4 seconds) so one finger can still win a cheap street.
 - The reaction limit runs from about 267 ms down to 225 ms instead of dropping to 180 ms, so it stays humanly possible.
 - Everyone starts with 10 000 kr instead of 15 000.
+- The rent games run at full speed again. Release 42 slowed them by 1.5× along with the decision windows. That made reaction allow up to 450 ms and slowed the hazards and needle, which undid this tuning. Roll, buy, build, debt, trade and auction windows keep the longer 1.5× time, and so does the 67.5-second challenge deadline.
 - A win now has to carry a score report (reaction time, press times, hit times or survival time). The host checks it against the rules and how long the attempt could have taken. A bare "I won" counts as a fail. A fully forged report can still get through.
-- All node tests pass, including the new `tests/minigames.cjs`. The browser tests `exchange`, `qa35` and `viewports` pass. `readability` failed before this change on main too ("wrong balance for Ada") and still fails.
+- `tests/minigames.cjs` checks the rent games at full speed, including Space-only mash. `tests/rent-checks.cjs` covers difficulty and the host's report check. Tests built on a 15 000 kr bankroll either pin it as a fixture or use `BALANCE.startMoney`. `readability` already failed on main before this change, with "wrong balance for Ada", and still fails at the same step.
+
+## Desktop release 44
+
+- Due-Dag speaks English throughout. The three local samples in Sound use his actual lines and portraits. He shares the bathroom in Brugata, gets his own at Majorstuen and checks his gold watch at Barcode. Room saves remember which of those lines have played.
+- Most arrivals speak just the street. Prices and rent stay in the caption. Ordinary purchases, small rent payments, individual bids and your own properties get no spoken receipt. He still calls the auction winner, notices who passed and then overpaid, and reacts to big losses, completed sets, streaks and bankruptcy.
+- Each listener can choose My turns + highlights, My turns only or Every turn. Previous explicit choices carry over. Muted players can test a voice privately without changing saved volume or mute. The English desktop and bundled voices use a lower, calmer delivery. The exact sound depends on the computer.
+- New tests cover the three story moments, four-bid auctions, personal listening preferences, local samples, prompt privacy, cancellations and quiet turns. The bundled voice measured 2.62 seconds for the first Barcode purchase sequence, down from 10.11 seconds. Tested 250 simulated matches and 34,802 rolls. The installed desktop voices were tested with mocks.
+
+## Desktop release 43
+
+- The two adult swimmers at the central pier now wear a red polka-dot halter bikini and a turquoise bikini with gold rings. Both have side ties and knotted backs. Small details drop away at map scale, and the fabric follows each dive and clips at the waterline.
+- Checked the swim loop from eight directions at three camera distances over 14,568 rendered frames, including reduced motion. Reviewed the cutouts in a local drawing harness. Turn timing and multiplayer rules are unchanged.
+
+## Desktop release 42
+
+- Zoomed-out unsold lots show only the quoted asking price, such as "4000", in white with a dark outline on a white ticket. After purchase, the ticket takes the owner's colour and shows current rent. A larger solid colour marker replaces the portrait up close. The district bands stay fixed.
+- Players get 50% more response time. Rolls allow 37.5 seconds, purchases 30, upgrades 22.5, debts 60 and trade offers 90. Auctions open for 18 seconds with 4.5-second extensions up to 54. The four rent games and their spectator clocks follow the longer input windows. Match length, movement and automatic handoffs keep their original pace. Older saves convert the remaining response time once.
+- All four Anonymous Tip spaces use a single amber surface with a question-mark card. A patrol car and beacon animate at the arrest corner, and the tank gate closes on arrival and opens on release. Two swimmers dive from a new wooden pier on the central island, swim and climb back up.
+- Verified 640 map tickets across five desktop sizes, four rotations and two ownership layouts, plus each owner's colour, bids, rent and mortgages. Ran timing, minigame, five-seat auction, deed, cash, independent turn, purchase and commentary tests and simulated 250 games with 34,802 rolls. The local rendering check used a canvas test harness. A live browser multiplayer check was unavailable.
 
 ## Desktop release 41
 

@@ -8,7 +8,7 @@ const clamp = (n,a=0,b=1) => Math.min(b, Math.max(a,n));
 const mix = (a,b,t) => a + (b-a)*t;
 const wrap = a => (a%N+N)%N;
 const ink = '#191829', paper = '#fff6db', yellow = '#ffca37';
-const other = {start:'#4aceaf', park:'#83c955', tip:'#f6bc54', tax:'#fc8670', jail:'#9eaed1', gotojail:'#fc654c', booze:'#ba89c9'};
+const other = {start:'#4aceaf', park:'#83c955', tip:'#ffb726', tax:'#fc8670', jail:'#9eaed1', gotojail:'#fc654c', booze:'#ba89c9'};
 const stripe = SQUARES.map(q => q.group ? GROUPS[q.group-1].color : other[q.type] || '#d2b787');
 const canvas = document.getElementById('world');
 const ctx = canvas.getContext('2d',{alpha:false});
@@ -168,7 +168,23 @@ function guides(v){
  const count=r&&r.kind!=='jump'?clamp(Math.ceil(r.remaining),0,wrap(dir*(to-r.from))):0;
  return {to,count,dir,built:v.built}
 }
-function ground(s,focusSquare,guide){
+// A single card printed on the tile. Its outline and question mark project
+// with the pavement even at a low angle or on the far side of the board.
+const tipOutline=[[-1.82,-2.65],[1.78,-2.65],[2,-2.55],[2.08,-2.34],[2.08,2.33],[1.99,2.56],[1.8,2.66],[-1.81,2.66],[-2,2.55],[-2.08,2.33],[-2.08,-2.35],[-2,-2.56]];
+const hook=[[-1.37,-.88],[-1.3,-1.32],[-1.05,-1.71],[-.62,-1.96],[-.06,-2.05],[.54,-1.99],[1,-1.77],[1.28,-1.41],[1.36,-.91],[1.27,-.49],[1.03,-.15],[.55,.23],[.41,.41],[.38,.8],[-.47,.8],[-.49,.38],[-.4,.01],[-.2,-.23],[.23,-.56],[.37,-.8],[.36,-1.05],[.2,-1.22],[-.08,-1.26],[-.31,-1.19],[-.45,-1],[-.48,-.79]];
+const tipDot=Array.from({length:12},(_,k)=>[-.04+.5*cos(k*TAU/12),1.56+.5*sin(k*TAU/12)]);
+function tipCard(i,px,people){
+ // Slide the card aside to leave the question mark visible under a pawn.
+ const nearby=people.reduce((a,p)=>Math.max(a,1-Math.abs(wrap(p.u-i+N/2)-N/2)/.5),0);
+ const shift=-1.98*ease(nearby),angle=.2,c=cos(angle),s=sin(angle);
+ const mark=(pts,col,shadow=0,border=null)=>poly(pts.map(([x,y])=>
+   quay(i,22.54-y*c-x*s-shadow,.03,x*c-y*s+shift+shadow)),col,border,clamp(px*.105,.85,7));
+ mark(tipOutline,ink,.14);
+ mark(tipOutline,paper,0,ink);
+ mark(hook,ink);
+ mark(tipDot,ink)
+}
+function ground(s,focusSquare,guide,people){
  // The far shore and water remain part of the same scene as the quay.
  poly([[-165,-165,-.8],[165,-165,-.8],[165,165,-.8],[-165,165,-.8]],'#609fae',null);
  if(cam.dist>38)for(let k=0;k<165;k++){
@@ -243,19 +259,24 @@ function ground(s,focusSquare,guide){
   const active=i===focusSquare,start=q.type==='start',accent=stripe[i];
   const px=cam.f/Math.max(1,pt[2]),edge=clamp(px*.06,.75,2.4);
   const front=corner?20:18.98;
-  patch(a,b,front,25.9,'#51495d',ink,edge);
-  // Each street has permanent enamel and paving, including while mortgaged.
-  const paving=q.group?['#d1af91','#f0b594','#ffda87','#d6e58e','#93d5bd','#a4d8ef','#b1b4ec','#eab3d9'][q.group-1]:'#f5e7c9';
-  patch(a+.012,b-.012,front+.12,25.85,start?'#8bedd4':paving,ink,edge);
-  patch(a+.012,b-.012,front+.12,q.group?20.97:21.76,accent,ink,edge);
-  patch(a+.017,b-.017,25.39,25.84,accent,ink,edge*.8);
+  if(q.type==='tip'){
+   patch(a,b,front,25.9,accent,ink,edge);
+   if(pt[2]>0)tipCard(i,px,people)
+  }else{
+   patch(a,b,front,25.9,'#51495d',ink,edge);
+   // Each street has permanent enamel and paving, including while mortgaged.
+   const paving=q.group?['#d1af91','#f0b594','#ffda87','#d6e58e','#93d5bd','#a4d8ef','#b1b4ec','#eab3d9'][q.group-1]:'#f5e7c9';
+   patch(a+.012,b-.012,front+.12,25.85,start?'#8bedd4':paving,ink,edge);
+   patch(a+.012,b-.012,front+.12,q.group?20.97:21.76,accent,ink,edge);
+   patch(a+.017,b-.017,25.39,25.84,accent,ink,edge*.8)
+  }
   const goal=i===guide.to,built=i===guide.built;
   if(goal||built||active&&guide.to===-1){
    const w=clamp(px*.11,2,6)+.45*sin(tm*8);
    patch(a+.012,b-.012,front+.12,25.85,'#0000',ink,w+edge*1.4,.015,corner?14:1);
    patch(a+.012,b-.012,front+.12,25.85,'#0000',built?'#4bffca':yellow,w,.02,corner?14:1);
   }
-  if(pt[2]>0){
+  if(pt[2]>0&&q.type!=='tip'){
    const fg=lightInk(accent);
    if(corner){
     poly([quay(i,20.34,0,-2.71),quay(i,20.34,0,2.71),quay(i,21.77,0,2.71),quay(i,21.77,0,-2.71)],accent,ink,1.7);
@@ -509,20 +530,11 @@ function kiosk(i,type){
   if(type==='tax'){
    ellipse(0,-165,61,61,'#fa564a',ink,6);ellipse(0,-165,46,46,paper);
    label('kr',0,-165,50,ink)
-  }else if(type==='tip'){
-   ctx.translate(0,-154);ctx.rotate(-.11);roundBox(-49,-66,98,132,9,'#f4a735',ink,5);
-   roundBox(-41,-59,82,118,5,paper,ink,3);
-   label('?',0,2,88,ink)
   }else if(type==='booze'){
    roundBox(-17,-235,34,86,6,'#3f7850',ink,6);
    roundBox(-38,-176,76,154,16,'#3f7850',ink,6);
    roundBox(-21,-241,42,21,4,yellow,ink,5);
    roundBox(-38,-139,76,80,5,paper,ink,5);label('18⁺',0,-100,36)
-  }else{
-   roundBox(-58,-217,116,100,17,'#4577c1',ink,6);
-   for(let j=0;j<4;j++)shape([[-33+j*22,-201],[-33+j*22,-133]],null,paper,8);
-   roundBox(-32,-259,64,40,11,sin(7*tm)>0?'#f8645c':'#8ce6ff',ink,6);
-   roundBox(-44,-226,88,15,4,ink)
   }
   ctx.restore()
  },1)
@@ -580,11 +592,11 @@ function landscape(s){
    if(k==='park')h=3.3;
    building(i,i+(side?.246:-.246),side,i%SIDE?4.77:7.1,h,31.53,glass?'glass':'old',pr?.mortgaged)
   }
-  window.OsloScenery?.district?.(env,i,sq,owner,pr);
-  window.StreetCards?.place(env,i,s,owner);
+  window.OsloScenery?.district?.(env,i,sq,owner,pr,s);
+  window.StreetCards?.place(env,i,s);
   if(sq.group)window.OsloSigns.place(env,s,info);
   if(cameraPoint(at(i))[2]>0){
-   prop('lamp',i-.466,25.91,1.53);
+   if(sq.type!=='tip')prop('lamp',i-.466,25.91,1.53);
    if(!harbor&&k!=='brugata'&&k!=='barcode')prop('tree',i+.45,30.36,1.46+rand(i)*.5);
    if(park){
     for(let j=0;j<3;j++)prop('tree',i+.06+.14*j,31.73+rand(j)*1.4,2+rand(j)*.45);
@@ -601,7 +613,7 @@ function landscape(s){
    if(k==='tjuvholmen')opera(i);
    if(!owner&&['frogner','barcode'].includes(k))prop('eagle',i+.34,25.68,1.46);
    if(harbor)prop('yacht',i+.264,31.25+.06*sin(tm),1.49);
-   if(!['street','park','start'].includes(sq.type))kiosk(i,sq.type)
+   if(sq.type==='tax'||sq.type==='booze')kiosk(i,sq.type)
   }
  }
  const travel=window.OsloLife?.tram?.(tm)??tm*2.37;
@@ -717,8 +729,9 @@ function render(s,v={}){
  ctx.setTransform(dpr,0,0,dpr,0,0);
  queue=[];tm=v.time??0;camAmount=clamp(v.map??0);aim(v);
  const people=playerSet(s,v),active=people.find(p=>p.active),guide=guides(v),tags=[];
- env=environment();drawSky();ground(s,active?.i??wrap(Math.round(v.u||0)),guide);
+ env=environment();drawSky();ground(s,active?.i??wrap(Math.round(v.u||0)),guide,people);
  window.OsloScenery?.ground?.(env,s);
+ window.OsloBrygge?.draw(env);
  window.OsloLife?.draw?.(env,s,v);
  landscape(s);
  for(const a of people)pawn(a,v,tags);

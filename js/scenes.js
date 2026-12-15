@@ -363,6 +363,7 @@ const MINIGAMES = {
     const stop = mgLoop(cv, (dt) => {
       if (over) { flash *= 0.98; return; }
       t += dt; if (t >= limit) return finish(false);
+      // Rent games run at full speed. RESPONSE_SCALE only stretches decision windows.
       const wobble = 1 + 0.55 * Math.sin(t * 3.3) * Math.sin(t * 1.7 + 1);
       x += dir * base * speedMul * wobble * dt;
       if (x > 1) { x = 1; dir = -1; } if (x < 0) { x = 0; dir = 1; }
@@ -378,7 +379,7 @@ const MINIGAMES = {
       g.fillStyle = '#fff'; g.fillRect(nx - 4, by - 30, 8, bh + 60);
       g.drawImage(spr, nx - spr.width / 2, by - 30 - spr.height);
       if (flash) { g.fillStyle = flash > 0 ? 'rgba(80,255,120,.25)' : 'rgba(255,40,40,.35)'; g.fillRect(0, 0, W, H); }
-      hud(g, `Hits ${hits}/${need}`, (limit - t).toFixed(1) + 's');
+      hud(g, `Hits ${hits}/${need}`, Math.max(0, limit - t).toFixed(1) + 's');
     }
     return { stop: () => { stop(); unIn(); } };
   },
@@ -404,7 +405,8 @@ const MINIGAMES = {
       const dx = tx - p.x, dy = ty - p.y, dist = Math.hypot(dx, dy), step = Math.min(dist, maxV * dt);
       if (dist > 0.5) { p.x += dx / dist * step; p.y += dy / dist * step; }
       p.x = Math.max(PR, Math.min(W - PR, p.x)); p.y = Math.max(H * 0.45, Math.min(H - PR, p.y));
-      acc += dt;
+      const hazardDt = dt; // full speed, see MG_RULES.dodge
+      acc += hazardDt;
       const rate = spawnEvery * (1 - t / dur * 0.45);
       while (acc >= rate) {
         acc -= rate;
@@ -413,7 +415,7 @@ const MINIGAMES = {
         objs.push({ x, y: -30, vx: (o.rand() - 0.5) * 140 * (0.5 + o.d), vy: fall * (0.7 + o.rand() * 0.6), r: o.rand() * 6 });
       }
       for (const b of objs) {
-        b.x += b.vx * dt; b.y += b.vy * dt; b.r += dt * 4;
+        b.x += b.vx * hazardDt; b.y += b.vy * hazardDt; b.r += hazardDt * 4;
         if (Math.hypot(b.x - p.x, b.y - p.y) < R + PR - 6) { hit = true; finish(false); }
       }
       objs = objs.filter(b => b.y < H + 40);

@@ -5,6 +5,9 @@ const LOCAL=params.get('local')==='1';
 const App={net:null,isHost:false,game:null,code:null,myId:null,S:null,conn2player:new Map(),mouth:null,animating:false,shownChallenge:null,resultShown:false,solo:false};
 const audio=makeSound();
 const prefs=roomSession.read('oslo-audio')||{muted:false,fx:true,subs:true,vol:.75};
+// Preserve an explicit choice from the old off-turn checkbox.
+if(!['all','mine','highlights'].includes(prefs.narration))
+ prefs.narration=prefs.otherVoice===false?'mine':prefs.otherVoice===true?'all':'highlights';
 const BOT_NAMES=['Kjell','Trine','Ola','Svein','Bjørn','Petter','Arne','Geir'];
 const glyphs={
  pencil:'<path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4M4 16l4 4"/>',
@@ -32,24 +35,30 @@ function button(text,fn,cls=''){
  const b=document.createElement('button');b.textContent=text;b.className=cls;b.onclick=fn;return b
 }
 function setNetStatus(text){$('netStatus').textContent=text||''}
-let sayTimeout=0,talking=false;
-function showSay(text,duration){
+let sayTimeout=0,talking=false,dagLook=0,previewTier=null;
+function previewDag(tier){
+ previewTier=tier;
+ App.mouth.preview(DAG_SAMPLES[tier])
+}
+function showSay(text,duration,tier){
+ if([0,1,2].includes(tier))dagLook=tier;
  clearTimeout(sayTimeout);$('line').textContent=text;
  $('sayBar').classList.toggle('visible',!!text&&prefs.subs);
  sayTimeout=setTimeout(()=>$('sayBar').classList.remove('visible'),Math.max(2800,(duration||text.length*62)+500))
 }
-function hearTable(text,prio){
- if(prefs.otherVoice===false&&App.S?.phase==='playing'&&Director.background()){
-  showSay(text,captionLength(text));return
- }
- App.mouth.push(text,prio)
+function hearTable(text,prio,cue){
+ const offTurn=App.S?.phase==='playing'&&!Director.isLocal(App.S);
+ const quiet=offTurn&&prio!==4&&prefs.narration!=='all'&&
+  (prefs.narration==='mine'||!cue?.highlight);
+ App.mouth.push(text,prio,quiet?{speech:'',tier:cue?.tier}:cue)
 }
 function paintSpeaker(time){
  for(let id of ['dag','dagBig']){
   if(id==='dag'?!$('sayBar').classList.contains('visible'):$('panel').classList.contains('hidden')||$('soundPanel').classList.contains('hidden'))continue;
   const c=$(id),g=c.getContext('2d');
   g.setTransform(c.width/100,0,0,c.height/100,0,0);g.clearRect(0,0,100,100);
-  drawDag(g,time,talking)
+  const sample=id==='dagBig'&&previewTier!==null;
+  drawDag(g,time,talking&&(sample?App.mouth.previewing:!App.mouth.previewing),sample?previewTier:dagLook)
  }
 }
 function soundOptions(){
@@ -59,7 +68,8 @@ function soundOptions(){
   $('btnMute').textContent=prefs.muted?'Unmute Due-Dag':'Mute Due-Dag';
   $('sound').innerHTML=icon(prefs.muted?'mute':'audio');
   $('vol').value=prefs.vol;$('subs').checked=prefs.subs;$('fx').checked=prefs.fx;
-  $('otherVoice').checked=prefs.otherVoice!==false;
+  $('otherVoice').value=prefs.narration;
+  $('testNote').textContent=prefs.muted?'Game stays muted':!prefs.vol?'Game volume stays at zero':'Only you hear this';
   $('voiceSel').value=mouth.engine;
   mouth.volume=prefs.vol;
   if(mouth.muted!==prefs.muted)mouth.setMuted(prefs.muted);
@@ -69,9 +79,16 @@ function soundOptions(){
  $('btnMute').onclick=()=>{prefs.muted=!prefs.muted;refresh()};
  $('vol').oninput=e=>{prefs.vol=Number(e.target.value);refresh()};
  $('subs').onchange=e=>{prefs.subs=e.target.checked;if(!prefs.subs)$('sayBar').classList.remove('visible');refresh()};
- $('otherVoice').onchange=e=>{prefs.otherVoice=e.target.checked;if(!prefs.otherVoice&&Director.background())mouth.stop();refresh()};
+ $('otherVoice').onchange=e=>{prefs.narration=e.target.value;mouth.stop();refresh()};
  $('fx').onchange=e=>{prefs.fx=e.target.checked;audio.enable(prefs.fx);fx('click');refresh()};
- $('testVoice').onclick=()=>{prefs.muted=false;if(!prefs.vol)prefs.vol=.75;refresh();mouth.stop();mouth.push("I'm Due-Dag. Welcome to Oslo. Even the pigeons charge rent.",2)};
+ const samples=Array.from($('voiceSamples').children);
+ samples.forEach((button,tier)=>{
+  button.onclick=()=>{
+   samples.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+   $('voiceQuote').textContent='“'+DAG_SAMPLES[tier]+'”';
+   previewDag(tier)
+  }
+ });
  $('voiceSel').onchange=e=>{mouth.setEngine(e.target.value);refresh()};
  const unlock=()=>{if(prefs.fx)audio.enable(true);removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock)};
  addEventListener('pointerdown',unlock);addEventListener('keydown',unlock)
@@ -166,6 +183,8 @@ function renderLobby(s){
 function displayState(s){return App.animating && App.before || s}
 function applyState(s,ageMs=0){
  const prev=App.S;App.S=s;
+ if(s.phase==='playing'&&prev?.phase==='playing'&&
+   (s.turn!==prev.turn||s.rollSeq!==prev.rollSeq||(!s.travel&&prev.travel)))App.mouth.handoff();
  App.skew=Number.isFinite(s.hostNow)?s.hostNow-Date.now():0;
  if(s.phase==='lobby')return renderLobby(s);
  if(!prev||prev.phase==='lobby'){
@@ -470,20 +489,23 @@ function panel(title,id){
  for(const k of ['soundPanel','roomPanel'])$(k).classList.toggle('hidden',id!==k);
  $('panel').classList.remove('hidden');$('panel').firstElementChild.scrollTop=0;$('closePanel').focus()
 }
-function closePanel(){$('panel').classList.add('hidden')}
+function closePanel(){
+ if(App.mouth?.previewing)App.mouth.stop();
+ $('panel').classList.add('hidden')
+}
 function help(){
  panel('How to play');
  $('details').innerHTML='<p>Host a room and share its code or invite link. Start with 2–8 players, including bots. The host should keep this tab open.</p>'+
  '<p>Roll through Oslo and buy streets. Own both streets in a group to double base rent and unlock upgrades. Land on a rival’s street and beat the challenge to dodge rent.</p>'+
  '<p>Highest net worth wins when time runs out. Without a timer, be the last player standing.</p>'+
- '<p><b>Space</b> rolls. You have 25 seconds before the automatic roll, 20 to buy before passing and 15 to build. Turns advance automatically. Upgrade a full set from a tent to a house, apartments and finally a hotel.</p>'+
+ `<p><b>Space</b> rolls. You have ${RESPONSE_MS.roll/1000} seconds to roll, ${RESPONSE_MS.buy/1000} to buy and ${RESPONSE_MS.build/1000} to build. Turns advance automatically. Upgrade a full set from a tent to a house, apartments and finally a hotel.</p>`+
  '<p>Your camera stays with your pawn. The bottom strip follows the other player’s turn. Press <b>W</b> to watch the action and again to return. <b>C</b> centres on your pawn. Drag to rotate, scroll to zoom and press <b>M</b> to fit the board.</p>'+
  '<p>While a friend plays, inspect a square, open your deeds or draft a trade. Before anyone rolls you can build from your hand or manage your streets at the bank. Once the dice leave their hand the rent is locked.</p>'+
  '<p>Hover over a dice total to see where it leads. Red warns of rent, a fine or arrest. Green marks a street for sale. Click it for the full deed.</p>'+
- '<p><b>H</b> opens your deed hand. Pick a card to check its partner and rent. Match both district colours to build. Small portraits mark the owners. Event cards can change both rents in a district for the next four rolls. A new district event replaces the previous one.</p>'+
- '<p>When a street goes to auction the bid sheet opens for everyone still playing. <b>Esc</b> minimizes it. Press <b>A</b> to reopen it before time runs out. Late bids add time up to 36 seconds total.</p>'+
- '<p>Check your cash after buying and the number of full rent payments to earn the price back at today’s rate. Your deeds track actual rent received while you own them. Press <b>T</b> to negotiate, <b>B</b> to bank, or <b>E</b> to react.</p>'+
- '<p>Short on cash? Choose which buildings or streets to sell, mortgage a lot or take a loan. Mortgaged streets collect no rent. A loan comes out of your next payday.</p>'+
+ '<p><b>H</b> opens your deed hand. Pick a card to check its partner and rent. Match both district colours to build. Each solid square matches its owner’s player colour. Event cards can change both rents in a district for the next four rolls. A new district event replaces the previous one.</p>'+
+ `<p>Auctions open for everyone still playing and start with ${RESPONSE_MS.auction/1000} seconds. A bid in the final ${RESPONSE_MS.extension/1000} seconds adds ${RESPONSE_MS.extension/1000} seconds, up to ${RESPONSE_MS.auctionCap/1000} seconds total. <b>Esc</b> minimizes the auction and <b>A</b> reopens it.</p>`+
+ `<p>Check your cash after buying and the number of full rent payments to earn the price back at today’s rate. Your deeds track actual rent received while you own them. Press <b>T</b> to negotiate, <b>B</b> to bank, or <b>E</b> to react. Trade offers last ${RESPONSE_MS.trade/1000} seconds.</p>`+
+ `<p>Short on cash? You have ${RESPONSE_MS.debt/1000} seconds to sell buildings or streets, mortgage a lot or take a loan. Mortgaged streets collect no rent. A loan comes out of your next payday.</p>`+
  '<p><b>S</b> changes Due-Dag’s voice and captions. <b>P</b> shows players, invites and the match log. <b>F</b> toggles full screen.</p>'+
  '<p>Disconnected? The host can resume a saved game for six hours. Rejoin with the same name, browser and room code.</p>'
 }

@@ -178,8 +178,8 @@ function play() {
       await pause(Math.max(0, closes - (Date.now() + App.skew) - 1700));
       click('[data-do="bid-1200"]');
     }
-    await wait('late bid', () => s().auction?.leader === vilde, 14000);
-    check(s().deadline === closes + 3000, 'late extension desync');
+    await wait('late bid', () => s().auction?.leader === vilde, 20000);
+    check(s().deadline === closes + 4500, 'late extension desync');
     await wait('auction sale', () => !s().auction && s().props[5]?.owner === vilde);
     check(seat('Vilde').money === 5600 && seat('Nora').money === 995 && seat('Host').money === BALANCE.startMoney,
       'incorrect deductions');
@@ -221,7 +221,7 @@ function orchestrate() {
     if (event === 'complete' && snapshots.push(value) === 3)
       finish(new Set(snapshots).size === 1 ? 'EXCHANGE_PASSED' : 'FAILED divergent client snapshots');
   };
-  setTimeout(() => finish('FAILED timeout'), 53000);
+  setTimeout(() => finish('FAILED timeout'), 61000);
   join('Host');
 }
 
@@ -237,7 +237,7 @@ try {
   const page = path.join(dir, 'room.html');
   fs.writeFileSync(page, '<!doctype html><meta charset="utf-8"><body><pre>Exchange</pre>' + script(orchestrate));
   const run = spawnSync(browser, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-gpu',
-    '--disable-background-networking', '--mute-audio', '--window-size=1440,940', '--virtual-time-budget=55000',
+    '--disable-background-networking', '--mute-audio', '--window-size=1440,940', '--virtual-time-budget=63000',
     '--user-data-dir=' + path.join(dir, 'profile'), '--dump-dom', pathToFileURL(page).href],
     { windowsHide: true, encoding: 'utf8', timeout: 95000, maxBuffer: 4194304 });
   const report = run.stdout?.match(/<pre>([\s\S]*?)<\/pre>/)?.[1];

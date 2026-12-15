@@ -300,8 +300,8 @@ const Market = (() => {
     const urgent=!!offer || !!forced || mode==='auction' || (!App.animating && mover.id===App.myId);
     timer.classList.toggle('last',urgent && (left<=5 || !!myTurn && turnLeft<=5));
     if ((forced || mode==='auction') && deadline) {
-      const duration=s.decision==='auction'?12000:40000;
-      dialog.style.setProperty('--remaining',Math.min(100,Math.max(0,(deadline-now())/duration*100))+'%');
+      const duration=s.deadline-s.readyAt;
+      dialog.style.setProperty('--remaining',Math.min(100,Math.max(0,(s.deadline-now())/duration*100))+'%');
     }
     if (mode==='debt' && confirm) {
       const button=content.querySelector('[data-do="confirm"]');
@@ -315,7 +315,8 @@ const Market = (() => {
 
   function bidHint(s) {
     if (s.deadline>=s.auction.limitAt) return 'Final countdown. Bids cannot add more time.';
-    return 'Bids in the last 3 seconds add 3s, up to 36s total. Wait to pass.';
+    const seconds=RESPONSE_MS.extension/1000;
+    return `Bids in the last ${seconds}s add ${seconds}s, up to ${RESPONSE_MS.auctionCap/1000}s total. Wait to pass.`;
   }
 
   function auction(s) {
@@ -559,7 +560,7 @@ const Market = (() => {
     $('marketSubmit').disabled=!!reason;
     $('marketNote').textContent=tradeMessage || reason || (t && !draft.counter ?
       out?'Waiting for a reply. You can close this window.':'Accept to swap these deeds and cash immediately.':
-      'Select a street to add it. Buildings travel with the deed. Offers last 60 seconds.');
+      `Select a street to add it. Buildings travel with the deed. Offers last ${RESPONSE_MS.trade/1000} seconds.`);
     const after={...s,props:{...s.props}};
     const changes=[[draft.give,other.id],[draft.take,p.id]];
     for (const [lots,to] of changes) for (const i of lots) after.props[i]={...s.props[i],owner:to};

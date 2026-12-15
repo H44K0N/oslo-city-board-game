@@ -66,6 +66,78 @@ window.OsloLife=(()=>{
    for(let b of [-.51,.3])poly([f(1.6*end,b,.27),f(1.6*end,b+.21,.27),f(1.6*end,b+.21,.42),f(1.6*end,b,.42)],end>0?'#fff5a7':'#ff5644',null)
   },2.1)
  }
+ // Parked across the arrest corner. The suspension rocks, the blue
+ // light sweeps the paving and the patrol pulls out on an arrest.
+ function patrol(e,i,v){
+  const {cam,poly,quay,clamp,ink}=e;
+  const t=reduced.matches?0:e.tm,go=reduced.matches?0:v.arrest||0;
+  const turn=go*go*(3-2*go),roll=.43*sin(t*1.48)+1.45*sin(turn*Math.PI);
+  const spring=.052*sin(5*t)+.1*sin(go*21);
+  const anchor=quay(i,24.1,0,roll-.46);
+  e.add(anchor,(x,y,px)=>{
+   const dir=e.road(i),dx=cam.x-anchor[0],dz=cam.z-anchor[1];
+   const side=dx*dir.s+dz*dir.c>0?1:-1,end=dx*dir.c-dz*dir.s>0?1:-1;
+   const l=clamp(px*.05,.75,3),blue='#174d99',lime='#e9fa42',white='#fffdeb';
+   const p=(a,b,h)=>[anchor[0]+dir.c*a+dir.s*b,anchor[1]-dir.s*a+dir.c*b,h];
+   const face=(points,c,line=ink,w=l)=>poly(points.map(pt=>p(...pt)),c,line,w);
+   const strip=(a,b,y,h,z,c,line=null)=>face([[a,z,y],[b,z,y],[b,z,h],[a,z,h]],c,line);
+   const block=(a,b,d,y,h,c,top)=>{
+    const k=end>0?b:a;
+    face([[k,-d,y],[k,d,y],[k,d,h],[k,-d,h]],c);
+    strip(a,b,y,h,side*d,c,ink);
+    face([[a,-d,h],[b,-d,h],[b,d,h],[a,d,h]],top)
+   };
+   const rim=(a,z,r,c,phase=0)=>face(Array.from({length:12},(_,j)=>{
+    const ang=j*tau/12+phase;return [a+r*cos(ang),z,.49+r*sin(ang)]
+   }),c,null);
+   face([[-2.83,-1.2,.05],[2.8,-1.18,.05],[2.92,1.07,.05],[-2.74,1.24,.05]],'#45273b50',null);
+   const sweep=sin(4.7*t),pulse=sin(t*6.7);
+   if(!reduced.matches)for(const k of [-1,1]){
+    const a=1.2*sweep+k*.7;
+    face([[0,0,.07],[a-1.2,2*k,.07],[a+1.2,2*k,.07]],'#37caff75',null)
+   }
+   // High-visibility livery, deliberately crooked wheel arches and bumpers.
+   const h=1.14+spring,d=1.02*side;
+   block(-2.66,2.66,1,.31,h,white,white);
+   block(-2.76,2.76,1.04,.29,.5+spring,blue,'#2c4167');
+   strip(-2.65,2.65,h-.49,h-.09,d,blue);
+   for(let j=0;j<7;j++)strip(-2.63+.76*j,-2.26+.76*j,h-.46,h-.12,d,lime);
+   for(const k of [-1,1]){
+    const a=1.77*k;
+    rim(a,side*1.07,.49,ink);rim(a,side*1.08,.26,'#abc6d7');
+    if(px>10){
+     const theta=-roll/.49;
+     face([[a-.18*cos(theta),side*1.09,.49-.18*sin(theta)],[a+.18*cos(theta),side*1.09,.49+.18*sin(theta)]],null,ink,l*.78)
+    }
+    const z=k*.69;
+    face([[end*2.67,z-.21,h-.38],[end*2.67,z+.21,h-.38],[end*2.67,z+.21,h-.1],[end*2.67,z-.21,h-.1]],end>0?'#fff390':'#f44848')
+   }
+   // Tapered cabin, two panes and a visor.
+   const roof=h+1.08,glass='#72bed8',a=end>0?1.63:-2.16,b=end>0?.94:-1.82;
+   face([[a,-.98,h],[a,.98,h],[b,.84,roof],[b,-.84,roof]],glass);
+   face([[-2.16,.98*side,h],[1.63,.98*side,h],[.94,.84*side,roof],[-1.82,.84*side,roof]],blue);
+   for(const [x0,x1,x2,x3] of [[-1.94,-.39,-.39,-1.69],[-.17,1.37,.82,-.17]]){
+    face([[x0,.99*side,h+.12],[x1,.99*side,h+.12],[x2,.86*side,roof-.12],[x3,.86*side,roof-.12]],glass,ink,l*.64)
+   }
+   if(px>11){
+    face([[-1.58,.97*side,h+.22],[-1.03,.87*side,roof-.24]],null,'#d6faff',l*1.6);
+    face([[.37,.97*side,h+.25],[.76,.87*side,roof-.24]],null,'#d6faff',l*1.45)
+   }
+   block(-1.9,1.04,.88,roof-.04,roof+.08,white,white);
+   block(-.99,.4,.47,roof+.09,roof+.23,ink,ink);
+   for(const k of [-1,1]){
+    const lit=k*pulse>0,xx=-.3+k*.36;
+    block(xx-.31,xx+.31,.42,roof+.22,roof+.56,lit?'#008bea':'#2244b2',lit?'#c3ffff':'#409bff');
+    if(lit&&!reduced.matches){
+     const [sx,sy,depth]=e.screen(p(xx,0,roof+.55));
+     if(depth<1)continue;
+     const radius=clamp(px*.72,3,36)*abs(pulse);
+     e.ellipse(sx,sy,radius,radius,'#71edff59');
+     e.ellipse(sx,sy,radius*.33,radius*.33,'#edffff')
+    }
+   }
+  },5)
+ }
  function harbor(e,i){
   for(let j=0;j<3;j++){
    const t=(reduced.matches?0:e.tm)+i+5*j;
@@ -78,19 +150,20 @@ window.OsloLife=(()=>{
    },.9)
   }
  }
- function draw(e,s){
+ function draw(e,s,v={}){
   const seq=s.rollSeq||0;phase=(seq%18)/18;
   const dark=.5-.5*cos(phase*tau),wet=seq%15;
   const step=reduced.matches?1:.028;
   light+=(dark-light)*step;rain+=((wet>=4&&wet<=6?1:0)-rain)*step;snow+=((wet>=11&&wet<=13?1:0)-snow)*step;
   for(let i=0;i<e.N;i++){
+   if(SQUARES[i].type==='gotojail')patrol(e,i,v);
    if([0,23,25].includes(i))harbor(e,i);
    if(i===18||i===20||i===27)car(e,i);
    if(e.camAmount<.86){
     if(![0,4,14,21,23,25].includes(i))pedestrian(e,i,0);
     if([1,6,9,11,19,22].includes(i))pedestrian(e,i,1)
    }
-   if(light>.12&&e.camAmount<.72){
+   if(light>.12&&e.camAmount<.72&&SQUARES[i].type!=='tip'){
     const u=i-.466;
     e.add(e.quay(u,25.91,1.94),(x,y,z)=>{
      if(z<10)return;

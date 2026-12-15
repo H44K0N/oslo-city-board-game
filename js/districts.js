@@ -13,7 +13,7 @@ const DAG_DISTRICTS = {
       'Nice stable. Shame about the finances.',
       'That tram queue needed planning permission.'
     ],
-    bought: 'The horse wants its room back.'
+    bought: 'The bathroom rota still applies.'
   },
   vaterland: {
     tag: 'Plaza views from bus platform',
@@ -25,7 +25,7 @@ const DAG_DISTRICTS = {
       'The Plaza casts a very expensive shadow.',
       'Concert downstairs. Last bus gone.'
     ],
-    bought: 'That coach bay is a penthouse now.'
+    bought: 'The coach leaves from your kitchen.'
   },
   gronland: {
     tag: 'Market stall with cucumber futures',
@@ -37,7 +37,7 @@ const DAG_DISTRICTS = {
       'The cucumbers have better margins.',
       'My broker trades in onions.'
     ],
-    bought: 'Congratulations on your vegetable empire.'
+    bought: 'I’ll take my fee in cash.'
   },
   toyen: {
     tag: 'Festival bass through every wall',
@@ -49,7 +49,7 @@ const DAG_DISTRICTS = {
       'Even the greenhouse has better insulation.',
       'Front row seats from the bathroom.'
     ],
-    bought: 'Your festival wristband is legally binding.'
+    bought: 'I’ll invoice the festival separately.'
   },
   storgata: {
     tag: 'Wake up with the tram',
@@ -61,7 +61,7 @@ const DAG_DISTRICTS = {
       'The tram does the morning alarm.',
       'Shopping bags get their own platform.'
     ],
-    bought: 'Your front door goes ding ding.'
+    bought: 'That bell is your front door.'
   },
   torggata: {
     tag: 'Poolside dining, water removed',
@@ -73,7 +73,7 @@ const DAG_DISTRICTS = {
       'Swimming lessons replaced by bar tabs.',
       'Even the chips know the backstroke.'
     ],
-    bought: 'You own the deep end now.'
+    bought: 'The pool’s gone. The damp stayed.'
   },
   'thorvald-meyers': {
     tag: 'Terrace with tram service',
@@ -85,7 +85,7 @@ const DAG_DISTRICTS = {
       'Your latte just left the stop.',
       'The rails come with outdoor seating.'
     ],
-    bought: 'First round goes to the tram driver.'
+    bought: 'Terrace seating. Mind the tram.'
   },
   markveien: {
     tag: 'Tastefully distressed, mostly by damp',
@@ -97,7 +97,7 @@ const DAG_DISTRICTS = {
       'Grandad wants his coat back.',
       'Curated rubbish. My favourite kind.'
     ],
-    bought: 'Those holes are designer ventilation.'
+    bought: 'The lease is vintage too.'
   },
   'st-hanshaugen': {
     tag: 'Unobstructed views, regrettable climb',
@@ -109,7 +109,7 @@ const DAG_DISTRICTS = {
       'I flew. How was the climb?',
       'Nice view of your last mistake.'
     ],
-    bought: 'The uphill commute builds character.'
+    bought: 'The view costs extra.'
   },
   bislett: {
     tag: 'Trackside studio, personal worst',
@@ -121,7 +121,7 @@ const DAG_DISTRICTS = {
       'Stadium stairs. Free leg day.',
       'Even the pacemaker wants a deposit.'
     ],
-    bought: 'You bought the entire bloody treadmill.'
+    bought: 'The running track’s a corridor now.'
   },
   majorstuen: {
     tag: 'Metro access, shopping damage',
@@ -134,7 +134,7 @@ const DAG_DISTRICTS = {
       'Even the escalator wears loafers.',
       'Majorstua sounds cheaper. It isn’t.'
     ],
-    bought: 'Your shoe cupboard has a station.'
+    bought: 'The shoe cupboard has its own station.'
   },
   frogner: {
     tag: 'Embassy row, diplomatic parking',
@@ -147,7 +147,7 @@ const DAG_DISTRICTS = {
       'That tantrum belongs in a museum.',
       'The poodle has diplomatic plates.'
     ],
-    bought: 'Your doormat just declared independence.'
+    bought: 'The poodle has a separate lease.'
   },
   'karl-johan': {
     tag: 'Parade views, royal overheads',
@@ -159,7 +159,7 @@ const DAG_DISTRICTS = {
       'Excellent exposure to marching bands.',
       'The king gets the quiet end.'
     ],
-    bought: 'The palace was sold separately.'
+    bought: 'The palace wasn’t part of it.'
   },
   'aker-brygge': {
     tag: 'Shipyard loft, yacht sold separately',
@@ -172,7 +172,7 @@ const DAG_DISTRICTS = {
       'Camp for wine. Sleep on deck.',
       'The gull just repossessed your bun.'
     ],
-    bought: 'The waiter just offered you financing.'
+    bought: 'I’ll have my usual table.'
   },
   tjuvholmen: {
     tag: 'Waterfront sculpture with plumbing',
@@ -184,7 +184,7 @@ const DAG_DISTRICTS = {
       'I landed on a masterpiece. Allegedly.',
       'The seagulls are doing performance art.'
     ],
-    bought: 'Your receipt belongs in a gallery.'
+    bought: 'We’ve insured the receipt as art.'
   },
   barcode: {
     tag: 'Corner office, permanent meeting',
@@ -197,7 +197,7 @@ const DAG_DISTRICTS = {
       'Even the windows bill by the hour.',
       'My fleece vest got promoted first.'
     ],
-    bought: "That purchase could've been an email."
+    bought: 'Please go through my assistant.'
   },
   'Oslo S': {
     tag: 'Meet by the tiger',

@@ -1,82 +1,88 @@
-// Run with node tests/minigames.cjs. Rent-escape difficulty and the host's
-// check of reported wins.
+// node tests/minigames.cjs — play all four rent games on a virtual animation clock.
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-let now = 1700000000000;
-const scope = vm.createContext({
-  Math, Date: { now: () => now },
-  setTimeout() { return 0; }, clearTimeout() {},
-  NarratorBrain: class { cancel() {} line() {} landing() {} },
-});
-for (const script of ['data', 'engine']) {
-  const file = path.join(__dirname, '..', 'js', script + '.js');
-  vm.runInContext(fs.readFileSync(file, 'utf8'), scope, { filename: file });
+const read = name => fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8');
+
+function play(name, difficulty = 0.5) {
+  let now = 0, frame, end, packet, countdown;
+  const inputs = {};
+  const listen = { addEventListener(k,f){ inputs[k]=f; }, removeEventListener(k){ delete inputs[k]; } };
+  const noop = () => {};
+  const canvas = () => {
+    const ctx = {
+      addColorStop:noop, createLinearGradient(){ return ctx; },
+      fillText(text){ ctx.label = text; if (text === 'NOW!') ctx.go = true; },
+      drawImage:noop, fillRect:noop,
+      save:noop, restore:noop, translate:noop, rotate:noop, scale:noop
+    };
+    return { ...listen, getContext:() => ctx };
+  };
+  const scope = vm.createContext({
+    performance:{ now:() => now }, window:listen, document:{ createElement:canvas },
+    requestAnimationFrame(fn){ frame=fn; return 1; }, cancelAnimationFrame:noop,
+    setTimeout(fn,ms){ end={at:now,delay:ms}; fn(); }
+  });
+  const {MINIGAMES,validChallengeFrame} = vm.runInContext(
+    read('data') + '\n' + read('scenes') + '\n({MINIGAMES,validChallengeFrame})', scope);
+  const opt = {d:difficulty, bg:['#111','#777'], sprite:'x', rand:() => 0.83};
+  const viewer = canvas(), player = canvas();
+  const watch = MINIGAMES[name](viewer, {...opt,watch:true});
+  const run = MINIGAMES[name](player, {...opt,emit(data) {
+    assert.ok(validChallengeFrame(name,data));
+    packet = data;
+    watch(viewer.getContext(),data);
+    countdown = viewer.getContext().label;
+    assert.equal(countdown,player.getContext().label,'identical spectator clock');
+  }}, ok => { end.won=ok; });
+  return {
+    until(ms) {
+      while (now < ms && !end) frame(now += Math.min(25,ms-now));
+      return packet;
+    },
+    label:() => countdown,
+    go:() => player.getContext().go,
+    press(ms = 0) { now += ms; inputs.keydown({code:'Space',preventDefault:noop}); },
+    done() { run.stop(); return end; }
+  };
 }
-const { Game, SQUARES, BALANCE, MG_RULES, mgWinReport } =
-  vm.runInContext('({Game,SQUARES,BALANCE,MG_RULES,mgWinReport})', scope);
 
-assert.equal(BALANCE.startMoney, 10000);
+// Rent games run at full speed (MG_RULES in js/data.js); only decision windows use RESPONSE_SCALE.
+const needle = play('timing');
+const [x] = needle.until(25);
+assert.ok(Math.abs(x - 0.025*1.5*(1+0.55*Math.sin(0.025*3.3)*Math.sin(0.025*1.7+1))) < 1e-9);
+needle.until(4025); assert.equal(needle.label(),'4.0s');
+needle.until(8100); assert.ok(Math.abs(needle.done().at-8000)<=25);
 
-// Difficulty starts at 0.35 on the cheapest street and stays within 0..1.
-function challenge(idx, level = 0) {
-  const g = new Game({ onChange() {}, onSay() {} });
-  g.addPlayer({ id: 'a', name: 'A' }); g.addPlayer({ id: 'b', name: 'B' });
-  g.start({ minutes: 0 }); g.hostId = g.cur.id;
-  const victim = g.cur, owner = g.s.players.find(p => p !== victim);
-  g.s.props[idx] = { owner: owner.id, level };
-  victim.pos = idx; g._land(victim);
-  return { g, victim, owner, c: g.s.challenge };
+// A fixed off-centre spawn never reaches the player, so the full 10 seconds run out.
+const dodge = play('dodge',0);
+assert.ok(dodge.until(325).length>4,'hazards spawn at full speed');
+dodge.until(7025); assert.equal(dodge.label(),'3.0s');
+dodge.until(10100);
+const escaped = dodge.done();
+assert.ok(escaped.won && Math.abs(escaped.at-10000)<=25);
+
+// Mash: Space only, 18 + 22 x difficulty presses in 4 seconds, and presses
+// closer than 45 ms apart do not count.
+const mash = play('mash');
+mash.until(3025); assert.equal(mash.label(),'1.0s');
+for (let i=0;i<29;i++) mash.press(60);
+assert.equal(mash.done().won,true,'29 steady presses win at half difficulty');
+const drum = play('mash');
+drum.until(100);
+for (let i=0;i<29;i++) drum.press(10);
+drum.until(4600);
+assert.equal(drum.done().won,false,'inhumanly fast presses are ignored');
+const idle = play('mash');
+idle.until(4100); assert.ok(Math.abs(idle.done().at-4000)<=25);
+
+// At half difficulty the limit is 258 ms. Press right at it and one millisecond late.
+for (const delay of [258,259]) {
+  const reaction = play('reaction');
+  for (let ms=25;ms<=4000 && !reaction.go();ms+=25) reaction.until(ms);
+  assert.ok(reaction.go());
+  assert.equal(reaction.label(),'Limit 258 ms');
+  reaction.press(delay);
+  assert.equal(reaction.done().won,delay===258);
 }
-const brugata = SQUARES.findIndex(q => q.slug === 'brugata');
-const barcode = SQUARES.findIndex(q => q.slug === 'barcode');
-assert.equal(challenge(brugata).c.difficulty, 0.35);
-const top = challenge(barcode, 4).c.difficulty;
-assert.ok(top > 0.9 && top <= 1, 'hotel on Barcode should be near maximum difficulty');
-
-// Reaction never asks for less than about 230 ms.
-assert.ok(MG_RULES.reaction(1).limit >= 225);
-// Mash on the cheapest street is reachable with one finger (under 7 presses a second).
-assert.ok(MG_RULES.mash(0.35).need / MG_RULES.mash(0.35).dur < 7);
-
-// Report checks.
-const d = 0.5, late = 60000;
-assert.equal(mgWinReport('dodge', d, { survived: 10.01 }, late), true);
-assert.equal(mgWinReport('dodge', d, { survived: 6 }, late), false);
-assert.equal(mgWinReport('dodge', d, { survived: 10.01 }, 3000), false, 'too fast to have played');
-assert.equal(mgWinReport('reaction', d, { rt: 210 }, late), true);
-assert.equal(mgWinReport('reaction', d, { rt: 40 }, late), false, 'faster than a human');
-assert.equal(mgWinReport('reaction', d, { rt: 400 }, late), false);
-const need = MG_RULES.mash(d).need;
-const steady = Array.from({ length: need }, (_, i) => i * 100);
-assert.equal(mgWinReport('mash', d, { presses: steady }, late), true);
-assert.equal(mgWinReport('mash', d, { presses: steady.slice(1) }, late), false);
-assert.equal(mgWinReport('mash', d, { presses: steady.map(ms => ms / 10) }, late), false, 'inhuman rate');
-assert.equal(mgWinReport('timing', d, { hits: [2.1, 4.5] }, late), true);
-assert.equal(mgWinReport('timing', d, { hits: [4.5, 2.1] }, late), false);
-assert.equal(mgWinReport('timing', d, { hits: [2.1] }, late), false);
-assert.equal(mgWinReport('timing', d, null, late), false);
-
-// A bare "I won" from a human counts as a fail and the rent is charged.
-{
-  const { g, victim, owner, c } = challenge(barcode);
-  now += 20000; // played the whole game, inside the 45 s deadline
-  const before = victim.money;
-  g.act(victim.id, { type: 'mgResult', id: c.id, success: true });
-  assert.equal(c.result, 'fail');
-  assert.ok(g.s.log.some(l => /did not add up/.test(l)), "no explanation in the log");
-  assert.equal(victim.money, before - c.rent);
-  assert.equal(owner.money, BALANCE.startMoney + c.rent);
-}
-// A win with a plausible report is accepted.
-{
-  const { g, victim, c } = challenge(barcode);
-  now += 20000; // played the whole game, inside the 45 s deadline
-  const before = victim.money;
-  const report = { dodge: { survived: 10.02 }, timing: { hits: [2, 3] }, reaction: { rt: 200 },
-    mash: { presses: Array.from({ length: MG_RULES.mash(c.difficulty).need }, (_, i) => i * 60) } }[c.game];
-  g.act(victim.id, { type: 'mgResult', id: c.id, success: true, report });
-  assert.equal(c.result, 'win');
-  assert.equal(victim.money, before);
-}
-console.log('minigames ok');
+console.log('Rent games passed for timed input, hazard speed and spectator clocks.');

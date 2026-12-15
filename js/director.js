@@ -275,7 +275,7 @@ const Director = (() => {
     dist+=Math.min(21,gap*2.7)*arch;pitch+=Math.min(.22,gap*.04)*arch
    }
   };
-  let mood='idle',walking=false,reverse=false,positions={},elapsed=0,route,built;
+  let mood='idle',walking=false,reverse=false,positions={},elapsed=0,route,built,arrest;
   if(motion){
    const m=motion,age=now-m.start,a=walk(m,age);
    present(m,a);
@@ -300,7 +300,16 @@ const Director = (() => {
      if(m.legs.length)DiceThrow.clear();else DiceThrow.paint(age)
     }
     if(a.cue.leg>=0)route=m.cue;
-    if(foreground&&a.cue.kind==='jump'&&!quiet.matches)glide(a.cue.from,a.cue.to,ease(a.progress));
+    if(a.cue.kind==='jump'){
+     const detained=a.cue.to===JAIL_IDX&&pl.jail;
+     if(detained&&!m.siren){
+      m.siren=true;
+      if(foreground&&a.progress<.5)fx('siren')
+     }
+     if(detained&&SQUARES[a.cue.from].type==='gotojail')arrest=a.progress;
+     // Hold on the patrol car for the first beat of the existing jump.
+     if(foreground&&!quiet.matches)glide(a.cue.from,a.cue.to,ease(arrest==null?a.progress:(arrest-.23)/.77))
+    }
     if(a.walking){
      walking=true;reverse=a.reverse;
      if(auto){
@@ -313,7 +322,12 @@ const Director = (() => {
    }
    if(age>=m.duration){
     motion=null;App.animating=false;positions={};route=null;
-    if(foreground){u=pl.pos;fx('land')}
+    if(foreground){
+     u=pl.pos;fx('land');
+     if(m.siren)setTimeout(()=>{
+      if(App.S?.phase==='playing'&&App.S.rollSeq===m.seq&&!background(App.S)&&App.S.players[App.S.turn]?.jail)fx('cell')
+     },600)
+    }
     DiceThrow.clear();preview(s);
     where=-1;street(pl.pos);arrival(s)
    }
@@ -352,7 +366,7 @@ const Director = (() => {
   // Drag rotates the same lens at every distance, with no zoom threshold.
   rig.mapYaw=fitAxis+manual;
   OsloCity.render(displayState(s),{...rig,u:rig.u+rig.lead,aimAt,heading:(bearing??heading(rig.u))+manual+orbit,pitch:clamp(rig.pitch+tilt,.115,1.34),
-   time,elapsed,focus:s.turn,positions,mood,walk:walking,reverse,myId:App.myId,route,built,cut});
+   time,elapsed,focus:s.turn,positions,mood,walk:walking,reverse,myId:App.myId,route,built,arrest,cut});
   if(zoom<=.36&&cursor)clearPeek();
   if(cursor)streetPeek();
   cut=false

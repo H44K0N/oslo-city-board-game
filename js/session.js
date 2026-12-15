@@ -83,6 +83,7 @@ const roomSession = {
   },
   close() {
     const net = App.net;
+    App.mouth?.stop();
     App.net = null;
     net?.close();
     App.game?.dispose();
@@ -212,7 +213,7 @@ function getName() {
 
 function inviteLink() {
   if (!App.code || App.solo) return '';
-  return location.origin + location.pathname + '?room=' + App.code + '&v=41' + (LOCAL ? '&local=1' : '');
+  return location.origin + location.pathname + '?room=' + App.code + '&v=44' + (LOCAL ? '&local=1' : '');
 }
 
 function loadSaved() {
@@ -243,10 +244,10 @@ async function createRoom(saved = null, solo = false) {
       roomSession.save(game);
       roomSession.display(frame);
     },
-    onSay(text, prio) {
+    onSay(text, prio, cue) {
       if (net !== App.net) return;
-      net.broadcast({ t: 'say', text, prio });
-      hearTable(text, prio);
+      net.broadcast({ t: 'say', text, prio, cue });
+      hearTable(text, prio, cue);
     }
   });
   game.hostId = App.myId;
@@ -284,7 +285,7 @@ async function joinRoom() {
       onMessage(m) {
         if (net !== App.net || !m) return;
         if (m.t === 'error') return roomSession.fail(net, String(m.msg));
-        if (m.t === 'say' && typeof m.text === 'string') { hearTable(m.text, m.prio); return; }
+        if (m.t === 'say' && typeof m.text === 'string') { hearTable(m.text, m.prio, m.cue); return; }
         if (m.t === 'emote') return Social.play(m.pid, m.gesture);
         if (m.t === 'mgFrame') {
           const c = App.S?.challenge;
