@@ -1,0 +1,20 @@
+name: Content idea
+description: A new street scenario, narrator line, or minigame idea
+labels: ["content"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [Narrator lines, Street cutscene, Minigame, Street / board change, Art]
+    validations: {required: true}
+  - type: input
+    id: street
+    attributes:
+      label: Street (if any)
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: Write the actual lines or scenario if you have them.
+    validations: {required: true}

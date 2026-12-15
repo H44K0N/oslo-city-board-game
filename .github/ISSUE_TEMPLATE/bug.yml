@@ -1,0 +1,23 @@
+name: Bug
+description: Something broke during a game
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: "1. Start a room with 4 players\n2. Land on Karl Johan\n3. ..."
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device

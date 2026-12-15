@@ -62,3 +62,7 @@ Two voices, picked in the dropdown next to the volume slider (saved per browser)
 Audio starts after the first click or key press on the page, because browsers block sound before that.
 
 Due-Dag’s script is picked by the host and broadcast as text. Each computer speaks locally, so voices can sound different. New lines live in `LINES` in `js/narrator.js`. No cloud voice key is needed.
+
+## Contributing
+
+Working on this with an AI assistant (any brand)? Start with [CONTRIBUTING.md](CONTRIBUTING.md). The rules every AI tool follows are in [AGENTS.md](AGENTS.md). Run `node tools/check.mjs` before opening a pull request.
