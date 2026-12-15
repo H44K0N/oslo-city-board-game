@@ -12,7 +12,7 @@ const other = {start:'#4aceaf', park:'#83c955', tip:'#f6bc54', tax:'#fc8670', ja
 const stripe = SQUARES.map(q => q.group ? GROUPS[q.group-1].color : other[q.type] || '#d2b787');
 const canvas = document.getElementById('world');
 const ctx = canvas.getContext('2d',{alpha:false});
-let W,H,dpr,cam,tm=0,queue=[],mapHits=[],camAmount=0,midY,xf;
+let W,H,dpr,cam,tm=0,queue=[],camAmount=0,midY;
 function size(){
   const w=canvas.clientWidth??innerWidth,h=canvas.clientHeight??innerHeight;
   const ratio=Math.min(devicePixelRatio||1,1.8,2200/w);
@@ -44,7 +44,7 @@ const rand=i=>{let k=sin(i*762.4863+1.22)*4138.472;return k-Math.floor(k)};
 const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
 const delta=(a,b)=>Math.atan2(sin(b-a),cos(b-a));
 function aim(v){
- const m=camAmount,pan=ease((m-.31)/.69),flatten=ease((m-.48)/.52);
+ const m=camAmount,pan=m*m;
  const u=v.u??0,base=v.heading??(road(u).a+(v.off??.25)),target=v.mapYaw??0;
  // Carry only the change in bearing across frames. A whole lap at partial
  // zoom must not wind up a spare revolution when the player opens the map.
@@ -54,16 +54,21 @@ function aim(v){
   if(pan>cam.pan)yaw+=delta(yaw,target)*(pan-cam.pan)/(1-cam.pan);
   if(pan<cam.pan)yaw+=delta(yaw,base)*(cam.pan-pan)/cam.pan
  }
- const pitch=mix(clamp(v.pitch??.35,.02,1.55),1.314,1-(1-m)**1.7);
- const wide=Math.min(W*.809,H*1.61),high=H*.696;
- const f=Math.min(H*1.16,W*1.12)*(1+1.18*flatten);
- // Make the overview fill a desktop viewport, leaving the top and bottom for the HUD.
- const fit=(Math.abs(cos(target))+Math.abs(sin(target)));
- const dist=mix(v.dist??10.2,8*STEP*fit*f/high,Math.pow(m,1.8));
- const p=at(u,v.r??R),x=p[0]*(1-pan),z=p[1]*(1-pan);
+ // One physical lens for the whole trip. Moving away lifts the lens and
+ // draws the point of interest towards the harbour, without stretching X.
+ const tilt=clamp(v.pitch??.35,.02,1.48);
+ const pitch=mix(tilt,1.03+clamp(tilt-.72,-.4,.4)*.38,ease(m));
+ const f=Math.min(H*1.23,W*1.12);
+ const fit=Math.abs(cos(target))+Math.abs(sin(target));
+ const dist=mix(v.dist??10.2,8*STEP*fit*f/Math.min(H*.746,W*.878),m**1.58);
+ const tr=v.aimAt,p=tr?at(tr.from):at(u,v.r??R);
+ if(tr){
+  const q=at(tr.to);
+  p[0]=mix(p[0],q[0],tr.t);p[1]=mix(p[1],q[1],tr.t)
+ }
+ const x=p[0]*(1-pan),z=p[1]*(1-pan);
  const c=cos(yaw),s=sin(yaw),a=cos(pitch),b=sin(pitch);
- midY=H*mix(.49,.456,m);
- xf=mix(1,Math.max(.78,wide/high),flatten);
+ midY=H*mix(.49,.419,pan);
  cam={x:x-dist*a*s,z:z-dist*a*c,y:(v.h??1.25)*(1-m)+dist*b,c,s,a,b,f,pitch,yaw,dist,base,target,pan};
 }
 
@@ -71,7 +76,7 @@ function cameraPoint(p){
  let x=p[0]-cam.x,z=p[1]-cam.z,y=p[2]-cam.y,d=x*cam.s+z*cam.c;
  return [x*cam.c-z*cam.s,-y*cam.a-d*cam.b,d*cam.a-y*cam.b]
 }
-function project(q){return [W/2+cam.f*xf*q[0]/q[2],midY+cam.f*q[1]/q[2],q[2]]}
+function project(q){return [W/2+cam.f*q[0]/q[2],midY+cam.f*q[1]/q[2],q[2]]}
 function screen(p){return project(cameraPoint(p))}
 function shape(q,col,edge=ink,l=1.6){
  ctx.beginPath();ctx.moveTo(q[0][0],q[0][1]);for(let i=1;i<q.length;i++)ctx.lineTo(q[i][0],q[i][1]);
@@ -107,26 +112,7 @@ function label(str,x,y,sz,col=ink,outline=null,l=3,limit=1000){
  if(outline){ctx.lineWidth=l;ctx.strokeStyle=outline;ctx.strokeText(str,x,y,limit)}
  ctx.fillText(str,x,y,limit)
 }
-// Draw upgrade stars as polygons so missing symbol fonts do not obscure ownership.
-function upgrades(amount,x,y,r){
- const n=Math.min(amount,BALANCE.maxLevel);
- for(let i=0;i<n;i++){
-  const cx=x+(i-(n-1)/2)*r*2.12,points=[];
-  for(let k=0;k<10;k++){
-   const a=k*TAU*.1,len=k%2?r*.5:r;
-   points.push([cx+sin(a)*len,y-cos(a)*len])
-  }
-  shape(points,yellow,ink,r*.16)
- }
-}
 function drawSky(){
- if(camAmount>.61||cam.pitch>1.18){
-  ctx.fillStyle='#f0dbac';ctx.fillRect(0,0,W,H);
-  let v=clamp(H/50,12,23);
-  ctx.fillStyle='#d9bd8c';
-  for(let y=0;y<H;y+=v)for(let x=0;x<W;x+=v)ctx.fillRect(x+((y/v)%2)*v/2,y,2,2);
-  return
- }
  const h=midY-cam.f*Math.tan(cam.pitch),dy=Math.max(h,10);
  let sky=ctx.createLinearGradient(0,0,0,dy);sky.addColorStop(0,'#64c9ed');sky.addColorStop(1,'#ffe9bf');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
  if(h < -80){ctx.fillStyle='#a7d8dd';ctx.fillRect(0,0,W,H);return}
@@ -159,10 +145,8 @@ function floorText(u,r,text,wide,tall,color,offset=0){
 
 function streetInfo(i,s){
  const q=SQUARES[i],pr=s.props?.[i],owner=pr&&s.players.find(p=>p.id===pr.owner);
- const level=pr?.level||0;
- const pair=owner&&!level&&SQUARES.every(k=>k.group!==q.group||s.props[k.idx]?.owner===owner.id);
- const rent=q.baseRent*BALANCE.rentMult[level]*(pair?2:1);
- return {q,pr,owner,level,accent:owner?.color||stripe[i],rent:q.group?'RENT '+rent+' kr':null}
+ const rent=q.group?Finance.rent(s,i):null;
+ return {q,pr,owner,accent:stripe[i],rent}
 }
 // Choose the stronger text contrast for each seat and district once. Green
 // and bright pink need dark lettering even if their average RGB looks low.
@@ -173,7 +157,7 @@ const inks=new Map([...PLAYER_COLORS,...stripe].map(c=>{
 }));
 const lightInk=c=>inks.get(c)||ink;
 function environment(){
- return {ctx,cam,poly,patch,screen,add,quay,at,prop,ink,paper,yellow,shape,label,ellipse,roundBox,clamp,mix,rand,tm,camAmount,N,R}
+ return {ctx,cam,poly,patch,screen,add,quay,at,prop,ink,paper,yellow,shape,label,ellipse,roundBox,clamp,mix,rand,tm,camAmount,N,R,road,stand,W,H}
 }
 let env;
 // Only the leg that has actually been revealed may leave marks on the street.
@@ -185,6 +169,14 @@ function guides(v){
  return {to,count,dir,built:v.built}
 }
 function ground(s,focusSquare,guide){
+ // The far shore and water remain part of the same scene as the quay.
+ poly([[-165,-165,-.8],[165,-165,-.8],[165,165,-.8],[-165,165,-.8]],'#609fae',null);
+ if(cam.dist>38)for(let k=0;k<165;k++){
+  const x=rand(k*19)*206-103,z=rand(k*89)*180-90;
+  if(Math.max(Math.abs(x),Math.abs(z))<58)continue;
+  const d=.45+rand(k)*1.5;
+  poly([[x-d,z,-.7],[x,z+.2*sin(k+tm),-.7],[x+d,z,-.7]],null,k%2?'#8bc4cb':'#538c9c',1.45)
+ }
  poly([[-EDGE,-EDGE,-.28],[EDGE,-EDGE,-.28],[EDGE,EDGE,-.28],[-EDGE,EDGE,-.28]],'#58b9c6','#58b9c6',2);
  for(let i=0;i<N;i++)patch(i-.502,i+.502,18.5,52,'#cfb78f','#cfb78f',2);
  // Reflections break up the open harbour water behind the inner city.
@@ -196,8 +188,8 @@ function ground(s,focusSquare,guide){
  }
  for (let i=0;i<N;i++) {
   let a=i-.5,b=i+.5,q=SQUARES[i],pt=cameraPoint(at(i)),corner=!(i%SIDE);
-  if (pt[2]<-18 || Math.abs(pt[0]) > 18 + (pt[2]+18)*W/(2*cam.f*xf)) continue;
-  let near=camAmount<.64&&pt[2]<Math.max(51,cam.dist+23);
+  if (pt[2]<-18 || Math.abs(pt[0]) > 18 + (pt[2]+18)*W/(2*cam.f)) continue;
+  let near=pt[2]<Math.max(51,cam.dist+23);
   if(near&&!corner&&camAmount<.5){
    // Water darkens under the quay. Short angular strokes break up the
    // foreground without competing with street names on the paper band.
@@ -248,31 +240,43 @@ function ground(s,focusSquare,guide){
    patch(u,u+.075,29.03,29.11,'#ffecad',null,0,0,1);
    poly([quay(u,30.3),quay(u,32)],null,'#b79579',1);
   }
-  const active=i===focusSquare,start=q.type==='start',{accent,owner,rent}=streetInfo(i,s);
-  patch(a,b,20,25.9,'#51495d',ink,1.8);
-  patch(a+.012,b-.012,20.21,25.85,start?'#8bedd4':active?'#ffe9a9':q.group?'#ead6b4':'#f5e7c9',ink,near?2.4:1.4);
+  const active=i===focusSquare,start=q.type==='start',{accent,owner,rent,pr}=streetInfo(i,s);
+  const px=cam.f/Math.max(1,pt[2]),edge=clamp(px*.06,.75,2.4),ownerInk=owner?.color;
+  const front=corner?20:18.98;
+  patch(a,b,front,25.9,'#51495d',ink,edge);
+  const paving=pr?.mortgaged?'#b6adb0':q.group?['#c5ad95','#ddbf91','#deac80','#daa586','#ead2aa','#f4dab2','#f5debb','#ecdfcc'][q.group-1]:'#f5e7c9';
+  patch(a+.012,b-.012,front+.12,25.85,start?'#8bedd4':active?'#ffe9a9':paving,ink,edge);
   if(owner){
-   patch(a+.02,b-.02,20.3,25.84,accent+'59',accent,near?5:2);
-   patch(a+.024,b-.024,20.48,25.54,null,ink,1)
+   patch(a+.024,b-.024,21.8,25.72,ownerInk+'29',ownerInk,edge*2);
+   patch(a+.045,b-.045,21.87,25.54,null,ink,edge*.62)
   }
-  patch(a+.012,b-.012,20.21,21.76,accent,ink,near?2:1.1);
-  patch(a+.017,b-.017,owner?25.22:25.54,25.84,accent,ink,1.45);
+  patch(a+.012,b-.012,front+.12,21.76,accent,ink,edge);
+  patch(a+.017,b-.017,owner?25.22:25.54,25.84,ownerInk||accent,ink,edge*.8);
   const goal=i===guide.to,built=i===guide.built;
-  if((goal||built)&&camAmount<.66){
-   const w=clamp(cam.f/Math.max(1,pt[2])*.11,2,6)+.6*sin(tm*8);
-   patch(a+.012,b-.012,20.21,25.85,'#0000',ink,w+3,.015,corner?14:1);
-   patch(a+.012,b-.012,20.21,25.85,'#0000',built?'#4bffca':yellow,w,.02,corner?14:1);
-  }else if(active&&guide.to===-1)patch(a+.03,b-.03,21.88,25.35,null,'#f8a433',near?3:2);
-  if(near){
+  if(goal||built||active&&guide.to===-1){
+   const w=clamp(px*.11,2,6)+.45*sin(tm*8);
+   patch(a+.012,b-.012,front+.12,25.85,'#0000',ink,w+edge*1.4,.015,corner?14:1);
+   patch(a+.012,b-.012,front+.12,25.85,'#0000',built?'#4bffca':yellow,w,.02,corner?14:1);
+  }
+  if(pt[2]>0){
    const fg=lightInk(accent);
    if(corner){
     poly([quay(i,20.34,0,-2.71),quay(i,20.34,0,2.71),quay(i,21.77,0,2.71),quay(i,21.77,0,-2.71)],accent,ink,1.7);
     floorText(i,21.08,start?'START  /  OSLO S':q.name.toUpperCase(),4.9,.93,fg)
-   }else if(rent){
-    patch(i+.119,i+.47,20.33,21.61,ink,ink,1);
-    floorText(i,20.98,q.name.toUpperCase(),5.15,1.08,fg,-1.69);
-    floorText(i,20.98,rent,2.94,.74,paper,2.81)
-   }else floorText(i,20.98,q.name.toUpperCase(),8.35,1.02,fg);
+   }else if(q.group){
+    // The owner's ticket is separate from the district enamel. Both the
+    // neighbourhood and the player colour stay visible after a purchase.
+    const badge=pr?.mortgaged?'#524b56':ownerInk||paper;
+    const status=pr?.mortgaged?'MORTGAGED':owner?owner.name:'SALE '+q.price+' kr';
+    patch(i-.47,i-.013,20.58,21.63,badge,ink,edge*.7);
+    patch(i-.013,i+.47,20.58,21.63,ink,ink,edge*.7);
+    floorText(i,19.86,q.name.toUpperCase(),8.33,1.19,fg);
+    floorText(i,21.12,status,4.04,.89,pr?.mortgaged?paper:owner?lightInk(badge):ink,-2.31);
+    floorText(i,21.12,'RENT '+rent+' kr',4.16,.89,paper,2.2)
+   }else{
+    floorText(i,19.91,q.name.toUpperCase(),8.04,1.16,fg);
+    floorText(i,21.14,q.amount?'−'+q.amount+' kr':'DRAW A CARD',6.8,.83,fg)
+   }
    if(start){
     for(let k=0;k<8;k++)for(let j=0;j<2;j++){
      const r=22.04+k*.412;
@@ -289,7 +293,7 @@ function ground(s,focusSquare,guide){
     poly([mark(-.048,-.55),mark(.011,-.55),mark(.063,0),mark(.011,.55),mark(-.048,.55),mark(.004,0)],
      tone,moving?ink:null,clamp(cam.f/Math.max(pt[2],1)*.05,1.3,3));
    }
-   if(i<18)for(let j=0;j<(i<7?18:7);j++){
+   if(px>16&&i<18)for(let j=0;j<(i<7?18:7);j++){
     let k=i*666+j*19,u=i+rand(k)*.79-.395,r=21.85+rand(k+1)*3.28;
     poly([quay(u,r),quay(u+.015*rand(k+2),r+.012)],null,'#865d3c55',1.35)
    }
@@ -307,7 +311,7 @@ function propImg(kind){
  return cached[kind]
 }
 function add(p,fn,margin=6,priority=0){
- let q=cameraPoint(p);if(q[2]<.5||Math.abs(q[0])>W*.5*q[2]/(cam.f*xf)+margin)return;
+ let q=cameraPoint(p);if(q[2]<.5||Math.abs(q[0])>W*.5*q[2]/cam.f+margin)return;
  let [x,y,d]=project(q);if(y<-120||y>H+cam.f*margin/d)return;
  queue.push({d:d+priority,fn:()=>fn(x,y,cam.f/d,d)})
 }
@@ -390,13 +394,12 @@ const profiles={
 };
 const colors=SQUARES.map(q=>profiles[q.slug||q.type]||profiles.tax);
 const shops=SQUARES.map((q,i)=>q.type==='tax'?({4:'BOMRING',12:'KONTROLL',24:'SKATT'}[i]||'AVGIFT'):colors[i][3]);
-function building(i,u,side,w,h,front,type){
+function building(i,u,side,w,h,front,type,mortgaged){
  // Each shop is built from world-space polygons. Window frames and shopfronts turn with the wall.
  const a=road(u).a,qa=quay(u,front),f=(x,y,z=0)=>quay(u,front+z,y,x),sq=SQUARES[i];
  add(qa,(bx,by,z,d)=>{
-  let tall=type==='glass',simple=z<17||camAmount>.45,wall=colors[i][side],roof=tall?'#486175':['#855349','#9d5046','#75647a','#605060'][i%4];
+  let tall=type==='glass',simple=z<15,wall=colors[i][side],roof=tall?'#486175':['#855349','#9d5046','#75647a','#605060'][i%4];
   let ww=w/2,dep=3.7,l=clamp(z*.04,.9,3),left=-ww,right=ww;
-  if(camAmount>0)h*=1-.30*camAmount;
   let xx=(cam.x-qa[0])*cos(a)-(cam.z-qa[1])*sin(a),sx=xx<0?-ww:ww;
   let rect=(a,b,x,y,c,s=ink,j=l,k=0)=>poly([f(a,b,k),f(x,b,k),f(x,y,k),f(a,y,k)],c,s,j);
   if(Math.abs(xx)>ww){
@@ -470,6 +473,11 @@ function building(i,u,side,w,h,front,type){
    label(shops[i],0,0,63,paper,null,0,(w-.85)*100);ctx.restore()
   }
   window.OsloScenery?.facade?.(env,{i,u,side,w,h,front,type,f,rect,l,ww,sq,wall});
+  if(mortgaged){
+   for(const [x,x1] of [[left+.28,left+1.58],[left+1.91,right-.29]]){
+    for(const j of [-1,1])poly([f(x,1.19+j*.63,-.04),f(x,1.47+j*.63,-.04),f(x1,1.47-j*.63,-.04),f(x1,1.19-j*.63,-.04)],'#986141',ink,l*.85)
+   }
+  }
  },w,1)
 }
 
@@ -548,27 +556,23 @@ function luggage(i){
   ctx.restore()
  },2)
 }
-// A quiet second row closes the gaps between the curved corner shops in
-// the raised three-quarter view. The map already has its own roof detail.
+// A quiet second row closes the gaps between the curved corner shops.
 function backstreet(i){
- const fade=ease((cam.pitch-.31)/.32)*(1-ease((camAmount-.18)/.24));
- if(fade<.01)return;
  const corner=!(i%SIDE),n=corner?6:2,w=corner?3.28:2.34;
  for(let j=0;j<n;j++){
   const u=i-.5+(j+.5)/n,t=road(u),k=71*i+j,a=quay(u,40.5);
-  if(t.c*cam.c+t.s*cam.s<0)continue;
   const f=(x,y,z=0)=>quay(u,40.5+z,y,x);
-  add(a,()=>{
+  add(a,(X,Y,scale)=>{
    const h=3.2+rand(k)*3.2,c=['#bb937e','#e6b989','#9d9ab3','#acb8a1'][k%4];
    const edge='#504456',side=(cam.x-a[0])*t.c-(cam.z-a[1])*t.s>0?w:-w;
-   ctx.save();ctx.globalAlpha=fade;
-   poly([f(side,0),f(side,h),f(side,h,3.5),f(side,0,3.5)],'#8a7175',edge,1.3);
-   poly([f(-w,0),f(-w,h),f(w,h),f(w,0)],c,edge,1.3);
-   poly([f(-w,h),f(-w,h,3.5),f(w,h,3.5),f(w,h)],'#866666',edge,1.3);
-   for(let y=.6;y<h-.96;y+=1.45)for(let x=-w+.56;x<w-.7;x+=1.41){
+   const face=(cam.x-a[0])*t.s+(cam.z-a[1])*t.c>3.5?3.5:0,stroke=clamp(scale*.07,.69,1.3);
+   poly([f(side,0),f(side,h),f(side,h,3.5),f(side,0,3.5)],'#8a7175',edge,stroke);
+   poly([f(-w,0,face),f(-w,h,face),f(w,h,face),f(w,0,face)],c,edge,stroke);
+   poly([f(-w,h),f(-w,h,3.5),f(w,h,3.5),f(w,h)],['#866666','#646075','#8b5352','#726678'][k%4],edge,stroke);
+   if(scale>12&&!face)for(let y=.6;y<h-.96;y+=1.45)for(let x=-w+.56;x<w-.7;x+=1.41){
     poly([f(x,y),f(x+.68,y),f(x+.68,y+.84),f(x,y+.84)],'#7897a6',edge,1.2)
    }
-   ctx.restore()
+   if(scale<=12)poly([f(-.9,h,.56),f(-.9,h,1.56),f(.9,h,1.56),f(.9,h,.56)],'#aa9286',edge,stroke)
   },w)
  }
 }
@@ -584,31 +588,32 @@ function landscape(s){
    let h=colors[i][2]+(side?rand(i*88)*3-1.9:0);
    if(k==='vaterland'&&side===1)h=5.6;
    if(k==='park')h=3.3;
-   building(i,i+(side?.246:-.246),side,i%SIDE?4.77:7.1,h,31.53,glass?'glass':'old')
+   building(i,i+(side?.246:-.246),side,i%SIDE?4.77:7.1,h,31.53,glass?'glass':'old',pr?.mortgaged)
   }
   window.OsloScenery?.district?.(env,i,sq,owner,pr);
-  if(camAmount<.63){
+  if(cameraPoint(at(i))[2]>0){
    prop('lamp',i-.466,25.91,1.53);
    if(!harbor&&k!=='brugata'&&k!=='barcode')prop('tree',i+.45,30.36,1.46+rand(i)*.5);
    if(park){
     for(let j=0;j<3;j++)prop('tree',i+.06+.14*j,31.73+rand(j)*1.4,2+rand(j)*.45);
-    if(!owner)prop('scooter',i-.36,25.79,1.27)
+    if(k==='park')prop('scooter',i-.36,25.79,1.27)
    }
    if(['brugata','torggata','storgata'].includes(k)){
-    if(!owner)prop('pigeon',i-.315,25.78,1.51);
+    if(!owner)prop('pigeon',i+.12,25.78,1.32);
     if(!pr?.level)prop('scooter',i+.32,25.69,1.31)
    }
-   if(!pr?.level&&(k==='gronland'||k==='markveien'))prop('fruit',i+.31,25.96,1.44);
+   if(!pr?.level&&k==='gronland')prop('fruit',i+.31,25.59,1.42);
    if(!pr?.level&&(k==='vaterland'||k==='thorvald-meyers'))prop('scooter',i+.29,25.97,1.3,-1);
    if(k==='bislett'||k==='karl-johan'||k==='start')flag(i-.427,30.51);
    if(k==='start'){opera(i);luggage(i)}
    if(k==='tjuvholmen')opera(i);
-   if(!owner&&['frogner','karl-johan','barcode'].includes(k))prop('eagle',i-.34,25.93,1.46);
+   if(!owner&&['frogner','karl-johan','barcode'].includes(k))prop('eagle',i+.34,25.68,1.46);
    if(harbor)prop('yacht',i+.264,31.25+.06*sin(tm),1.49);
    if(!['street','park','start'].includes(sq.type))kiosk(i,sq.type)
   }
  }
- if(camAmount<.7)for(let k=0;k<4;k++)tram(k*(6*STEP+(BEND+4.41)*Math.PI/2)+tm*2.37-2.26)
+ const travel=window.OsloLife?.tram?.(tm)??tm*2.37;
+ for(let k=0;k<4;k++)tram(k*(6*STEP+(BEND+4.41)*Math.PI/2)+travel-2.26)
 }
 
 function playerSet(s,v){
@@ -643,7 +648,7 @@ function pawn(a,v,tags){
   view=cos(yaw)<-.38?'back':Math.abs(sin(yaw))<.26?'front':(sin(yaw)>0?'right':'left')+(Math.abs(sin(yaw))>.89?'':'3')
  }
  add(at(u,R+dz,0,dx),(x,y,z)=>{
-  const scale=z*.013*(active?1:n<=2?.95:n<5?.78:.6);
+  const scale=Math.max(z*.013,active?.144:.105)*(active?1:n<=2?.95:n<5?.78:.6);
   const c=scale*200;
   if(y-c>H+32||c<9)return;
   ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
@@ -652,9 +657,16 @@ function pawn(a,v,tags){
   else if(!v.ignoreLabels)ellipse(0,-3,63,15,p.color,ink,3);
   let boost=emotion==='happy'?Math.abs(sin((v.elapsed??0)*7))*21:0;
   ctx.translate(0,-boost);
-   drawActor(ctx,who,{phase:u*TAU*2.88,walk:moving?1:0,mood:emotion,time:tm,color:p.color,look:p.look,view});
+  const reaction=window.OsloLife?.pose?.(a);
+  drawActor(ctx,who,{phase:u*TAU*2.88,walk:moving?1:0,mood:reaction?.mood||emotion,
+   gesture:reaction?.gesture,beat:reaction?.beat,time:tm,color:p.color,look:p.look,view});
   ctx.restore();
-  if(!v.ignoreLabels&&c>55&&camAmount<.45&&(active||n<=4||p.id===v.myId)){
+  window.OsloLife?.emote?.(env,a,v,{x,y,z,scale});
+  if(!v.ignoreLabels&&active&&c<=55){
+   const tip=y-c-2+sin(tm*5)*1.6;
+   shape([[x-8,tip-9],[x+8,tip-9],[x,tip]],yellow,ink,2)
+  }
+  if(!v.ignoreLabels&&c>55&&(active||n<=4||p.id===v.myId)){
    const selected=p.id===v.myId;
    const text=selected?'YOU':p.name||'Player';
    const y1=y-scale*(214+boost)-10+(active?2*sin(tm*4):0);
@@ -663,7 +675,7 @@ function pawn(a,v,tags){
    const w=clamp(ctx.measureText(text).width+21,35,112);
    tags.push({x,y1,w,fs,active,selected,text,color:p.color})
   }
- },2,active?-6:-.32)
+ },2,active?-500:-2.2)
 }
 function nameplates(tags){
  // Reserve the mover's name first. At a crowded corner, raise a neighbouring
@@ -682,27 +694,6 @@ function nameplates(tags){
   if(active)shape([[x-5,y+1],[x+5,y+1],[x,y+8]],yellow,ink,1.6)
  }
 }
-function deed(i,s){
- const {owner,level,accent}=streetInfo(i,s);
- if(!owner)return;
- const u=i-.29;
- add(quay(u,25.61),(x,y,z)=>{
-  if(z<14)return;
-  ctx.save();stand(u,25.61);ctx.scale(.01,.01);
-  shape([[0,-135],[0,-3]],null,ink,9);
-  roundBox(-100,-188,200,70,9,accent,ink,5);
-  label(owner.name,0,-151,32,lightInk(accent),null,0,180);
-  if(level)upgrades(level,0,-100,15);
-  ctx.restore()
- },1.1)
-}
-// The high view extends the edge of every tile into a full paper deed.
-// These cards share world coordinates and hit geometry with the walking path.
-function tileCenter(u){
- const n=Math.floor(u/SIDE),f=u-n*SIDE,a=n*Math.PI/2;
- const x=(f-SIDE*.5)*STEP,z=SIDE*.5*STEP;
- return [x*cos(a)+z*sin(a),z*cos(a)-x*sin(a)]
-}
 function onTile(q,x,y){
  let above=false;
  for(let k=0,l=q.length-1;k<q.length;l=k++){
@@ -711,140 +702,15 @@ function onTile(q,x,y){
  }
  return above
 }
-function mapTrail(guide){
- // Center the arrows over the joins between the printed deeds. A corner
- // changes the bearing of the next join, never the direction of the arrow.
- for(let k=guide.count;k>0;k--){
-  const i=guide.to-k*guide.dir,seam=i+guide.dir*.5;
-  // On a vertical run put the tip to one side of the printed owner name.
-  const a=Math.floor(seam/SIDE)*Math.PI/2;
-  const inset=Math.abs(sin(a-cam.yaw))>Math.SQRT1_2?STEP*.3:0;
-  const point=u=>{
-   const [x,z]=tileCenter(u);
-   return screen([x+sin(a)*inset,z+cos(a)*inset,.05])
-  };
-  const [x,y,d]=point(seam);
-  if(d<1||x< -9||x>W+9||y< -9||y>H+9)continue;
-  const [tx,ty]=point(i+guide.dir);
-  const r=clamp(cam.f/d*.98,4,10);
-  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(ty-y,tx-x));ctx.scale(r,r);
-  shape([[-.74,-1.14],[.08,-1.14],[.87,0],[.08,1.14],[-.74,1.14],[.02,0]],yellow,ink,.28);
-  ctx.restore()
- }
-}
-function mapLabels(s,people,v,guide){
- if(camAmount<.52||v.ignoreLabels)return;
- const strength=ease((camAmount-.52)/.14);
- ctx.save();ctx.globalAlpha=strength;
- const active=people.find(p=>p.active),focus=active?.i??s.players[s.turn]?.pos;
- for(let i=0;i<N;i++){
-  const [X,Z]=tileCenter(i),sz=STEP/2,pt=(x,z)=>screen([X+sz*x,Z-sz*z,.04]);
-  const corners=[pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1)];
-  if(corners.some(p=>p[2]<1)||corners.every(p=>p[0]<-6)||corners.every(p=>p[0]>W+6)||corners.every(p=>p[1]<-6)||corners.every(p=>p[1]>H+6))continue;
-  const {q,owner,level,accent,rent}=streetInfo(i,s),start=i===0;
-  const isFocus=(guide.to===-1?focus:guide.to)===i,built=i===guide.built;
-  const c=pt(0,0),a=Math.round(cam.yaw/(Math.PI/2))*(Math.PI/2);
-  // Pick one of the four edges as the top, keeping the print inside the deed.
-  const x1=pt(cos(a),sin(a)),y1=pt(-sin(a),cos(a));
-  const w=2*Math.hypot(x1[0]-c[0],x1[1]-c[1]),h=2*Math.hypot(y1[0]-c[0],y1[1]-c[1]);
-  const width=w-4,height=h-4;
-  if(width<5||height<6)continue;
-  mapHits.push({i,corners});
-  shape(corners,ink,ink,1.55);
-  ctx.save();
-  ctx.transform(2*(x1[0]-c[0])/w,2*(x1[1]-c[1])/w,2*(y1[0]-c[0])/h,2*(y1[1]-c[1])/h,c[0],c[1]);
-  const r=Math.min(width,height)*.067;
-  roundBox(-width/2,-height/2,width,height,r,start?'#97edd3':isFocus?'#ffe8a4':q.group?paper:'#f2ddbc',ink,1);
-  const band=height*.27,left=-width*.5,top=-height*.5;
-  if(owner){
-   roundBox(left,top,width,height,r,accent+'35',null);
-   roundBox(left+1,top+1,width-2,height-2,r,ink+'00',accent,3)
-  }
-  roundBox(left,top,width,band,r,accent,ink,1);
-  const fg=lightInk(accent);
-  const num=String(i+1).padStart(2,'0'),xf=left+width*.10,cy=top+band*.5;
-  const orient=Math.floor(i/SIDE)*Math.PI*.5-a;
-  if(start){
-   label('START',0,cy,height*.195,ink,null,0,width*.52);
-   for(let k=0;k<3;k++)for(let l=0;l<2;l++){
-    ctx.fillStyle=(k+l)%2?paper:ink;
-    const v=band*.385;
-    ctx.fillRect(left+4+k*v,top+band*.105+l*v,v+.5,v+.5)
-   }
-  }else{
-   label(num,xf,cy,height*.17,fg,null,0,width*.15);
-   if(owner)label(owner.name,0,cy,height*.184,fg,null,0,width*.61);
-   else if(q.group)label(q.price+' kr',0,cy,height*.167,fg,null,0,width*.55)
-  }
-  if(guide.to===-1){
-   ctx.save();ctx.translate(width*.406,cy);ctx.rotate(orient);ctx.scale(band*.31,band*.31);
-   shape([[-1,-.36],[0,-.36],[0,-.9],[1.16,0],[0,.9],[0,.36],[-1,.36]],fg,null);
-   ctx.restore()
-  }
-  const name=q.name;
-  label(name,0,.006*height,height*.24,ink,null,0,width*.90);
-  const small=rent||(q.amount?'−'+q.amount+' kr':({start:'+2000 kr',jail:'VISITING',gotojail:'DRUNK TANK',park:'REST STOP',tip:'DRAW CARD',booze:'DRAW CARD'})[q.type]);
-  if(small)label(small,level?-width*.114:0,height*.281,height*.191,ink,null,0,width*(level?.55:.82));
-  if(level){
-   const rt=height*.105;
-   ctx.save();ctx.translate(width*.32,height*.28);
-   shape([[-rt*1.5,rt],[rt*1.5,rt],[rt*1.5,-rt*.5],[0,-rt*1.45],[-rt*1.5,-rt*.5]],accent,ink,1.2);
-   label(String(level),0,0,rt*1.45,fg,null,0,rt*2);ctx.restore()
-  }
-  if(isFocus||built){
-   const pulse=sin(tm*(built?8:4)),edge=clamp(height*.084,2.5,5.2)+pulse;
-   roundBox(left,top,width,height,r,'#0000',ink,edge+3);
-   roundBox(left,top,width,height,r,'#0000',built?'#4bffca':'#ffb500',edge);
-   roundBox(left+edge/2,top+edge/2,width-edge,height-edge,r,'#0000',ink,1.15)
-  }
-  ctx.restore()
- }
- mapTrail(guide);
- // Portraits hug the inside edge of the straight tiles. The inner corners
- // touch THREE different tiles, so use a dedicated outer slot at each corner.
- for(const a of people.slice().sort((a,b)=>Number(a.active)-Number(b.active))){
-  const t=road(a.u),[X,Z]=tileCenter(a.u);
-  const side=!(a.i%SIDE),dir=Math.sign(X);
-  const inner=a.active?8.16:7.16;
-  const slot=a.rank>=4?(a.rank-5.5)*2.15:clamp(a.dx*1.47,-3.7,3.7);
-  const offset=inner+(a.rank>=4?3.35:0);
-  const px=side?X+dir*((a.rank>=4?10.92:7.94)):X-offset*t.s+slot*t.c;
-  const pz=side?Z+slot:Z-offset*t.c-slot*t.s;
-  // While walking, take the exact route through the centre of each square.
-  const walking=a.active&&v.walk;
-  const [x,y,d]=screen([walking?X:px,walking?Z:pz,.06]);
-  if(d<1||x<-40||x>W+40||y<-40||y>H+40)continue;
-  const r=clamp(cam.f/d*2.01,8,22)*(a.active?1.25:(a.n>3?.64:.85));
-  ctx.save();ctx.translate(x,y);
-  if(a.active){
-   const [tx,ty]=screen([X,Z,0]);
-   const angle=Math.atan2(tx-x,y-ty);
-   const pulse=.5+sin(tm*4)*.5;
-   if(!walking){
-    ctx.save();ctx.rotate(angle);
-    shape([[-r*.88,-r*.6],[r*.88,-r*.6],[0,-(1.61+pulse*.19)*r]],yellow,ink,2.5);
-    ctx.restore()
-   }
-   ellipse(0,0,r+3.2+pulse*1.9,r+3.2+pulse*1.9,yellow,ink,2.6)
-  }
-  ellipse(0,0,r,r,a.p.color,ink,1.8);
-  ctx.clip();ctx.scale(r/54,r/54);ctx.translate(0,152);
-  drawActor(ctx,a.who,{time:tm,view:a.dx>0?'left3':'right3',color:a.p.color,look:a.p.look});
-  ctx.restore()
- }
- ctx.restore()
-}
 function hit(x,y){
  if(!cam)return -1;
- const tag=mapHits.find(p=>onTile(p.corners,x,y));
- if(tag)return tag.i;
  const v=(y-midY)/cam.f,d=cam.y/(v*cam.a+cam.b);
  if(!(d>0))return -1;
- const dx=(x-W/2)*d/(cam.f*xf),dz=d*(cam.a-v*cam.b);
+ const dx=(x-W/2)*d/cam.f,dz=d*(cam.a-v*cam.b);
  const X=cam.x+dx*cam.c+dz*cam.s, Z=cam.z-dx*cam.s+dz*cam.c;
  for(let i=0;i<N;i++){
   let q=[];
-  for(let k=0;k<=6;k++)q.push(quay(i-.5+k/6,20));
+  for(let k=0;k<=6;k++)q.push(quay(i-.5+k/6,i%SIDE?18.98:20));
   for(let k=6;k>=0;k--)q.push(quay(i-.5+k/6,25.9));
   if(onTile(q,X,Z))return i
  }
@@ -855,18 +721,17 @@ function render(s,v={}){
  if(!canvas||!s)return;
  size();if(!W||!H)return;
  ctx.setTransform(dpr,0,0,dpr,0,0);
- queue=[];mapHits=[];tm=v.time??0;camAmount=clamp(v.map??0);aim(v);
+ queue=[];tm=v.time??0;camAmount=clamp(v.map??0);aim(v);
  const people=playerSet(s,v),active=people.find(p=>p.active),guide=guides(v),tags=[];
  env=environment();drawSky();ground(s,active?.i??wrap(Math.round(v.u||0)),guide);
- window.OsloScenery?.ground?.(env,s);landscape(s);
- if(camAmount<.59){
-  if(!v.ignoreLabels)for(const i of Object.keys(s.props||{}))deed(+i,s);
-  for(const a of people)pawn(a,v,tags);
- }
+ window.OsloScenery?.ground?.(env,s);
+ window.OsloLife?.draw?.(env,s,v);
+ landscape(s);
+ for(const a of people)pawn(a,v,tags);
  queue.sort((a,b)=>b.d-a.d);
  for(let item of queue)item.fn();
- nameplates(tags);
- mapLabels(s,people,v,guide)
+ window.OsloLife?.weather?.(env,s,v);
+ nameplates(tags)
 }
 window.OsloCity={render,hit,R,sector,angle:u=>road(u).a,project:(u,r=R,h=0,dx=0)=>cam?screen(at(u,r,h,dx)):[-1,-1,-1]};
 })();

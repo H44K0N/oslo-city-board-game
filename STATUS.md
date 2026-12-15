@@ -4,13 +4,43 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
-## Camera and turn clarity
+## Desktop release 37
+
+Player review began at 02:30 Oslo time on 15 December 2026. The release uses original designs for this game, including its cartoon cutouts, 3D streets and dice.
+
+| What changed | What to try |
+| --- | --- |
+| One camera through the full zoom range | Rotate on Frogner, zoom out with the wheel, then scroll back to street level. M fits the board. Hover over a distant tile to check rent without moving the lens. |
+| Dice and suspense | Hover over a total before rolling. The host picks both faces. The dice tumble and hold the result for a combined 3.4 seconds before the walk. Card redirects are revealed on the first landing. |
+| The living board | Look for the jukebox on Brugata, a market, trams, the harbour and the cell toilet. Night, precipitation and local street activity change as play goes on. The eight price bands run from brown to purple. Player colours mark ownership separately. |
+| Every player and their portfolio | Click a seat for cash, net worth, completed pairs and individual deeds. Press E to react. The other players see the gesture, including while waiting for their turn. |
+| Trading and auctions | Press T for an offer or counter. A pass, a missed purchase deadline or a shortage of cash opens a 12-second auction. Late raises add three seconds up to a 36-second cap. |
+| Raising money | Press B on your turn. A shortfall gives the debtor 40 seconds to choose buildings, streets, mortgages, a loan or bankruptcy. A timeout can liquidate assets but cannot take a loan for a human. |
+| Rent and elimination | Both participants appear with the actual payment, escaped rent or outstanding bill. Elimination goes through the arrest, courtroom and cell sequence. At the end, choose a trophy for Due-Dag’s verdict. |
+| Commentary | The host supplies the game facts. The model can add one joke based on anonymized match history and local references. The scripted alternative includes 85 landing jokes and 16 purchase lines. |
+
+### What the review caught
+
+- Moved wide-zoom captions away from the board. Distant tiles now have a hover readout. The same mouse drag rotates the lens at all distances.
+- Corrected a close-up jump at handoff, stale auction results, outstanding rent after a failed challenge, post-loan payday previews and an auction cap on resume.
+- Kept emote badges clear of balances. The rent result identifies both parties while the board is covered.
+- Added synchronization checkpoints for the three-client regression so one guest cannot start the next turn before the other checks the last deadline.
+
+### Release checks
+
+The 200-match host simulation covered 29,012 rolls, 267 auction sales and 131 bankruptcies. Browser checks covered all 36 dice pairs, two through eight seats, portfolio and deed navigation, the live rent challenge, character reuse, trades, late bids, sale selection, emotes, reconnects, three movie endings and nine awards. The clients used the local room transport. External AI responses were simulated. The remote game tree preserves the six original backgrounds and all 32 character PNGs.
+
+[Local references and prompt contract](OSLO-RESEARCH.md) · [Rules, controls and test commands](README.md)
+
+## Earlier desktop work
+
+### Camera and turn clarity
 
 See [Camera notes and the Vaterland comparison](CAMERA-NOTES.md) for the reference observations and two screenshots of the same decision.
 
-- The default shot looks diagonally along the route. It follows a few squares ahead and settles at the destination. Distant handoffs use a short cut. Scroll to zoom closer or farther, drag to rotate, and press M twice to return to your framing. C resets it.
+- The default shot looks diagonally along the route. It follows a few squares ahead and settles at the destination. The camera eases between players. Scroll to zoom closer or farther, drag to rotate, and press M twice to return to your framing. C resets it.
 - Arrows show the current leg. The turn strip shows the origin, destination, total and remaining spaces. The first destination of a card draw stays visible until the player reaches the card.
-- The player strip keeps every balance in turn order through the map view. Purchases and builds show their financial effects next to the action, and the affected lot briefly lights up. Landing balance changes wait for arrival on clients watching the roll.
+- The player strip keeps every balance in turn order at every zoom level. Purchases and builds show their financial effects next to the action, and the affected lot briefly lights up. Landing balance changes wait for arrival on clients watching the roll.
 - Clicking a lot shows the pair and upgrade rents beside the board. Inspection leaves the timer and action buttons accessible. Press Esc to dismiss.
 - The game uses the existing host rules, timers, minigames, narrator, original cutouts and street images.
 

@@ -129,8 +129,56 @@ const Stage = {
     const sc = SCENES[SQUARES[ch.idx].slug];
     const face = 'assets/characters/' + sc.character + (win ? '_angry' : '_normal') + '.png';
     frame.innerHTML = `<div class="result ${win ? 'win' : 'fail'}"><img class="res-char" src="${face}" alt="" onerror="this.remove()"><div class="big">${win ? 'ESCAPED!' : 'FAILED!'}</div>
-      <div class="mid">${esc(ctx.victimName)} ${win ? 'pays nothing. ' + esc(ctx.ownerName) + ' is furious.' : 'pays ' + kr(ch.paid ?? ch.rent) + ' to ' + esc(ctx.ownerName) + '.'}</div></div>`;
-    setTimeout(() => { if (this.active === token) this.close(); }, 2200);
+      <div class="mid">${esc(ctx.victimName)} ${win ? 'pays nothing. ' + esc(ctx.ownerName) + ' is furious.' : (ch.due && !ch.paid ? 'owes ' + kr(ch.due) : 'pays ' + kr(ch.paid ?? ch.rent)) + ' to ' + esc(ctx.ownerName) + '.'}</div></div>`;
+    // Keep the two players visible through settlement. The board behind this
+    // sheet is already updating cash and would otherwise hide the payoff.
+    const people = [ch.victim, ch.owner].map(pid => App.S.players.find(p => p.id === pid));
+    if (people.every(Boolean)) {
+      const due = !!ch.due && !ch.paid && !win;
+      const result = frame.querySelector('.result');
+      const square = SQUARES[ch.idx];
+      const street = document.createElement('b');
+      street.className = 'rentStreet';
+      street.style.setProperty('--band', GROUPS[square.group-1].color);
+      street.textContent = square.name;
+      result.style.setProperty('--backdrop', 'url("assets/backgrounds/' + square.slug + '.png")');
+      const arena = document.createElement('div');
+      arena.className = 'rentReveal';
+      const amount = kr(win ? ch.rent : ch.paid || ch.due || ch.rent);
+      const cast = people.map((p, index) => {
+        const happy = index === 0 ? win : !win && !due;
+        const caption = win ? (index ? 'Missed ' : 'Saved ') : due ?
+          (index ? 'Pending ' : 'Owes ') : (index ? '+' : '−');
+        const tag = document.createElement('div');
+        tag.className = 'rentCast' + (happy ? ' rentCheer' : '');
+        tag.style.setProperty('--seat', p.color);
+        tag.innerHTML = '<canvas width="212" height="336"></canvas><strong>' + esc(p.name) +
+          '</strong><b>' + caption + amount + '</b>';
+        arena.append(tag);
+        return {p, happy, g: tag.firstChild.getContext('2d')};
+      });
+      const portrait = result.querySelector('img');
+      if (portrait) arena.insertBefore(portrait, arena.lastChild);
+      result.prepend(street, arena);
+      result.querySelector('.big').textContent = win ? 'RENT DODGED!' : due ? 'SHORT ON CASH!' : 'RENT PAID!';
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const start = performance.now();
+      const animate = now => {
+        if (!arena.isConnected || this.active !== token) return;
+        const t = (now - start) / 1000;
+        cast.forEach(({p, happy, g},i) => {
+          g.setTransform(1,0,0,1,0,0);
+          g.clearRect(0,0,212,336);
+          g.translate(106, 316 - (!still && happy ? Math.abs(Math.sin(9*t))*22 : 0));
+          g.scale(1.31,1.31);
+          drawActor(g, seat(p), {view:i?'left3':'right3', time:t, color:p.color,
+            look:p.look, mood:happy?'happy':'sad', gesture:happy?'victory':'cry', beat:t});
+        });
+        if (!still && t < 2.3) requestAnimationFrame(animate)
+      };
+      animate(start);
+    }
+    setTimeout(() => { if (this.active === token) this.close(); }, ch.due && !ch.paid ? 1500 : 2200);
   },
 
   // ---------- cutscene: deliberately cheap paper cutouts ----------

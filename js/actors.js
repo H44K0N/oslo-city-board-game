@@ -85,10 +85,12 @@ function drawActor(ctx, who, pose = {}) {
   }
 
   const breathe = sin(t * 2.65 + who * 2) * (1 - walk);
+  const gesture = pose.gesture, beat = pose.beat || 0;
+  const dance = gesture === 'dance' ? sin(beat * 12) : 0;
   const pop = win ? max(0, sin(t * 9.3)) : 0;
   const sway = sin(a) * walk * (rear ? -1 : 1);
-  const bob = 1.1 * breathe + 1.7 * cos(2 * a) * walk + (lose ? 3 : 0) - 4 * pop;
-  const lean = 2 * turn * walk + 2.4 * (1-turn) * sway + (roll ? 1.8 * sin(19*t) : 0);
+  const bob = -7 * Math.abs(dance) + 1.1 * breathe + 1.7 * cos(2 * a) * walk + (lose ? 3 : 0) - 4 * pop;
+  const lean = 5 * dance + 2 * turn * walk + 2.4 * (1-turn) * sway + (roll ? 1.8 * sin(19*t) : 0);
 
   function shoe(s, swing, lift) {
     // Trainers turn outwards in front view and point down the street in profile.
@@ -153,6 +155,20 @@ function drawActor(ctx, who, pose = {}) {
     }
     if (lose) { handY += 2; handX += turn * 8; }
     const shadeArm = (turn && s > 0) || rear;
+    if (gesture === 'dance' || gesture === 'victory') {
+      elbowX = s * 42;
+      elbowY = 99 + dance * s * 14;
+      handX = s * (48 + 6 * cos(beat * 10));
+      handY = 74 + dance * s * 19 - pop * 4;
+    } else if (gesture === 'cry' || gesture === 'sleep') {
+      elbowX = s * 30;
+      elbowY = 111;
+      handX = s * 14 + 12 * turn;
+      handY = gesture === 'cry' ? 68 + 4 * sin(beat * 20) : 91;
+    } else if (action && (gesture === 'taunt' || gesture === 'slipper')) {
+      elbowX = -45; elbowY = 108;
+      handX = -55 + sin(beat * 13) * 13; handY = 88;
+    }
     // A rounded strip using the local normals keeps the cuff on the wrist.
     const upper = Math.atan2(elbowY - shoulderY, elbowX - shoulderX);
     const lower = Math.atan2(handY - elbowY, handX - elbowX);
@@ -496,7 +512,7 @@ function drawActor(ctx, who, pose = {}) {
       path(white,0,x-rx+10,y-7,x-rx+13,y-7,x-rx+5,y+4);
       return;
     }
-    if (blink || (win && which < 0)) {
+    if (blink || gesture === 'sleep' || (win && which < 0)) {
       path(null,3.4,x-rx+2,y+2,[x,y-6,x+rx-2,y+2]);
     } else {
       oval('#fffefa',x,y,rx,ry,2.9);
@@ -662,7 +678,7 @@ function drawActor(ctx, who, pose = {}) {
   if (!turn && !rear) arm(1);
   if (!rear) arm(-1);
   ctx.translate(turn * (2 + 2 * walk),95 + breathe*.6 + (lose?3:0));
-  ctx.rotate((lose ? .13 : win ? -.10 : -.02) + .027*sway + .012*breathe);
+  ctx.rotate(.16*dance + (gesture === 'sleep' ? .35 : 0) + (lose ? .13 : win ? -.10 : -.02) + .027*sway + .012*breathe);
   ctx.translate(0,-95);
   face();
   ctx.restore();

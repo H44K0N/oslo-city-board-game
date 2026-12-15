@@ -1,0 +1,123 @@
+/* A letterboxed bankruptcy movie. Keep captions separate from the action. */
+#caseReel {
+  position:fixed;inset:0;display:grid;place-items:center;
+  background:#11111cf0;z-index:60;color:var(--paper)
+}
+body.playing:has(#caseReel) #sayBar {top:1.6vh;left:50%;bottom:auto;z-index:61;max-width:75vw}
+.caseFrame {
+  width:min(95vw,159vh,1600px);overflow:hidden;position:relative;
+  border:3px solid #090817;border-radius:11px;
+  box-shadow:0 7px #090817,0 0 0 1px #f8ecc426
+}
+.caseFrame canvas {width:100%;height:auto;display:block}
+.caseStrip {
+  background:var(--ink);border-top:4px solid #090817;display:flex;align-items:center;
+  gap:1em;min-height:clamp(52px,7.9vh,78px);padding:.5em 1em .7em;
+  font-size:clamp(14px,2.28vh,24px);line-height:1.2
+}
+.caseStrip b {
+  font:1.16em/1.1 var(--display);letter-spacing:.4px;text-transform:uppercase;
+  padding:.19em .47em;background:var(--accent);color:var(--ink);transform:rotate(-1.6deg);
+  white-space:nowrap
+}
+.caseProgress {
+  position:absolute;bottom:0;left:0;width:100%;height:4px;transform-origin:0 0;
+  background:var(--accent)
+}
+
+/* End-of-match front page. All standings remain visible with a full table. */
+#over:has(.lastEdition) {
+  padding:1.6vmin;gap:1.35vmin;z-index:55;
+  background:radial-gradient(ellipse,#19182980,#131320ed)
+}
+/* The selected roast has its own printed caption and animated narrator. */
+#over.readingPrize #sayBar {display:none}
+.lastEdition {
+  --pad:clamp(11px,2.2vmin,24px);
+  width:min(98vw,1210px);display:grid;grid-template-columns:39% 61%;
+  background:var(--paper);border:4px solid var(--ink);border-radius:16px;
+  box-shadow:0 7px var(--ink);color:var(--ink);overflow:auto;
+  font-size:clamp(14px,1.86vmin,18px);font-variant-numeric:tabular-nums;outline:0
+}
+.lastEdition header,.lastEdition footer,.lastEdition .resultsTitle,.lastEdition .afterword {
+  display:flex;align-items:center;gap:1em
+}
+.lastEdition header,.lastEdition footer {
+  grid-column:1/-1;padding:calc(var(--pad)*.68) var(--pad)
+}
+.lastEdition header {
+  background:var(--accent);border-bottom:4px solid var(--ink)
+}
+.lastEdition .goldStar {position:relative;margin-right:.25em;transform:rotate(-5deg);margin-top:3px}
+.lastEdition .goldStar::after {
+  content:"";width:63%;height:37%;position:absolute;right:-19%;top:-5%;
+  clip-path:polygon(0 8%,28% 44%,52% 0,72% 48%,100% 12%,84% 94%,10% 100%);
+  background:var(--ink);transform:rotate(19deg)
+}
+.lastEdition .goldStar .face {
+  width:clamp(54px,9vmin,92px);height:auto;display:block;border-width:3px;
+  border-radius:50%;box-shadow:0 4px var(--ink)
+}
+.lastEdition small {
+  text-transform:uppercase;font-size:.77em;line-height:1.18;font-weight:900;letter-spacing:.08em
+}
+#over .lastEdition h2 {font:clamp(27px,5.3vmin,62px)/1.15 var(--display);margin:0;overflow-wrap:anywhere}
+.lastEdition .grandTotal {margin-left:auto;text-align:right;flex:none}
+.lastEdition .grandTotal strong {display:block;font:clamp(25px,4.1vmin,48px)/1.19 var(--display)}
+.lastEdition .standings,.lastEdition .trophies {padding:var(--pad);min-width:0}
+.lastEdition h3 {margin:0;font:clamp(20px,3vmin,33px)/1.1 var(--display);letter-spacing:.01em}
+.lastEdition .standings {border-right:2px dashed #19182960}
+.lastEdition .resultsTitle {justify-content:space-between}
+.lastEdition ol {margin:.6em 0 0;list-style:none;padding:0}
+.lastEdition li {
+  display:flex;gap:.54em;align-items:center;padding:.23em .35em;
+  border-bottom:1px solid #19182930;overflow-wrap:anywhere
+}
+.lastEdition li:first-child {background:var(--accent);border-radius:6px;border-color:transparent}
+.lastEdition li span {font:1.1em/1 var(--display);opacity:.75}
+.lastEdition li .face {width:clamp(26px,4.2vmin,45px);height:auto;border-radius:7px}
+.lastEdition li strong {margin-left:auto;white-space:nowrap;font-weight:900}
+.lastEdition li.out strong {font-size:.87em;color:#a12a32}
+.lastEdition li.out .face {filter:grayscale(.72)}
+.lastEdition .trophies {display:flex;flex-flow:column}
+.lastEdition .trophyGrid {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(8px,1.45vmin,16px);margin:.8em 0 1em
+}
+.lastEdition .trophyGrid button {
+  display:block;position:relative;text-align:left;line-height:1.23;overflow-wrap:anywhere;
+  border-radius:.43em;border:2px solid var(--ink);border-left:7px solid var(--seat);
+  box-shadow:0 2px var(--ink);background:#fffdf3;padding:.48em .55em;color:var(--ink)
+}
+.lastEdition .trophyGrid button small {display:block;color:#514b60;letter-spacing:.04em}
+.lastEdition .trophyGrid button b {display:block;margin:.16em 0 .12em;font-weight:900}
+.lastEdition .trophyGrid button strong {font:1.22em/1.1 var(--display);letter-spacing:.02em;display:block;padding-right:1.4em}
+.lastEdition .trophyGrid svg {position:absolute;right:.47em;bottom:.36em;width:1.37em;height:1.37em;transform:rotate(-10deg)}
+.lastEdition .trophyGrid button:hover {background:#ffe595}
+.lastEdition .trophyGrid button[aria-pressed="true"] {background:var(--ink);color:var(--paper)}
+.lastEdition .trophyGrid button[aria-pressed="true"] :is(small,svg) {color:var(--accent)}
+.lastEdition .afterword {margin-top:auto;border-top:2px solid var(--ink);padding-top:.57em;gap:.7em}
+.lastEdition .afterword canvas {width:clamp(47px,7.1vmin,80px);height:auto;flex:none}
+.lastEdition .afterword p {line-height:1.31;margin:0;font-weight:800}
+.lastEdition footer {
+  background:#f2e2bd;justify-content:space-between;border-top:3px solid var(--ink);
+  padding-bottom:calc(var(--pad)*.86)
+}
+.lastEdition footer span {color:#4a4055;font-size:.94em}
+.lastEdition footer button.primary {font-size:clamp(17px,2.56vmin,27px)}
+@media(max-width:1060px), (max-height:740px) {
+  .lastEdition {--pad:11px;font-size:13px}
+  .lastEdition .trophyGrid {gap:8px;margin:.64em 0 .82em}
+  .lastEdition .trophyGrid button {padding:.33em .46em}
+  .lastEdition li {padding:.21em .26em;gap:.43em}
+}
+@media(max-width:870px) {
+  .lastEdition {grid-template-columns:42% 58%}
+  .lastEdition .trophyGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .lastEdition .goldStar {animation:issueStar .44s backwards ease-out}
+  .lastEdition .trophyGrid button {animation:issueTile .21s backwards ease-out;animation-delay:calc(var(--entry)*.052s)}
+  @keyframes issueStar {from {opacity:.42;transform:scale(1.6) rotate(13deg)}}
+  @keyframes issueTile {from {opacity:.16;transform:translateY(7px) rotate(-2deg)}}
+}

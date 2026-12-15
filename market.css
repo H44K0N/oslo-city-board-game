@@ -1,0 +1,140 @@
+/* Trade and the bank sit opposite the camera controls. */
+#marketDock{position:fixed;z-index:5;left:var(--edge);bottom:calc(var(--edge) + 94px);display:grid;gap:6px;width:110px}
+#marketDock button{background:var(--ink);color:var(--paper);border:0;border-radius:9px;box-shadow:0 2px #100d2760;height:34px;justify-content:start;padding:0 10px;font-size:14px;gap:6px}
+#marketDock kbd{font:800 11px 'Trebuchet MS',sans-serif;color:var(--dim);margin-left:auto}
+#marketDock button:is(:hover,.invited),#marketDock #marketInbox{background:var(--accent);color:var(--ink)}
+body:has(#inspect:not([hidden])) #marketDock{visibility:hidden}
+#marketDock button.invited kbd{display:none}
+#marketDock button:hover kbd{color:var(--ink)}
+#marketDock #marketInbox{height:auto;position:absolute;left:118px;top:0;padding:9px 12px;width:max-content;max-width:235px;overflow-wrap:anywhere;border:2px solid var(--ink);box-shadow:0 2px var(--ink);font-size:13px}
+
+#market{position:fixed;inset:0;z-index:31;display:grid;place-items:center;padding:14px 14px 21px;background:#1815278a;backdrop-filter:blur(3px);font-size:15px;font-variant-numeric:tabular-nums}
+#market article{position:relative;width:min(720px,96vw);max-height:calc(100dvh - 36px);overflow:auto;outline:0;padding:clamp(14px,2.7vmin,28px);border-width:3px;scrollbar-width:thin}
+#market header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+#market h2{font-size:clamp(28px,4.4vmin,46px);text-transform:uppercase;line-height:1;letter-spacing:.9px;overflow-wrap:anywhere}
+#market h3{font-size:clamp(21px,3.45vmin,33px)}
+#market p{margin:0;line-height:1.35;font-size:14px}
+#market small{display:block;color:#514860;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.75px}
+#market .mButtons,#market .mSpread,#market .mWho,#market .mConfirm,#market .mCustom,#market .mHigh,#market .mCash,#marketPick,#market .mPreview>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#market .mButtons{justify-content:flex-end;flex-wrap:wrap}
+#market .small{font-size:15px;box-shadow:0 3px var(--ink);padding:10px 14px}
+#market .small:active{box-shadow:none}
+#market .mGold{background:var(--accent)}
+#market .mDanger{background:#a0213b;color:white}
+#market .mText{color:#8d213b;border:none;background:none;text-decoration:underline;text-underline-offset:3px;box-shadow:none}
+#market .mText:hover{background:#ffdad4}
+#market .negative{color:#9c173a}
+#market .positive{color:#11614b}
+#marketClose{border-radius:50%;padding:0;width:33px;height:33px;border-width:2px;box-shadow:0 2px var(--ink);flex:none}
+#marketTime{margin-left:auto;padding:7px 11px;white-space:nowrap;background:var(--ink);color:var(--paper);font-size:14px;border-radius:8px;flex:none}
+#marketTime:empty{visibility:hidden}
+#marketTime.last{background:#a0213b;color:white}
+#marketContent{display:grid;gap:14px}
+#market:has(#marketPick) #marketContent{gap:12px}
+#market #marketNote{text-align:center;font-weight:650;color:#4b435a;font-size:13px;text-wrap:balance}
+#market .mCash,#marketPick{font-size:14px;letter-spacing:0}
+#market .mCash input,#marketPick select{width:100%;flex:1;border:2px solid var(--ink);border-radius:7px;padding:6px 8px;font-weight:800;font-size:15px}
+#market .mCash input{text-align:right}
+#market .mCash input:invalid{border-color:#9c173a}
+#market .mList{display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:clamp(120px,26vh,335px);padding:5px;scrollbar-width:thin;scrollbar-color:#685f72 transparent}
+#market .mEmpty{margin:auto;text-align:center;padding:18px 6px;font-size:14px;color:#62566c}
+#market button.mLot,#market button.mLot:hover{padding:7px 9px 7px 18px;min-height:52px;gap:10px;box-shadow:inset 9px 0 var(--stripe);border-radius:9px;border:2px solid var(--ink);justify-content:space-between;text-align:left;line-height:1.15;font-size:15px;transition:none;transform:none;flex:none;background:#fffcf4}
+#market button.mLot small{margin-top:3px;text-transform:none;letter-spacing:0;font-size:12px}
+#market .mProceeds{display:inline-block;font-weight:900;white-space:nowrap}
+#market .mProceeds:before{content:" · ";white-space:pre}
+#market #marketNote.warn{color:#941538;font-weight:900}
+#market .mLot i{display:grid;place-items:center;width:19px;height:19px;border:2px solid var(--ink);border-radius:6px;flex:none;font:900 14px/1 Arial}
+#market .mLot:hover:not(:disabled){background:#ffefb3}
+#market .mLot[aria-pressed="true"]{background:#ffe18a;opacity:1}
+#market .mLot[aria-pressed="true"] i{background:var(--ink);color:var(--paper)}
+#market .mLot:disabled:not([aria-pressed="true"]) i{display:none}
+#market .mTerms,#market .mAssets{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#market .mSide{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border-radius:13px;background:#eee3ca}
+#market .mSide .mList{margin:-4px;flex:1 1 auto}
+#market .mWho{font-size:15px}
+#market .mWho span{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+#market .mWho span:before,#market .mDue:before{content:"";width:12px;height:12px;flex:none;border:2px solid var(--ink);background:var(--color);border-radius:50%}
+#market .mWho b{font-size:14px;white-space:nowrap}
+#market .mPreview{display:grid;gap:3px;padding-top:9px;border-top:2px dashed #baa98b;font-size:14px}
+#market .mPreview small{margin-top:3px;overflow-wrap:anywhere}
+#market .mStats{display:grid;gap:6px;grid-template-columns:repeat(3,1fr);border-block:2px dashed #c9bba2;padding:11px 2px}
+#market .mStats b{display:block;font:clamp(18px,3.2vmin,32px)/1.1 var(--display);padding-top:2px;white-space:nowrap}
+#market .mAssets{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+#market .mAssets .mList{max-height:clamp(164px,32vh,390px);margin:-4px}
+#market .mAssets .mSide{gap:8px}
+#market .mAssets .mSide button{margin-top:3px}
+#market .mDue{display:flex;align-items:center;gap:6px;margin-top:-4px;line-height:1.25;overflow-wrap:anywhere}
+#market .mDue:before{background:#c83149}
+#market .mConfirm{padding:11px 13px;background:var(--ink);color:var(--paper);border-radius:10px;font-size:15px}
+#market .mConfirm .mButtons{flex:none}
+#market .mConfirm span,#market .mConfirm strong{display:block;font-size:13px;margin-top:3px}
+#market .mConfirm strong{color:var(--accent)}
+#market .mConfirm button{color:var(--ink);font-size:14px}
+#market .mConfirm .mDanger{color:white;border-color:white}
+#market .mEmergency{justify-content:flex-start;font-size:13px}
+#market .mEmergency .mText{margin-left:auto;font-size:13px}
+
+#market:is([data-mode="auction"],[data-mode="debt"]){background:linear-gradient(#16132818,#1613288f 40%,#16132825);backdrop-filter:none}
+#market:is([data-mode="auction"],[data-mode="debt"]) header{position:relative;padding-bottom:13px}
+#market:is([data-mode="auction"],[data-mode="debt"]) header:before,#market:is([data-mode="auction"],[data-mode="debt"]) header:after{content:"";position:absolute;bottom:0;left:0;height:5px;border-radius:9px;width:100%;background:#d8cdb6}
+#market:is([data-mode="auction"],[data-mode="debt"]) header:after{width:var(--remaining);background:#0c8379;transition:width .15s linear}
+#market:is([data-mode="auction"],[data-mode="debt"]) header:has(.last):after{background:#a0213b}
+#market:is([data-mode="auction"],[data-mode="debt"]) #marketTime{font:22px/1 var(--display);padding:6px 11px}
+#market[data-mode="auction"] article{width:min(465px,94vw)}
+#market .mDeed{text-align:center;background:#fffdf4;box-shadow:inset 0 11px var(--stripe);border:2px solid var(--ink);border-radius:11px;padding:20px 8px 10px}
+#market .mDeed h3{font-size:clamp(24px,4.1vmin,39px);margin:2px 0 5px}
+#market .mHigh{justify-content:center;gap:10px;border-radius:11px;background:var(--ink);color:var(--paper);padding:8px 12px;min-height:56px}
+#market .mHigh.winning{background:#096052}
+#market .mHigh strong{font:clamp(23px,3.6vmin,38px)/1 var(--display);margin-left:auto;color:var(--accent);white-space:nowrap}
+#market .mHigh span{overflow-wrap:anywhere}
+#market .mHigh .face{width:40px;height:40px}
+#market .mFast{display:flex;gap:8px}
+#market .mFast button{flex:1;padding:11px 6px;white-space:nowrap;font-size:14px}
+#market .mCustom{margin-top:2px}
+#market .mBids{display:grid;grid-template-rows:20px 42px 40px;gap:inherit}
+#market .mBanner{display:grid;align-content:center;gap:10px;grid-row:1/-1;text-align:center}
+@media(prefers-reduced-motion:no-preference){
+ #market .mHigh.changed strong{animation:highBid .22s ease-out}
+ @keyframes highBid{from{scale:1.2;rotate:-3deg}}
+}
+@media(max-height:750px){
+ #market header{margin-bottom:9px}
+ #marketContent,#market:has(#marketPick) #marketContent{gap:10px}
+ #market .mList{max-height:23vh}
+ #market .mSide{padding:10px 12px;gap:8px}
+ #market .mStats{padding:6px 2px}
+ #market .mConfirm{padding:9px}
+ #market .mAssets .mList{max-height:27vh}
+ #market .mSide button.small{font-size:14px;padding:8px 10px}
+}
+@media(max-height:595px){
+ #market .mList{max-height:19vh}
+ #market .mDeed{padding:14px 6px 6px}
+ #marketContent,#market:has(#marketPick) #marketContent{gap:7px}
+ #market header{margin-bottom:7px}
+ #market .mSide,#market .mAssets .mSide{padding:8px;gap:5px}
+ #market .mAssets .mSide small:first-child{display:none}
+ #market .mAssets .mSide p{font-size:12px}
+ #market .mAssets .mList{max-height:25vh}
+ #market .mSide button.small{padding:6px}
+ #market h2{font-size:23px}
+ #market .mList button.mLot{min-height:45px;padding-block:4px}
+}
+
+/* Let the auctioneer speak beside the bid card, clear of the active seat. */
+body.playing:has(#market[data-mode="auction"]:not([hidden]),#market[data-mode="debt"]:not([hidden])) #sayBar:not(#over *) {
+  left:var(--edge);top:calc(var(--edge) + var(--rail) + 54px);transform:none;
+  max-width:calc(50vw - 245px - var(--edge));flex-direction:column;align-items:flex-start;
+  padding:10px;gap:6px;z-index:32
+}
+body.playing:has(#market[data-mode="debt"]:not([hidden])) #sayBar:not(#over *) { max-width:calc(50vw - 375px - var(--edge)) }
+@media(max-width:1050px){
+ #market[data-mode="debt"]{justify-items:end}
+ #market[data-mode="debt"] article{width:min(720px,calc(100vw - 180px))}
+ body.playing:has(#market[data-mode="debt"]:not([hidden])) #sayBar:not(#over *){max-width:calc(100vw - min(720px, 100vw - 180px) - 30px - var(--edge))}
+}
+@media(max-width:800px){
+ #market[data-mode="debt"] article{width:min(720px,96vw)}
+ body.playing:has(#market[data-mode="debt"]:not([hidden]),#market[data-mode="auction"]:not([hidden])) #sayBar:not(#over *){visibility:hidden}
+}
+body:has(#market:not([hidden])) #marketDock{visibility:hidden}

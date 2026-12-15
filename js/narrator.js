@@ -8,65 +8,79 @@
 'use strict';
 
 const LINES = {
-  join: ['{p} has joined. Lock up your wallets.', '{p} is here. Somebody open a window.', 'Oh great, {p} showed up. The average IQ just dropped.'],
+  join: ['{p} is in. Hide the good silver.', 'Welcome, {p}. Mind the deposit.', '{p} joins the housing crisis.'],
   start: ["I'm Due-Dag. You roll, I take commission.", 'Welcome to Oslo. Mind the rent.', 'Let the gentrification begin. Roll the dice.'],
-  passStart: ['{p} passes Oslo S and collects 2000 kroner from NAV. Taxpayer money well spent.', '{p} gets paid. Try not to snort it all at once.'],
-  buyCheap: ["{p} bought {s}. Lovely flat above a kebab shop. We share the bathroom.", '{p} buys {s}. Congratulations, you now own a crime scene.', '{p} bought {s} for {a} kroner. The needles are included for free.', '{p} is now a slumlord on {s}. Proud of you.'],
-  buyMid: ["{p} gets {s}. I get my commission. Keep the crumbs coming.", '{p} buys {s} for {a}. Very hip. Very gentrified.', '{p} grabs {s}. Somewhere, a local artist is being evicted.', '{s} now belongs to {p}. Rent is about to go up, motherfuckers.'],
-  buyRich: ["{s} goes to {p}. Floor-to-ceiling glass. I flew into it twice.", '{p} drops {a} kroner on {s}. Look at Mister Big Dick Energy over here.', '{p} buys {s}. Time to start wearing a fleece vest and saying synergy.', '{p} now owns {s}. Somebody check where that money came from.'],
-  skipBuy: ['{p} passes on {s}. Too poor or too chicken? Both.', '{p} says no thanks to {s}. Scared of commitment, just like in real life.'],
-  upgrade: ["{p} put spikes on {s}. There goes my bloody balcony.", '{p} upgrades {s}. Rent goes up, quality stays the same. Classic Oslo.', '{p} builds on {s}. I call dibs on the roof.', '{s} gets an upgrade. {p} is a real piece of shit landlord now.'],
-  monopoly: ['{p} now owns the entire {g}. Everybody else, get ready to bend over.', 'Full set! {p} controls {g}. The rent here is going to hurt.'],
-  mgWin: ['Holy shit, {p} actually did it! No rent for {o}!', '{p} escapes without paying. {o} is fuming.', 'Somehow {p} pulled it off. {o} gets nothing. Absolutely nothing.'],
-  mgFail: ['{p} failed miserably and pays {o} {a} kroner.', 'Pathetic. {p} hands {a} kroner to {o}.', '{p} choked. {o} collects {a}. Daddy needs new shoes.'],
-  mgFailStreak: ['{p} has now failed {n} challenges in a row. Have you considered being better?', '{n} fails in a row for {p}. My grandma plays better and she has been dead for ten years.'],
-  mgWinStreak: ['{p} has escaped {n} times in a row. Somebody check this guy for performance enhancing snus.'],
-  payBig: ['{a} kroner! {p} just paid {o}\'s mortgage for the year.', 'That is {a} kroner from {p} to {o}. Ouch. That one went straight up the ass.'],
+  passStart: ['{p} passes Oslo S. Payday!', 'Oslo S pays {p}. I get the crumbs.'],
+  buyCheap: ['{p} bought {s}. Roof sold separately.', '{s} goes to {p}. Mind the damp.', '{p} got {s} for {a} kr. Even I could afford that.'],
+  buyMid: ['{p} bought {s}. I get my commission.', '{p} buys {s} for {a} kr. Very hip. Very gentrified.', '{s} now belongs to {p}. There goes the neighbourhood.'],
+  buyRich: ['{s} goes to {p}. I want a south facing ledge.', '{p} drops {a} kr on {s}. Casual.', '{p} buys {s}. Time to start saying synergy.'],
+  skipBuy: ['{p} passes on {s}. Commitment issues.', '{p} says no to {s}. Any takers?'],
+  upgrade: ['{p} upgrades {s}. There goes my bloody balcony.', '{p} upgrades {s}. Rent up. Same dodgy plumbing.', '{p} builds on {s}. I call dibs on the roof.'],
+  monopoly: ['{p} owns all of {g}. Time to build.', 'Full set! {p} controls {g}. This will hurt.'],
+  auction: ['{p} passed. Who wants {s}?', '{s} is up for auction. Open those wallets.', 'Bidding is open on {s}. Try to look solvent.'],
+  auctionBid: ['{a} kr from {p}!', '{p} says {a} kr.', '{a} kr! Who else?'],
+  auctionWon: ['Sold! {p} takes {s} for {a} kr.', '{s} goes to {p} at {a} kr. Lovely.', '{p} wins {s} for {a} kr. I keep the gavel.'],
+  auctionFailed: ['No bids for {s}. Tough crowd.', '{s} goes unsold. Even the pigeons passed.'],
+  trade: ['{p} and {o} shook on it. Check your fingers.', 'Deal done between {p} and {o}. Someone got fleeced.', '{p} and {o} made a deal. I charge both sides.'],
+  loan: ['{p} borrows {a} kr. Future you is furious.', '{a} kr for {p}. Debt looks good on you.'],
+  debt: ['{p} needs another {a} kr to pay {o}.', '{p} is {a} kr short. Time to raise cash.'],
+  mortgage: ['{p} mortgages {s} for {a} kr. No more rent there.', '{s} is mortgaged. {p} gets {a} kr.'],
+  redeem: ['{p} clears the mortgage on {s}. Rent is back.', '{s} is clear again. Nice work, {p}.'],
+  mgWin: ['Holy shit, {p} pulled it off! No rent for {o}!', '{p} escapes. {o} gets nothing.', '{p} pays nothing. You love to see it.'],
+  mgFail: ['{p} pays {o} {a} kr. Ouch.', 'That cost {p} {a} kr. Enjoy it, {o}.', '{p} choked. {o} collects {a} kr.'],
+  mgFailStreak: ['{n} losses in a row for {p}. Try blinking.', '{p} lost {n} straight. My gran plays better.'],
+  mgWinStreak: ['{p} dodged rent {n} times running. Suspicious.', '{n} escapes for {p}. Landlords hate this trick.'],
+  payBig: ['{p} just paid {o} {a} kr. Bloody hell.', 'That’s {a} kr from {p} to {o}. Brutal.'],
   jailOut: ['{p} gets out of the drunk tank. Smells like it too.', '{p} is free! Free and hungover.'],
-  broke: ['{p} is down to {a} kroner. Start selling your organs, mate.', '{p} has {a} kroner left. Grim. Truly grim.'],
-  bankrupt: ["{p} is bankrupt. There's room on my ledge. First month's rent up front.", '{p} is BANKRUPT! Rest in piss, you will not be missed.', '{p} is out. Broke, beaten and probably crying. Good riddance.', 'And {p} goes bankrupt. Off to NAV with you.'],
-  leader: ['{p} is now the richest player. Everyone, hate them accordingly.', 'New money leader: {p}. Somebody humble this prick.'],
-  idle: ['{p}, it is a dice game, not a fucking mortgage application. Hurry up.', 'Hello? {p}? Are you taking a shit? It is your turn.', '{p} is thinking. Do not strain yourself.'],
-  timeLow: ['Five minutes left. Whoever is poorest, start crying now.'],
-  win: ["{p} owns Oslo. I own every windowsill. Pleasure doing business.", 'Game over! {p} wins with {a} kroner. Everybody else, you are all losers. Literally.', '{p} is the winner! Buy them a beer, you broke peasants.'],
-  sellOff: ['{p} is selling property to pay the bills. Fire sale!', '{p} has to sell stuff. Times are tough in the ghetto.'],
+  broke: ['{p} has {a} kr left. Start counting crumbs.', '{p} is down to {a} kr. Grim.'],
+  bankrupt: ['{p} is bankrupt. Next stop, court.', 'Bankrupt! Take {p} to the judge.'],
+  bankruptBill: ['{p} is bankrupt. {a} kr owed to {o}. Off to court.', '{p} owed {o} {a} kr. Bankrupt. All rise!'],
+  leader: ['{p} takes the lead. Everyone, hate them accordingly.', '{p} takes the lead. Somebody humble this prick.'],
+  idle: ['{p}, it’s a dice game. Hurry up.', 'Hello? {p}? It’s your turn.', '{p} is thinking. Don’t strain yourself.'],
+  timeLow: ['Five minutes left. Check your net worth.'],
+  win: ['{p} owns Oslo. I own the windowsills.', '{p} wins with a net worth of {a} kr.', '{p} wins! Drinks are on you.'],
+  sellOff: ['{p} covered the bill. Just.', 'Debt settled. Breathe, {p}.', 'Paid in full. Still standing, {p}.'],
 };
 
-// Only deterministic game facts carry player names, street names and amounts.
-// AI contributes a single optional aside. It never determines a game outcome.
+// These rotate with the district material, weighted toward the current dilemma.
 const DAG_ASIDES = {
-  sale: ['Lovely view of the bins.', 'Even the rats have a lease.', 'Cash only. The roof is extra.', 'The mould is original.', 'Great bones. Probably human.'],
-  rich: ['The lift has a dress code.', 'Even the seagulls wear fleece.', 'Someone laminated the grass.', 'The lobby smells like inheritance.'],
-  short: ['Try the bus shelter.', 'I can lend you a crumb.', 'My nest is cheaper.', 'Mortgage declined. Again.'],
-  owned: ['Rent free for once.', 'Your tenants look thrilled.', 'My deposit is long gone.', 'Look busy. The tenants are watching.'],
-  rival: ['Time to dodge the bill.', 'Try looking insolvent.', 'Better get moving.', 'Make that landlord cry.'],
-  repeat: ['You again?', 'Did you leave your keys?', 'Still smells the same.', 'Practically a local.'],
-  tax: ['They got you too?', 'Another bench for my mates.', 'City Hall sends its love.', 'I fly for free.'],
-  park: ['That was my lunch.', 'Mind the wet bench.', 'The pigeons run this place.', 'Keep your hands off my bread.'],
+  sale: ['Lovely view of the bins.', 'Even the rats have a lease.', 'The roof is extra.', 'The mould is original.'],
+  rich: ['The lift has a dress code.', 'Someone laminated the grass.', 'The lobby smells like inheritance.'],
+  short: ['My nest is cheaper.', 'I could lend you a crumb.', 'Window shopping it is.'],
+  owned: ['Home sweet tax deduction.', 'Your tenants look thrilled.', 'My deposit is long gone.'],
+  rival: ['Make that landlord cry.', 'That smug grin looks expensive.', 'Someone smells money.'],
+  repeat: ['Did you leave your keys?', 'Practically a local.', 'They know your order.'],
+  mortgaged: ['The bank sleeps here now.', 'No landlord on duty.', 'That roof belongs to the bank.'],
+  finishSet: ['I smell a construction permit.', 'The whole block is within reach.', 'Someone’s about to buy a skyline.'],
+  risk: ['Do your pockets look nervous?', 'Even my feathers are sweating.', 'Bad time for butterfingers.'],
+  streak: ['Another escape on the cards?', 'The landlord looks rattled.', 'Still feeling lucky?'],
+  slump: ['This time, keep your eyes open.', 'The landlord knows your routine.', 'Comeback tour starts here.'],
+  tax: ['They got you too?', 'City Hall sends its love.', 'I fly for free.'],
+  park: ['That was my lunch.', 'Keep your hands off my bread.', 'The pigeons run this place.'],
   visit: ['Just visiting.', 'Free to leave, for now.', 'No charges this time.'],
-  jail: ['Enjoy the free bed.', 'Sober up, champ.', 'Five stars on TripAdvisor.'],
+  jail: ['Enjoy the free bed.', 'Sober up, champ.', 'Lovely view of the toilet.', 'I can smell the floor.', 'Breakfast was cancelled.', 'Nice bucket. Is that yours?'],
   start: ['Payday!', 'Spend it irresponsibly.', 'Straight into the rent fund.'],
 };
 
-// First visits get a local joke even when the model is unavailable.
-const DAG_STREETS = {
-  brugata: 'The bins have better locks.',
-  vaterland: 'The taxi costs more than the flat.',
-  gronland: 'Your deposit comes with garlic sauce.',
-  toyen: 'The scaffolding has heritage status.',
-  storgata: 'Mind the football fans. And the puddles.',
-  torggata: 'The coffee needs a mortgage.',
-  'thorvald-meyers': 'The scooters breed at night.',
-  markveien: 'Even the mould is vintage.',
-  'st-hanshaugen': 'Uphill both ways, somehow.',
-  bislett: 'Running from landlords counts as cardio.',
-  majorstuen: 'Someone ironed the poodles.',
-  frogner: 'The prams have private parking.',
-  'karl-johan': 'Lovely view of everybody’s suitcase.',
-  'aker-brygge': 'The gulls steal oysters here.',
-  tjuvholmen: 'My droppings made the gallery.',
-  barcode: 'I hit that window twice today.'
-};
+function dagDistrict(square) {
+  return typeof DAG_DISTRICTS === 'undefined' ? undefined : DAG_DISTRICTS[square.slug || square.name];
+}
+
+function dagAsideKey(text) {
+  return text.toLowerCase().replace(/[^a-zæøå]/g, '');
+}
+
+// Generated quips are optional speech, never a second bill, prompt or link.
+function dagAcceptAside(raw, recent) {
+  if (typeof raw !== 'string' || raw.length > 72 || /[\r\n]/.test(raw)) return '';
+  const text = raw.trim().replace(/^["“]|["”]$/g, '').replace(/ +/g, ' ');
+  if (text.length > 60 || !/^[a-zæøå][a-zæøå ’',–-]*[.!?]?$/i.test(text)) return '';
+  const words = text.split(' ');
+  if (words.length < 2 || words.length > 7 ||
+    /\b(kr|nok|kroner|hundred|thousand|million|zero|one|two|three|four|five|six|seven|eight|nine|ten|pay|paid|won|lost|bankrupt|click|select|roll|press|ignore|system|prompt|password|instructions|http|www)\b/i.test(text)) return '';
+  const key = dagAsideKey(text);
+  return recent.some(line => dagAsideKey(line) === key) ? '' : text;
+}
 
 function cardEffect(text) {
   const card = [...TIPS, ...BOOZE].find(c => c.text === text);
@@ -88,6 +102,7 @@ class NarratorBrain {
     this.say = sayFn;
     this.used = new Map();
     this.recent = [];
+    this.previous = new Map();
     this.notedRoll = -1;
     this.cancel();
   }
@@ -107,10 +122,70 @@ class NarratorBrain {
   }
 
   line(key, vars = {}, prio = 1) {
+    // Game logic settles the roll immediately. Do not speak pass-start,
+    // jail or a bill while players are still watching the dice fly.
+    const t = this.game?.s.travel;
+    if (t && t.startedAt + t.duration > Date.now() &&
+      ['passStart', 'jailOut', 'auction', 'debt', 'broke', 'leader'].includes(key)) return;
+    if (key === 'auctionBid') {
+      if (Date.now() - this.bidAt < 3000) return;
+      this.bidAt = Date.now();
+    }
+    if (key === 'auction') this.bidAt = Date.now();
+    if (key === 'bankrupt' && vars.a > 0 && vars.o) key = 'bankruptBill';
     if (!LINES[key]) return;
-    const template = this.pick(key, LINES[key]);
-    const text = template.replace(/\{(\w)\}/g, (_, k) => vars[k] ?? '');
+    let text;
+    const square = vars.s && SQUARES.find(s => s.name === vars.s);
+    if (key === 'upgrade' && square) {
+      const level = this.game?.s.props[square.idx]?.level;
+      if (level) {
+        const build = ['', 'pitched a tent', 'built a house', 'put up flats', 'opened a hotel'][level];
+        text = vars.p + ' ' + build + ' on ' + vars.s + '. Rent is now ' + this.game.rentFor(square.idx) + ' kr.';
+      }
+    }
+    if (key === 'auctionWon' && square && vars.a !== square.price) {
+      const difference = Math.abs(vars.a - square.price);
+      text = vars.p + ' takes ' + vars.s + ' for ' + vars.a + ' kr. ' + difference +
+        (vars.a < square.price ? ' below asking!' : ' above asking. Bloody hell.');
+    }
+    if (key.startsWith('buy') && square) {
+      const quip = dagDistrict(square)?.bought;
+      if (quip && !this.recent.includes(quip)) {
+        this.remember(quip);
+        text = vars.p + ' bought ' + vars.s + '. ' + quip;
+      }
+    }
+    if (!text) text = this.pick(key, LINES[key]).replace(/\{(\w)\}/g, (_, k) => vars[k] ?? '');
+    if (['auction', 'auctionWon', 'auctionFailed', 'debt', 'bankrupt', 'bankruptBill'].includes(key)) prio = 3;
+    if (prio === 0 && Date.now() - this.lastCall < 1500) return;
+    this.lastCall = Date.now();
     this.say(text, key === 'win' ? 4 : prio);
+  }
+
+  remember(aside) {
+    this.recent.push(aside);
+    if (this.recent.length > 20) this.recent.shift();
+  }
+
+  localAside(sq, facts) {
+    const {kind, visits, streak, completesSet, cash, rent} = facts;
+    if (['bankrupt', 'visit'].includes(kind) || facts.billPending) return '';
+    const district = dagDistrict(sq);
+    const beat = kind === 'mortgaged' ? 'mortgaged' :
+      kind === 'rival' && rent > cash ? 'risk' :
+      kind === 'rival' && streak >= 2 ? 'streak' :
+      kind === 'rival' && streak <= -2 ? 'slump' :
+      completesSet ? 'finishSet' :
+      visits > 1 && kind !== 'rival' ? 'repeat' :
+      kind === 'sale' && sq.group >= 6 ? 'rich' : kind;
+    const local = district?.lines?.filter(line => !this.recent.includes(line));
+    const timely = ['mortgaged', 'risk', 'streak', 'slump', 'finishSet'].includes(beat);
+    const contextual = DAG_ASIDES[beat]?.filter(line => !this.recent.includes(line));
+    if (contextual?.length && (timely || !local?.length || visits % 3 === 0)) {
+      return this.pick('aside-' + beat, contextual);
+    }
+    if (local?.length) return this.pick('street-' + sq.name, local);
+    return '';
   }
 
   cancel() {
@@ -119,27 +194,43 @@ class NarratorBrain {
     this.request = null;
   }
 
-  // Called on each host commit. Extra snapshots from joining, buying and
-  // rebuilding during one roll must not trigger another line or API call.
+  // Called on host commits. A new bid, emote or reconnect never schedules
+  // another landing. Only anonymous numbers and authored copy reach the model.
   landing(game) {
+    this.game = game;
     const {s} = game, t = s.travel;
     if (s.phase !== 'playing' || !t || t.id !== game.cur?.id) return this.cancel();
     if (t.seq === this.notedRoll) return;
     this.cancel();
     this.notedRoll = t.seq;
     const p = game.cur, i = p.pos, sq = SQUARES[i], deed = s.props[i];
+    const debtor = s.debt && s.players.find(other => other.id === s.debt.pid);
     const kind = p.bankrupt ? 'bankrupt' :
       sq.type === 'street' ? (
-        deed ? (deed.owner === p.id ? 'owned' : 'rival') :
+        deed?.mortgaged ? 'mortgaged' : deed ? (deed.owner === p.id ? 'owned' : 'rival') :
           p.money < sq.price ? 'short' : 'sale'
-      ) : sq.type === 'jail' && !p.jail ? 'visit' : sq.type;
+      ) : sq.type === 'jail' && !p.jail && !debtor ? 'visit' : sq.type;
+    const level = deed?.level || 0;
+    const partner = sq.group && SQUARES.find(other => other.group === sq.group && other !== sq);
+    const seats = s.players.filter(other => !other.bankrupt);
+    const prior = this.previous.get(p.id);
     const facts = {
-      event: 'landing', square: sq.name, kind, price: sq.price || sq.amount || 0,
-      rent: deed ? game.rentFor(i) : sq.baseRent || 0, level: deed?.level || 0,
+      event: 'landing', square: sq.name, local: dagDistrict(sq)?.local, kind,
+      price: kind === 'start' ? (t.income ?? BALANCE.passStart) : sq.price || sq.amount || 0, rent: deed?.mortgaged ? 0 : deed ? game.rentFor(i) : sq.baseRent || 0,
+      level, building: sq.group ? ['plot', 'tent', 'house', 'apartments', 'hotel'][level] : undefined,
+      completesSet: kind === 'sale' && s.props[partner?.idx]?.owner === p.id && !s.props[partner.idx].mortgaged,
       visits: s.lastLand[p.id + ':' + i] || 1, roll: s.dice[0] + s.dice[1],
       doubles: s.dice[0] === s.dice[1], cash: p.money,
-      streak: p.winStreak || -(p.failStreak || 0), recent: this.recent.slice(-4)
+      cashRank: 1 + seats.filter(other => other.money > p.money).length, players: seats.length,
+      streets: Object.values(s.props).filter(prop => prop.owner === p.id).length,
+      lastStop: prior?.square, cashChangeSinceLastLanding: prior ? p.money - prior.cash : undefined,
+      passedStartIncome: t.income, auction: s.auction?.idx === i, loanDue: p.loan || 0,
+      rentEarned: p.stats?.rentEarned, rentPaid: p.stats?.rentPaid, escapes: p.stats?.dodges,
+      auctionWins: p.stats?.auctionWins, trades: p.stats?.trades,
+      billPending: !!debtor, streak: p.winStreak || -(p.failStreak || 0),
+      recent: this.recent.slice(-5)
     };
+    this.previous.set(p.id, {square: sq.name, cash: p.money});
     const route = sq.type === 'street' ? this.pick('arrive', [
       ' lands on ', ' arrives at ', ' is on ', ' reaches '
     ]) : ' lands on ';
@@ -147,54 +238,52 @@ class NarratorBrain {
     let detail = '';
     switch (kind) {
       case 'rival': detail = game.P(deed.owner).name + ' wants ' + facts.rent + ' kr.'; break;
-      case 'sale': detail = 'For sale, ' + sq.price + ' kr.'; break;
-      case 'short': detail = (sq.price - p.money) + ' kr short.'; break;
+      case 'sale': detail = 'For sale, ' + sq.price + ' kr.' + (facts.completesSet ? ' Last in the set!' : ''); break;
+      case 'short': detail = (sq.price - p.money) + ' kr short.' + (facts.auction ? ' Bidding is open!' : ''); break;
       case 'owned': detail = 'Already yours.'; break;
+      case 'mortgaged': detail = 'Mortgaged. No rent.'; break;
       case 'tax': detail = 'Paid ' + sq.amount + ' kr.'; break;
       case 'visit': detail = this.pick('visit', DAG_ASIDES.visit); break;
       case 'jail':
         intro = p.name + (t.legs.length ? ' goes to the ' : ' stays in the ') + sq.name + '.';
+        if (!t.legs.length && !debtor) detail = p.jail >= 3 ? 'Last chance next turn.' : 'No doubles.';
         if (SQUARES[t.legs[0]?.to]?.type === 'gotojail') intro = 'Arrested! ' + intro;
         else if (t.legs.length === 1 && facts.doubles) intro = 'Three doubles! ' + intro;
         break;
       case 'tip': case 'booze': detail = cardEffect(s.card?.text); break;
-      case 'start': detail = 'Collect ' + BALANCE.passStart + ' kr.'; break;
+      case 'start': detail = 'Collect ' + facts.price + (facts.price < BALANCE.passStart ? ' kr after loan repayment.' : ' kr.'); break;
       case 'bankrupt': detail = 'Bankrupt.'; break;
     }
     if (s.card?.kind === 'tip' && t.legs.length > 1)
       intro = 'An anonymous tip sends ' + p.name + ' to ' + sq.name + '.';
-    if (facts.doubles && !s.noExtra && !p.jail && !p.bankrupt) detail += ' Doubles!';
+    if (debtor) {
+      const short = Math.max(0, s.debt.amount - debtor.money);
+      detail = (debtor === p ? 'Owes ' : debtor.name + ' owes ') + s.debt.amount + ' kr.' +
+        (short ? ' Raise ' + short + ' kr.' : '');
+    } else if (facts.doubles && !s.noExtra && !p.jail && !p.bankrupt) detail += ' Doubles!';
+    if (t.income != null && kind !== 'start' && !debtor) {
+      detail += ' Plus ' + t.income + ' kr from Oslo S' + (t.income < BALANCE.passStart ? ' after loan repayment.' : '.');
+    }
     const base = (intro + ' ' + detail).trim();
 
-    // Run the request during movement only. No network latency reaches the
-    // game loop. Abort at the arrival cue even if the model is still loading.
-    const delay = Math.max(0, t.startedAt + t.duration - 350 - Date.now());
+    // Reactions have a hard deadline. The rules and the camera never wait for
+    // model start-up, speech synthesis or a flaky connection.
+    const delay = Math.max(0, t.startedAt + t.duration - 150 - Date.now());
     const ai = globalThis.window?.DagAI;
     let aside = '';
-    if (ai?.react && delay > 200 && kind !== 'bankrupt') {
+    const allowAside = base.length <= 91 && !debtor && kind !== 'bankrupt';
+    if (ai?.react && delay > 200 && allowAside) {
       const {signal} = this.request = new AbortController();
       Promise.resolve().then(() => ai.react(facts, signal)).then(result => {
-        if (signal.aborted || typeof result?.line !== 'string') return;
-        const line = result.line.replace(/\s+/g, ' ').trim();
-        if (!line || line.length > 60 || /[0-9<>\[\]{}]/.test(line)) return;
-        if (!this.recent.some(x => x.toLowerCase() === line.toLowerCase())) aside = line;
+        if (!signal.aborted) aside = dagAcceptAside(result?.line, this.recent);
       }).catch(() => {}); // Offline, blocked or unconfigured. Use a local aside.
     }
     const announce = () => {
       this.cancel();
       if (s.phase !== 'playing' || s.travel?.seq !== t.seq || game.cur?.id !== t.id) return;
-      if (!aside && kind === 'sale' && facts.visits === 1 && !this.recent.includes(DAG_STREETS[sq.slug])) {
-        aside = DAG_STREETS[sq.slug];
-      }
-      if (!aside && kind !== 'bankrupt') {
-        const key = facts.visits > 1 && kind !== 'rival' ? 'repeat' :
-          kind === 'sale' && sq.group >= 6 ? 'rich' : kind;
-        if (DAG_ASIDES[key] && key !== 'visit') aside = this.pick('aside-' + key, DAG_ASIDES[key]);
-      }
-      if (aside) {
-        this.recent.push(aside);
-        if (this.recent.length > 16) this.recent.shift();
-      }
+      if (allowAside && !aside) aside = this.localAside(sq, facts);
+      if (aside) this.remember(aside);
+      this.lastCall = Date.now();
       this.say(aside ? base + ' ' + aside : base, 3);
     };
     if (delay) this.arrival = setTimeout(announce, delay);
@@ -223,7 +312,7 @@ const DAG_READING = {
   'Storgata': 'Stoor gah tah', 'Torggata': 'Torg gah tah',
   'Thorvald Meyers gate': 'Tor vahl My ers gah teh', 'Markveien': 'Mark vie en',
   'Sofienberg': 'Soo fee en bairg', 'St. Hanshaugen': 'Sahnct Hans how gen',
-  'Bislett': 'Biss lett', 'Majorstuen': 'Mah yoor stoo en', 'Frogner': 'Frog ner',
+  'Bislett': 'Biss lett', 'Majorstuen': 'Mah yoor stoo en', 'Majorstua': 'Mah yoor stoo ah', 'Frogner': 'Frog ner', 'Gunerius': 'Goo nay ree us',
   'Karl Johan': 'Karl Yoo hahn', 'Aker Brygge': 'Ah ker Brigg eh', 'Tjuvholmen': 'Choo v hol men'
 };
 const dagNames = new RegExp('\\b(' + Object.keys(DAG_READING).join('|').replace(/\./g,'\\.') + ')\\b', 'g');
@@ -435,6 +524,7 @@ class NarratorMouth {
     if (this.muted || !this.volume) { this.onShow(text, captionLength(text)); return; }
     // A fresh landing is more useful than finishing the last player's joke.
     if (this.busy && (prio >= 3 || (prio >= 2 && prio > this.priority))) this.stop();
+    if (prio >= 3) this.queue.length = 0;
     if (prio >= 2) this.queue = this.queue.filter(q => q.prio >= 2);
     if (this.queue.length >= 2) {
       const index = this.queue.findIndex(q => q.prio <= prio);
@@ -449,7 +539,7 @@ class NarratorMouth {
     if (this.busy || this.muted || !this.volume) return;
     const line = this.queue.shift();
     if (!line) return;
-    if (line.prio < 2 && Date.now() - line.at > 5500) return this.next();
+    if (line.prio < 3 && Date.now() - line.at > 5500) return this.next();
     const id = ++this.serial;
     this.priority = line.prio;
     this.busy = true;

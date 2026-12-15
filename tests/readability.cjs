@@ -94,6 +94,31 @@ function exercise() {
     expect(Director.isMap!==previous,'map toggle failed');
     checkTurn();
   }
+  async function deskTools(){
+    const original=App.S.deadline;
+    const world=id('world');
+    await pause(440);
+    const [x,y]=OsloCity.project(1);
+    expect(OsloCity.hit(x,y)===1,'Brugata center is not a tile');
+    world.dispatchEvent(new PointerEvent('pointermove',{clientX:x,clientY:y,pointerType:'mouse'}));
+    await pause(190);
+    const peek=id('streetPeek');
+    expect(visible(peek)&&/Brugata/.test(text(peek))&&/Ada/.test(text(peek))&&hasAmount(peek,150),'hover lost street name, owner or rent: '+text(peek));
+    world.dispatchEvent(new PointerEvent('pointerleave'));
+    expect(!visible(peek),'hover stuck');
+    const first=reachable(id('heads').firstElementChild);
+    first.click();
+    expect(visible(id('players'))&&/Net worth/i.test(text(id('players'))),'seat did not open a portfolio');
+    const deed=reachable(id('players').querySelector('.portfolio button'));
+    expect(/Brugata/.test(text(deed))&&hasAmount(deed,150),'portfolio deed lost rent');
+    deed.click();
+    expect(visible(id('inspect'))&&/Brugata/.test(text(id('inspect'))),'portfolio opened wrong lot');
+    reachable(id('dismissLot')).click();
+    reachable(id('reactButton')).click();
+    reachable(id('reactions').firstElementChild).click();
+    expect(Social.pose({p:App.S.players[0]})?.gesture==='dance','gesture missing on local player');
+    expect(App.S.deadline===original,'desktop tools changed the turn length');
+  }
   async function inspectOffer() {
     const deadline=App.S.deadline;
     reachable(id('location')).click();
@@ -135,6 +160,7 @@ function exercise() {
     }
     const before=id('zoom').value;
     await map(); action(/roll/i);
+    await deskTools();
     await map(); action(/roll/i);
     expect(id('zoom').value===before,'map lost the manually selected zoom');
     await map();
@@ -154,6 +180,7 @@ function exercise() {
     expect(!/Toll Ring/i.test(turn()),'destination revealed during dice toss: '+turn());
     await wait('first destination',()=>App.animating && /Toll Ring/i.test(turn()));
     await wait('tax arrival',()=>!App.animating);
+    await pause(760); // Allow the animated cash counter to settle.
     const debit=heads(14000)[0].querySelector('.difference');
     expect(debit && hasAmount(debit,1000) && /[−-]/.test(text(debit)),'missing tax change on arrival');
     await wait('roll again',()=>App.S.decision==='roll');
@@ -163,7 +190,7 @@ function exercise() {
     await pause(240);
     expect(!/Barcode|Anonymous Tip/i.test(turn()) && !visible(id('cardBox')),'card revealed on dice: '+turn());
     await wait('tip leg',()=>App.animating && /Anonymous Tip/i.test(turn()));
-    const diversionAt=App.S.travel.startedAt+850+App.S.travel.legs[0].ms;
+    const diversionAt=App.S.travel.startedAt+ROLL_MS+App.S.travel.legs[0].ms;
     expect(Date.now()<diversionAt,'first destination appeared too late');
     while (Date.now()<diversionAt) {
       expect(!/Barcode/i.test(turn()) && !visible(id('cardBox')),'card spoiled on first leg: '+turn());
@@ -175,16 +202,19 @@ function exercise() {
     expect(visible(card) && /Barcode/i.test(text(card)),'card missing or clipped on diversion: '+JSON.stringify(card.getBoundingClientRect()));
     await wait('offer at Barcode',()=>!App.animating && App.S.decision==='buy');
     checkTurn(); action(/pass/i).click();
-    await wait('second extra roll',()=>App.S.decision==='roll');
+    expect(App.S.decision==='auction' && App.S.auction.idx===27,'no auction on pass');
+    await wait('second extra roll',()=>App.S.decision==='roll',17000);
 
     roll(1,3);
     await wait('Vaterland',()=>!App.animating && App.S.decision==='buy');
     expect(App.S.offer===3 && App.S.players[0].money===16000,'START income or offer missing');
+    await pause(760);
     checkTurn(); projection(700,180,360,15300);
     await inspectOffer();
     await map(); projection(700,180,360,15300);
     action(/buy/i).click();
     await wait('build phase',()=>App.S.decision==='build');
+    await pause(760);
     heads(15300);
     expect(/Ada bought Vaterland/i.test(text(id('effect'))) && hasAmount(id('effect'),700),'purchase receipt missing');
     for(const [idx,cost,current,next] of [[3,420,360,540],[1,360,300,450]]) {
@@ -198,6 +228,7 @@ function exercise() {
     }
     reachable(document.querySelector('#upgrades button')).click();
     await wait('tent',()=>App.S.props[1].level===1);
+    await pause(760);
     heads(14940);
     expect(/tent on Brugata/i.test(text(id('effect'))) && hasAmount(id('effect'),360),'build receipt missing');
     action(/done|finish/i).click();
@@ -243,7 +274,7 @@ try {
   const page=path.join(dir,'test.html');
   fs.writeFileSync(page,'<!doctype html><meta charset="utf-8"><body><pre>Readability</pre>'+script(orchestrate));
   const result=spawnSync(browser,['--headless=new','--disable-gpu','--disable-background-networking','--no-first-run',
-    '--no-default-browser-check','--mute-audio','--window-size=1500,970','--dump-dom','--virtual-time-budget=110000',
+    '--no-default-browser-check','--mute-audio','--window-size=1500,970','--dump-dom','--virtual-time-budget=175000',
     '--user-data-dir='+path.join(dir,'profile'),pathToFileURL(page).href],{encoding:'utf8',windowsHide:true,timeout:110000});
   const report=result.stdout?.match(/<pre>([\s\S]*?)<\/pre>/)?.[1];
   console.log(report||result.stderr||result.error||'No browser output');
