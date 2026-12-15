@@ -7,7 +7,10 @@ window.OsloSigns=(()=>{
  const panels=[],owners=[],sales=[];
  const money=n=>n.toLocaleString('nb-NO').replace(/\s/g,' ')+' kr';
  const types=['LOT','TENT','HOUSE','FLATS','HOTEL'];
- const left=-2.99,ridge=21.86,width=3.02;
+ // The printed artwork includes the numbers. Scale its frame once in world
+ // space so the lettering, posts and shadow all grow in the same proportion.
+ const scale=1.35,left=-2.96,ridge=22.65,width=3.02;
+ const margin=2.6*scale;
  // Each printed face has its own silhouette. All three rows keep a common
  // reading order so that price, rent and the building survive a quick pan.
  function print(c,slug,main,heading,foot,event){
@@ -223,10 +226,11 @@ window.OsloSigns=(()=>{
   const rise=e.clamp((t-380)/520);
   if(!rise)return;
   const h=height+1.13*(1-(1-rise)**3+.09*Math.sin(Math.PI*rise));
-  const p=(x,y)=>e.quay(i,ridge,h+y*rise,left-1.24+x);
+  const pole=left-1.24*scale;
+  const p=(x,y)=>e.quay(i,ridge,h+y*rise,pole+x);
   const w=e.clamp(e.cam.f/e.screen(p(0,0))[2]*.055,1,3);
   const wave=quiet.matches?0:.08*Math.sin(e.tm*3.7+i);
-  e.poly([e.quay(i,ridge,height-.22,left-1.24),p(0,0)],null,ink,w*1.62);
+  e.poly([e.quay(i,ridge,height-.22,pole),p(0,0)],null,ink,w*1.62);
   e.poly([p(0,-.05),p(1.63,wave),p(1.32,-.41+wave),p(1.63,-.8+wave),p(0,-.87)],col,ink,w);
   e.poly([p(.18,-.05),p(.18,-.85)],null,paper,w*.87);
   e.poly([p(.69,-.19),p(.88,-.45),p(.66,-.68),p(.44,-.44)],paper,ink,w*.62)
@@ -251,15 +255,15 @@ window.OsloSigns=(()=>{
   // tickets away from the name band and downstage of occupied pawn slots.
   const axis=e.cam.yaw-e.road(i).a,side=Math.sin(axis);
   const across=side*side,occupied=side<0&&s.players.some(p=>!p.bankrupt&&p.pos===i);
-  const offset=-2.66+(occupied?4.02*across:0);
-  const [x,y]=e.screen(e.quay(i,21.97+1.33*across,.12,offset));
+  const offset=-2.06+(occupied?3.7*across:0);
+  const [x,y]=e.screen(e.quay(i,22.35+1.6*across,.12,offset));
   if(x<0||x>e.W||y<0||y>e.H)return;
   const sold=t>=900&&t<1560;
   const value=sold?'SOLGT':pr?.mortgaged?'BANK':String(owner?rent:bid?(bid.bid||bid.min):q.price);
-  const size=e.clamp(z*.97,9,16),w=Math.min(size*(value.length*.58+1),e.clamp(z*4.2,26,69));
+  const size=e.clamp(z*.97,9,16)*scale,w=Math.min(size*(value.length*.58+1),e.clamp(z*4.2,26,69)*scale);
   const fill=sold?red:owner?ink:paper;
-  e.roundBox(x-w/2,y-size*.72,w,size*1.44,2.4,fill,owner?.color||ink,owner?1.9:1.3);
-  e.label(value,x,y+.4,size,sold?paper:owner?(event?gold:paper):ink,null,0,w-4)
+  e.roundBox(x-w/2,y-size*.72,w,size*1.44,2.4*scale,fill,owner?.color||ink,(owner?1.9:1.3)*scale);
+  e.label(value,x,y+.4*scale,size,sold?paper:owner?(event?gold:paper):ink,null,0,w-4*scale)
  }
  function place(e,s,info){
   const {q,owner,pr}=info,i=q.idx;
@@ -280,21 +284,22 @@ window.OsloSigns=(()=>{
   const crowded=s.players.filter(p=>p.pos===i&&!p.bankrupt).length>2;
   const height=crowded?1.02:1.77;
   if(owner)e.add(base,(x,y,z)=>{
-   if(z>=20&&y-z*3.3<=e.H&&y+z>=0)pennant(e,i,owner.color,age,height)
-  },2.6,crowded?2.45:.02);
+   if(z>=20&&y-z*3.3*scale<=e.H&&y+z*scale>=0)pennant(e,i,owner.color,age,height*scale)
+  },margin,crowded?2.45:.02);
   e.add(base,(x,y,z,d)=>{
-   if(d<1.6||y-z*3.3>e.H||y+z<0)return;
+   if(d<1.6||y-z*3.3*scale>e.H||y+z*scale<0)return;
    const bid=s.auction?.idx===i?s.auction:null;
    const event=s.cityEvent?.group===q.group&&!pr?.mortgaged?s.cityEvent.percent:0;
    const dir=e.road(i),depth=(cam.x-base[0])*dir.s+(cam.z-base[1])*dir.c;
    const side=depth<0?-1:1;
-   const at=(dx,h,r=0)=>quay(i,ridge+r,h,left+dx);
-   const small=z<20,stroke=e.clamp(z*.052,.8,3.4);
+   const at=(dx,h,r=0)=>quay(i,ridge+r*scale,h*scale,left+dx*scale);
+   const small=z<20,stroke=e.clamp(z*.052,.8,3.4)*scale;
    if(!small){
     poly([at(-1.57,.02,-.72),at(1.53,.02,-.78),at(1.72,.02,.55),at(-1.45,.02,.68)],'#311d3754',null);
     // The two sides of the A-frame meet at the hinge. Switch to its
     // opposite print when the lens crosses the street, never mirror type.
-    for(const dx of [-1.39,1.39]){
+    // Inset the legs to keep both feet on the street's own paving.
+    for(const dx of [-1.26,1.26]){
      poly([at(dx,0,-.73),at(dx,height),at(dx,0,.73)],null,ink,stroke*2);
      poly([at(dx,.03,-.73),at(dx,height),at(dx,.03,.73)],null,'#bc8157',stroke*.9);
      poly([at(dx,.69,-.45),at(dx,.69,.45)],null,ink,stroke)
@@ -313,8 +318,8 @@ window.OsloSigns=(()=>{
     stamp(e,age);
     g.restore()
    }
-   if(s.phase==='playing'&&(small||dx*vy-dy*vx<z*z*2))tag(e,i,info,bid,event,age,z,s)
-  },2.6,e.camAmount>.35?-3.6:0)
+   if(s.phase==='playing'&&(small||dx*vy-dy*vx<z*z*2*scale*scale))tag(e,i,info,bid,event,age,z,s)
+  },margin,e.camAmount>.35?-3.6:0)
  }
  return {place}
 })();

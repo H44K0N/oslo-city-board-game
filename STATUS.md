@@ -4,6 +4,11 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
+## Desktop release 41
+
+- Enlarged each pavement sign and the prices, bids and rent figures printed on it by 35%. The compact map tickets and their numbers use the same scale. Adjusted the stands to keep the figures clear of the active pawn and the feet on their own paving.
+- Checked all 16 streets with one and eight pawns, including sale, bid, rent and mortgage states. The projection checks passed for close, purchase and normal framing. No map tickets overlapped in the four board orientations at five desktop sizes.
+
 ## Desktop release 40
 
 - A shared auction opens automatically on each active player's screen after the pawn arrives. It works for passes, timeouts, players short on cash and players who reconnect during bidding. Esc minimizes it and A reopens it. Bids and time extensions leave a minimized auction alone. Your camera stays put and a trade draft survives the interruption. Room invites include the new version.
