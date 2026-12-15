@@ -25,10 +25,21 @@ for (const f of jsFiles) {
   }
 }
 
-// 2. Every <script src> in index.html exists.
+// 2. Every local script and stylesheet in index.html exists (cache-busting ?v= ignored),
+//    and every js/ file except workers is actually loaded.
 const html = readFileSync(path.join(root, 'index.html'), 'utf8');
-for (const [, src] of html.matchAll(/<script[^>]*src="([^"]+)"/g)) {
-  if (!/^https?:/.test(src) && !existsSync(path.join(root, src))) err(`index.html loads ${src}, which does not exist`);
+const loaded = new Set();
+for (const [, ref] of html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"/g)) {
+  if (/^(https?:|data:|#)/.test(ref)) continue;
+  const file = ref.split(/[?#]/)[0];
+  loaded.add(file);
+  if (!existsSync(path.join(root, file))) err(`index.html loads ${ref}, which does not exist`);
+}
+const versions = new Set([...html.matchAll(/\?v=(\w+)/g)].map((m) => m[1]));
+if (versions.size > 1) err(`index.html mixes cache-busting versions (${[...versions].join(', ')}); give every ?v= the same new number`);
+const WORKERS = new Set(['tts-worker.js', 'mespeak.bundle.js']);
+for (const f of jsFiles) {
+  if (!WORKERS.has(f) && !loaded.has(`js/${f}`)) warn(`js/${f} is not loaded by index.html; add a <script> tag or delete it`);
 }
 
 // 3. Content in js/data.js is consistent.
