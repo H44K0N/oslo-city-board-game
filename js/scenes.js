@@ -23,7 +23,7 @@ function emojiSprite(ch, size) {
 // Probe an image once; resolve to the URL if it loads, else null.
 const imgProbe = new Map();
 function probeImage(url) {
-  if (!imgProbe.has(url)) imgProbe.set(url, new Promise((res) => { const i = new Image(); i.onload = () => res(url); i.onerror = () => res(null); i.src = url; }));
+  if (!imgProbe.has(url)) imgProbe.set(url, new Promise((res) => { const i = new Image(); i.onload = () => res(url); i.onerror = () => res(null); i.src = url; setTimeout(() => res(null), 3500); }));
   return imgProbe.get(url);
 }
 
@@ -68,7 +68,7 @@ const Stage = {
     const sc = SCENES[SQUARES[ch.idx].slug];
     const face = 'assets/characters/' + sc.character + (win ? '_angry' : '_normal') + '.png';
     frame.innerHTML = `<div class="result ${win ? 'win' : 'fail'}"><img class="res-char" src="${face}" alt="" onerror="this.remove()"><div class="big">${win ? 'ESCAPED!' : 'FAILED!'}</div>
-      <div class="mid">${esc(ctx.victimName)} ${win ? 'pays nothing. ' + esc(ctx.ownerName) + ' is furious.' : 'pays ' + kr(ch.rent) + ' to ' + esc(ctx.ownerName) + '.'}</div></div>`;
+      <div class="mid">${esc(ctx.victimName)} ${win ? 'pays nothing. ' + esc(ctx.ownerName) + ' is furious.' : 'pays ' + kr(ch.paid ?? ch.rent) + ' to ' + esc(ctx.ownerName) + '.'}</div></div>`;
     setTimeout(() => { if (this.active === token) this.close(); }, 2200);
   },
 
@@ -79,15 +79,19 @@ const Stage = {
       probeImage('assets/characters/' + sc.character + '_normal.png'),
       probeImage('assets/characters/' + sc.character + '_angry.png'),
     ]);
+    if (this.active !== token) return;
     const bg = bgUrl ? `background-image:url('${bgUrl}')` : `background:linear-gradient(180deg, ${sc.bg[0]}, ${sc.bg[1]})`;
     const ch = chUrl ? `<img class="cut-char" src="${chUrl}" alt="">` : `<div class="cut-char emoji">${sc.emoji}</div>`;
     frame.innerHTML = `<div class="cutscene" style="${bg}">
         ${bgUrl ? '' : `<div class="cut-street">${esc(sq.name.toUpperCase())}</div><div class="cut-ground"></div>`}
-        <div class="cut-victim">${ctx.victimToken}<span>${esc(ctx.victimName)}</span></div>
+        <div class="cut-victim"><canvas width="320" height="400" aria-hidden="true"></canvas><span>${esc(ctx.victimName)}</span></div>
         ${ch}
         <div class="cut-sub" id="sub"></div>
         <div class="cut-title">${esc(sq.name)}</div>
       </div>`;
+    const portrait = frame.querySelector('.cut-victim canvas').getContext('2d');
+    portrait.translate(160, 390); portrait.scale(1.85, 1.85);
+    drawActor(portrait, ctx.seat, { view: 'right3', mood: 'sad', color: ctx.color, time: 1 });
     const sub = frame.querySelector('#sub'); const img = frame.querySelector('img.cut-char');
     for (let k = 0; k < sc.lines.length; k++) {
       const line = sc.lines[k];
