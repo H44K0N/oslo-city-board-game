@@ -60,11 +60,11 @@ const DAG_AWARDS = {
 };
 const DagTape = (()=>{
   const reading = {
-    'Due-Dag':'Doo-eh Dahg','Oslo S':'Oslo Ess','Brugata':'Broogata','Vaterland':'Vahterland',
+    'Due-Dag':'Doo-eh Dahg','Oslo S':'Oslo Ess','Brugata':'Broogata','Vaterland':'Vah-ter-lahn',
     'Grønland':'Grunland','Tøyen':'Tuh yen','Storgata':'Stoorgata','Torggata':'Torgata',
     'Thorvald Meyers gate':'Torvald Myers gahteh','Markveien':'Markvayen','Sofienberg':'Sofienberg',
-    'St. Hanshaugen':'Sankt Hahns how gun','Bislett':'Bislett','Majorstuen':'Mayoorstuen',
-    'Frogner':'Frogner','Karl Johan':'Karl Yohann','Aker Brygge':'Ahker Briggeh','Tjuvholmen':'Choov hol men',
+    'St. Hanshaugen':'Sankt Hahns how gun','Bislett':'Biss-lett','Majorstuen':'Mayoorstuen',
+    'Frogner':'Frogner','Karl Johan':'Karl Yohann','Aker Brygge':'Ah-ker Brigg-eh','Tjuvholmen':'Choov hol men',
   };
   const names=new RegExp('\\b('+Object.keys(reading).join('|').replace(/\./g,'\\.')+')\\b','g');
   function spoken(text){
