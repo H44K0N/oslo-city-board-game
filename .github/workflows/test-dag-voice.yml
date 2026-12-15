@@ -1,0 +1,39 @@
+name: Check Due-Dag voice
+on:
+  push:
+    branches: [due-dag-45]
+    paths: ['.github/workflows/test-dag-voice.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Synthesize samples on CPU
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts kokoro-js@1.2.1 @huggingface/transformers@3.5.1
+          mkdir -p audition
+          node --input-type=module <<'END'
+          import { KokoroTTS } from 'kokoro-js';
+          import fs from 'node:fs';
+          const speaker = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'cpu'});
+          const lines = ['Congratulations on the studio in Broogata. You’ll be sharing the bathroom with me.', 'Mayorstuen. I’ve got my own bathroom now.', 'Barcode. Sorry. Have we met?'];
+          for (const [id,line] of lines.entries()){
+            const result=await speaker.generate(line,{voice:'bm_george',speed:1.025});
+            console.log(id,result.audio.length/result.sampling_rate);
+            if (result.audio.length<24000 || !result.audio.every(Number.isFinite)) throw Error('Invalid speech');
+            fs.writeFileSync('audition/'+id+'.wav',new Uint8Array(result.toWav()));
+          }
+          END
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dag-audition
+          path: audition/
+          retention-days: 1
