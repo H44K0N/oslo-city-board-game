@@ -48,6 +48,29 @@ const Finance = {
   },
   advance: 1500, repayment: 1800,
   tradePhases: ['roll', 'buy', 'build', 'auto'],
+  // A roll takes an immediate snapshot of the board. No other seat may
+  // change a rent, owner or building until that roll has settled.
+  canManage(s, pid, at = Date.now()) {
+    if (s.phase !== 'playing' || at < s.readyAt || at >= s.deadline ||
+        s.auction || s.debt || s.bankruptcy || !s.players.some(p => p.id === pid && !p.bankrupt)) return false;
+    return (s.decision === 'roll' && s.turnPhase === 'roll' && !s.travel) ||
+      (s.decision === 'build' && s.players[s.turn].id === pid);
+  },
+  canBuild(s, pid, idx, at = Date.now()) {
+    if (!Number.isInteger(idx) || !SQUARES[idx]?.group || !Finance.canManage(s, pid, at)) return false;
+    const pr = s.props[idx], p = s.players.find(x => x.id === pid);
+    return pr?.owner === pid && pr.level < BALANCE.maxLevel &&
+      Finance.full(s, pid, SQUARES[idx].group) && p.money >= Finance.upgrade(idx);
+  },
+  canSettle(s, at = Date.now(), offer) {
+    const mover = s.players[s.turn]?.id;
+    // A pending trade cannot remove the mover's purchase money or open and
+    // close a build decision while they're making a choice. Other seats may
+    // still exchange unrelated deeds once the roll has reached its destination.
+    if (s.decision !== 'roll' && offer && [offer.from, offer.to].includes(mover)) return false;
+    return s.phase === 'playing' && Finance.tradePhases.includes(s.decision) &&
+      at >= s.readyAt && at < s.deadline && !s.debt && !s.auction && !s.bankruptcy;
+  },
 };
 
 function matchStats(money) {
@@ -234,7 +257,9 @@ class Game {
     // A delayed timeout (e.g. the host's tab was suspended) cannot allow a late action.
     if (Date.now() >= s.deadline) return this._timeUp();
     if (['offerTrade', 'acceptTrade', 'declineTrade', 'cancelTrade'].includes(a.type)) {
-      if (Finance.tradePhases.includes(s.decision)) this._trade(this.P(pid), a);
+      // An offer is only a proposal. Changing the actual title and cash
+      // must wait for the landing, rent escape and any pending bills.
+      this._trade(this.P(pid), a);
       return;
     }
     if (Date.now() < s.readyAt) return;
@@ -250,23 +275,29 @@ class Game {
       return this._mgResult(pid, { id: a.id, success: a.success });
     }
     const p = this.P(pid);
-    if (s.debt || (this.cur === p && ['roll', 'build'].includes(s.decision))) {
-      if (['mortgage', 'redeem', 'sellLevel', 'sellStreet'].includes(a.type))
-        return this._asset(p, a.type, a.idx);
-      if (s.debt) {
-        if (a.id !== s.debt.id) return;
-        if (a.type === 'loan' && !p.loan) { this._loan(p); this._resolveDebt(); }
-        if (a.type === 'bankrupt') this._autoCover(true);
-        return;
-      }
+    if (['mortgage', 'redeem', 'sellLevel', 'sellStreet', 'upgrade'].includes(a.type)) {
+      if (!Number.isInteger(a.idx) || !SQUARES[a.idx]?.group || p.bankrupt) return;
+      // Off-turn edits must identify the roll window and the level displayed
+      // on the deed. A late confirmation cannot act on a newer improvement.
+      const verify = !s.debt && p !== this.cur;
+      if ((verify || a.rollSeq !== undefined) && a.rollSeq !== s.rollSeq) return;
+      if ((verify || a.level !== undefined) && a.level !== s.props[a.idx]?.level) return;
+      if (a.type === 'upgrade') {
+        if (Finance.canBuild(s, pid, a.idx)) this._upgrade(p, a.idx);
+      } else if (s.debt || Finance.canManage(s, pid)) this._asset(p, a.type, a.idx);
+      return;
+    }
+    if (s.debt) {
+      if (a.id !== s.debt.id) return;
+      if (a.type === 'loan' && !p.loan) { this._loan(p); this._resolveDebt(); }
+      if (a.type === 'bankrupt') this._autoCover(true);
+      return;
     }
     if (p !== this.cur || p.bankrupt) return;
     switch (a.type) {
       case 'roll': if (s.turnPhase === 'roll') this._roll(p); break;
       case 'buy': if (s.turnPhase === 'action' && s.offer === p.pos) this._buy(p); break;
       case 'skip': if (s.decision === 'buy') this._pass(); break;
-      case 'upgrade': if ((s.decision === 'build' || s.decision === 'roll') && Number.isInteger(a.idx) &&
-        SQUARES[a.idx]?.type === 'street' && this.canUpgrade(p.id, a.idx)) this._upgrade(p, a.idx); break;
       case 'payJail': if (s.turnPhase === 'roll' && p.jail && p.money >= BALANCE.jailFine) { p.money -= BALANCE.jailFine; p.jail = 0; this.log(p.name + ' paid bail.'); this.brain.line('jailOut', { p: p.name }); this.commit(); } break;
       case 'jailCard': if (s.turnPhase === 'roll' && p.jail && p.jailCards) { p.jailCards--; p.jail = 0; this.log(p.name + ' called their cop cousin.'); this.brain.line('jailOut', { p: p.name }); this.commit(); } break;
       case 'end': if (s.decision === 'build') this._endTurn(); break;
@@ -529,7 +560,7 @@ class Game {
       const t = s.trades.find(t => t.id === a.id);
       if (!t || (a.type === 'cancelTrade' ? t.from : t.to) !== p.id) return;
       if (a.type === 'acceptTrade') {
-        if (!this._validTrade(t)) return;
+        if (!this._validTrade(t) || !Finance.canSettle(s, Date.now(), t)) return;
         const from = this.P(t.from);
         p.money += t.giveCash - t.takeCash;
         from.money += t.takeCash - t.giveCash;
@@ -552,12 +583,12 @@ class Game {
     clearTimeout(this.tradeTimer);
     const s = this.s;
     if (!s.trades.length || s.phase !== 'playing') return;
-    const allowed = Finance.tradePhases.includes(s.decision);
-    const due = Math.min(...s.trades.map(t => allowed && t.botAt ? Math.min(t.expiresAt, t.botAt) : t.expiresAt));
+    const due = Math.min(...s.trades.map(t => t.botAt && Finance.canSettle(s, s.readyAt, t) ?
+      Math.min(t.expiresAt, Math.max(t.botAt, s.readyAt)) : t.expiresAt));
     const timer = this.tradeTimer = setTimeout(() => {
       if (timer !== this.tradeTimer || this.s !== s) return;
       if (Date.now() >= s.deadline) return this._timeUp();
-      const t = s.trades.find(t => allowed && t.botAt && t.botAt <= Date.now() && this._validTrade(t));
+      const t = s.trades.find(t => t.botAt && t.botAt <= Date.now() && Finance.canSettle(s, Date.now(), t) && this._validTrade(t));
       if (!t) return this.commit();
       const bot = this.P(t.to);
       const value = (deeds, cash) => deeds.reduce((sum, i) => {
@@ -911,14 +942,22 @@ class Game {
 
   // ---------- bots (host-side) ----------
   _scheduleBot() {
+    // A human updating a bank or a trade must not reset a bot's thinking
+    // time. Retain the scheduled action only for this exact decision.
+    const s = this.s;
+    const key = [s.phase, s.turn, s.rollSeq, s.decision, s.deadline,
+      s.debt?.id, s.auction?.id, s.challenge?.id].join('/');
+    if (this.botTimer != null && this.botWindow === key) return;
     clearTimeout(this.botTimer);
     this.botTimer = null;
-    const s = this.s; if (s.phase !== 'playing' || s.decision === 'auto') return;
+    this.botWindow = key;
+    if (s.phase !== 'playing' || s.decision === 'auto') return;
     if (s.bankruptcy) return;
     if (s.auction || s.debt) {
       if (s.debt && !this.P(s.debt.pid).bot) return;
       const timer = this.botTimer = setTimeout(() => {
         if (this.botTimer !== timer) return;
+        this.botTimer = null;
         if (s.debt) this._autoCover();
         else this._botBid();
       }, Math.max(0, s.readyAt - Date.now()) + 1150 + rnd(650));
@@ -930,14 +969,18 @@ class Game {
         const c = s.challenge;
         const remaining = Math.max(0, c.startedAt + 9000 - Date.now());
         const timer = this.botTimer = setTimeout(() => {
-          if (this.botTimer === timer) this.act(v.id, { type: 'mgResult', id: c.id, success: Math.random() < 0.45 - c.difficulty * 0.3 });
+          if (this.botTimer !== timer) return;
+          this.botTimer = null;
+          this.act(v.id, { type: 'mgResult', id: c.id, success: Math.random() < 0.45 - c.difficulty * 0.3 });
         }, remaining);
       }
       return;
     }
     const p = this.cur; if (!p || !p.bot || p.bankrupt) return;
     const timer = this.botTimer = setTimeout(() => {
-      if (this.botTimer === timer) this._botStep(p);
+      if (this.botTimer !== timer) return;
+      this.botTimer = null;
+      this._botStep(p);
     }, Math.max(0, s.readyAt - Date.now()) + 1100);
   }
   _botStep(p) {

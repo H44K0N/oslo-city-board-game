@@ -383,7 +383,7 @@ const Ending = (() => {
   }
   function render(s){
     const b=s?.phase==='playing'&&s.decision==='bankruptcy'&&s.bankruptcy;
-    if(!b){stop();return}
+    if(!b||(b.pid!==App.myId&&!Director.watching)){stop();return}
     if(reel&&reel.id===b.id)return;
     stop();
     const p=s.players.find(x=>x.id===b.pid);
@@ -395,6 +395,10 @@ const Ending = (() => {
     el.innerHTML='<div class="caseFrame"><canvas width="1536" height="768" aria-hidden="true"></canvas>'+
       '<div class="caseStrip" role="status"><b></b><span></span></div><div class="caseProgress"></div></div>';
     document.body.append(el);
+    if(b.pid!==App.myId){
+      const back=button('Back to me',()=>{stop();Director.watch(false)},'closeReel');
+      el.append(back)
+    }
     const g=el.querySelector('canvas').getContext('2d');
     g.scale(1.5,1.5);
     const cause=b.reason||SQUARES[b.idx]?.name||'Final bill';

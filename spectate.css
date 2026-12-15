@@ -1,0 +1,60 @@
+/* Spectators keep their own board. Only the rent debtor plays on #stage. */
+#rentWatch {
+  position:fixed;z-index:5;left:var(--edge);top:calc(var(--edge) + var(--rail) + 19px);
+  width:clamp(224px,min(25vw,42vh),356px);color:var(--paper);background:var(--ink);
+  padding:3px;border-radius:11px;box-shadow:0 4px #17142988,0 8px 18px #17142944;
+  font:800 13px/1.16 'Trebuchet MS',Arial,sans-serif;
+}
+#rentWatch header,#rentWatch footer{display:flex;align-items:center;gap:6px;padding:3px 4px 5px}
+#rentWatch footer{padding:6px 6px 4px;justify-content:space-between;font-size:12px}
+#rentWatch strong,#rentWatch .watchStake{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rentWatch .watchName{flex:1;min-width:0;border-left:4px solid var(--challenger);padding-left:5px}
+#rentWatch .watchState{font:15px/1 var(--display);letter-spacing:.035em;text-transform:uppercase;color:var(--accent)}
+#rentWatch[data-state="Live"] .watchState{color:#84ecba}
+#rentWatch[data-state="Live"] .watchState:before{content:'';display:inline-block;background:currentColor;width:7px;height:7px;border-radius:50%;margin:0 4px 2px 0}
+#rentWatch .watchStake{flex:none;max-width:62%;color:var(--accent)}
+#rentWatch button{font:800 12px/1 'Trebuchet MS',sans-serif;color:var(--ink);padding:5px 7px;min-height:24px;border:none;box-shadow:none;border-radius:6px}
+#rentWatch button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#rentWatch .watchFold{font:800 17px/1 Arial;min-width:24px;padding:0;background:#48435d;color:var(--paper)}
+#rentWatch .watchFold:hover{background:#68647d}
+#rentWatch[data-view="folded"] .watchFold{font-size:12px;padding:4px 10px;background:var(--accent);color:var(--ink)}
+#rentWatch[data-view="folded"] :is(#watchFrame,footer){display:none}
+#rentWatch[data-view="folded"] header{padding-bottom:3px}
+#rentWatch[data-view="large"]{
+  left:50%;transform:translateX(-50%);width:min(70vw,max(320px,calc((100vh - 302px) * 16 / 9)));
+  top:calc(var(--edge) + var(--rail) + 48px);font-size:16px;
+}
+#rentWatch[data-view="large"] footer{font-size:15px}
+body:has(.difference,.reacting) #rentWatch{top:calc(var(--edge) + var(--rail) + 49px)}
+/* Don't obscure another task or capture keys while the user is inspecting. */
+body:has(#market:not([hidden]),#panel:not(.hidden),#inspect:not([hidden]),#deedShelf:not([hidden]),#reactions:not([hidden]),#upgrades:not([hidden]):not(:empty),#over:not(.hidden)) #rentWatch{display:none}
+body.playing[data-wide]:has(#rentWatch:not([hidden])) #sayBar:not(#over *){
+  left:50%;transform:translateX(-50%);max-width:42vw;top:calc(var(--edge) + var(--rail) + 16px)
+}
+body.playing:has(#rentWatch[data-view="large"]:not([hidden])) #sayBar:not(#over *){visibility:hidden}
+
+/* Scale original cutscene art, live canvas and settlement in the same frame. */
+#watchFrame{height:auto;aspect-ratio:16/9;border:0;border-radius:7px;container-type:inline-size;pointer-events:none}
+#watchFrame .cut-sub{top:5%;left:4%;right:4%;padding:1.15cqw 2cqw;font-size:clamp(10px,2.5cqw,22px);border:2px solid var(--ink);border-radius:6px;box-shadow:2px 2px var(--ink)}
+#watchFrame .cut-char.emoji{font-size:26cqw}
+#watchFrame .cut-victim span,#watchFrame .cut-title,#watchFrame .cut-street{display:none}
+#watchFrame :is(.mg-intro,.spectate,.result){gap:1.3cqw;padding:3cqw;font-size:clamp(11px,2.2cqw,20px)}
+#watchFrame .big{font:clamp(16px,5.4cqw,42px)/1 var(--display);text-transform:uppercase}
+#watchFrame .mid,#watchFrame .small{font-size:clamp(11px,2.6cqw,20px);max-width:98%}
+#watchFrame .cd{font:clamp(36px,12cqw,85px)/1 var(--display)}
+#watchFrame .spec-char{min-height:0}
+#watchFrame .rentStreet{display:none}
+#watchFrame .rentReveal{width:100%;max-width:none;height:59%;gap:3cqw;margin:0}
+#watchFrame .rentCast{flex:1;min-width:0;max-width:45%;filter:none}
+#watchFrame .rentCast canvas{height:0;flex:1;min-height:0;max-width:100%}
+#watchFrame .rentCast :is(strong,b){padding:.4cqw 1.6cqw;font-size:clamp(10px,2.3cqw,18px)}
+#watchFrame .rentCast strong{border-left-width:4px}
+#watchFrame .res-char{max-width:19%}
+@container (max-width:380px) {
+  #watchFrame .result .mid,#watchFrame .spectate .small,#watchFrame .mg-intro .mid,#watchFrame .spectate .mid:first-of-type{display:none}
+  #watchFrame .cut-victim,#watchFrame .cut-char{bottom:3%;height:45%}
+  #watchFrame .result .rentReveal{height:72%}
+}
+@media (prefers-reduced-motion:reduce) {
+  #watchFrame *{animation:none}
+}

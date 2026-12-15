@@ -1,0 +1,59 @@
+/* Follow the turn in a small strip while the city stays under your own lens. */
+#controls:not([data-view=mine]){
+ gap:clamp(7px,1vw,16px);padding:6px 9px;min-height:70px;
+ border:2px solid #39364e;border-left:5px solid var(--actor);
+}
+#controls:not([data-view=mine]) #turnLine{order:1;min-width:145px;max-width:clamp(235px,25vw,360px);flex:1 1 auto}
+#controls:not([data-view=mine]) #turnLine:after{background:var(--actor)}
+#controls:not([data-view=mine]) #turnInfo{font-size:clamp(15px,2.25vmin,22px)}
+#controls:not([data-view=mine]) #context{font-size:clamp(12px,1.7vmin,16px)}
+#controls:not([data-view=mine]) #location{order:3;background:#39364e;color:var(--paper);border-radius:8px;padding:6px 10px;min-width:100px;max-width:min(20vw,255px)}
+#controls:not([data-view=mine]) #location #tileNo{color:#e1dcec}
+#controls:not([data-view=mine]) #location #place{font-size:clamp(16px,2.4vmin,24px)}
+#controls:not([data-view=mine]) #location:hover{background:#494461}
+#controls:not([data-view=mine]) .now:before{display:none}
+#controls[data-view=mine] #turnInfo{color:var(--accent)}
+#roller{display:grid;place-items:center;border-radius:9px;overflow:hidden;border:2px solid var(--paper);width:clamp(41px,6.6vmin,63px);aspect-ratio:1;flex:none;background:var(--actor)}
+#roller .face{height:100%;width:100%;border:none;border-radius:0}
+#smallRoll{order:2;display:flex;align-items:center;gap:3px;flex:none;align-self:center}
+.miniDie{width:clamp(21px,3.35vmin,31px);aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:3px;gap:1px;border-radius:5px;background:var(--paper);box-shadow:0 2px #b7a988}
+.miniDie b{border-radius:50%;align-self:stretch;background:#292637}
+#smallRoll strong{font:clamp(20px,3vmin,30px)/1 var(--display);color:var(--accent);margin-left:4px}
+#controls #watch{order:4;flex:none;gap:6px;align-self:center;color:var(--paper);background:#39364e;border:1px solid #67627e;box-shadow:none;border-radius:9px;padding:10px 13px;font-size:14px;white-space:nowrap}
+#controls #watch:is(:hover,:focus-visible,[aria-pressed=true]){background:var(--sea);border-color:var(--ink);color:var(--ink)}
+#controls #watch svg{width:18px;height:18px}
+#remoteDraw{position:absolute;bottom:calc(100% + 9px);display:flex;align-items:stretch;gap:10px;border-radius:11px;overflow:hidden;
+ left:50%;transform:translateX(-50%);width:min(450px,51vw);background:var(--paper);color:var(--ink);box-shadow:0 3px var(--ink);border:3px solid var(--ink);font:700 clamp(12px,1.75vmin,16px)/1.25 'Trebuchet MS',Arial,sans-serif;pointer-events:none}
+#remoteDraw>span{display:grid;place-items:center;background:#99dcea;width:23%;flex-shrink:0;border-right:2px solid var(--ink)}
+#remoteDraw>div{padding:7px 10px 8px 0}
+#remoteDraw b{display:block;margin-bottom:3px;font:clamp(16px,2.3vmin,22px)/1.05 var(--display);overflow-wrap:anywhere}
+body:has(#deedShelf:not([hidden])) #remoteDraw{visibility:hidden}
+#backToTurn{position:fixed;right:var(--edge);bottom:var(--edge);z-index:48;background:var(--accent);color:var(--ink);font-size:14px;padding:10px 15px;max-width:calc(100vw - 2 * var(--edge))}
+.localVoice{display:flex;align-items:center;gap:8px;font-size:14px}
+#caseReel .closeReel{position:absolute;top:var(--edge);right:var(--edge);z-index:2}
+@media(max-width:1150px),(max-height:640px){
+ #controls:not([data-view=mine]){padding:5px 7px;gap:9px;min-height:62px}
+ #controls:not([data-view=mine]) #location{max-width:180px}
+ #controls:not([data-view=mine]) #turnLine{max-width:245px}
+ #controls #watch{font-size:13px;padding:9px}
+ #remoteDraw{left:calc(50vw - var(--edge))}
+}
+@media(max-width:940px){
+ #controls:not([data-view=mine]){gap:7px}
+ #controls:not([data-view=mine]) #location{max-width:145px}
+ #controls:not([data-view=mine]) #turnLine{min-width:120px;max-width:205px}
+ #controls #watch svg{display:none}
+ #roller{width:36px}
+ #smallRoll strong{font-size:18px;margin-left:1px}
+ .miniDie{width:20px}
+}
+@media(max-width:790px){
+ #controls:not([data-view=mine]) #location{display:none}
+ #controls:not([data-view=mine]) .now{flex-wrap:wrap}
+ #controls:not([data-view=mine]) #turnLine{min-width:95px}
+ #controls #roller{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ #smallRoll:not([hidden]){animation:turnScore .24s ease-out}
+ @keyframes turnScore{from{transform:translateY(5px) scale(.93);opacity:.2}}
+}

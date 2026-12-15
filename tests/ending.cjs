@@ -90,6 +90,10 @@ async function checks(){
 
   // Sample the host offsets of the three possible outcomes as a spectator.
   const signatures=new Set();
+  Ending.render({phase:'playing',decision:'bankruptcy',players:App.S.players,
+    bankruptcy:{id:'remote',pid:'bo',variant:1,startedAt:Date.now()}});
+  assert(!Ending.active,'An off-screen bankruptcy interrupted the board');
+  Director.watch(true);
   for(let variant=0;variant<3;variant++){
     const b={id:'test'+variant,pid:'bo',variant,startedAt:Date.now()-8550};
     Ending.render({phase:'playing',decision:'bankruptcy',players:App.S.players,bankruptcy:b});
@@ -99,6 +103,7 @@ async function checks(){
     Ending.render({})
   }
   assert(signatures.size===3,'Identical branch renders');
+  Director.watch(false);
   report('All three outcomes produced different frames');
 
   const players=['Ola','<b>Haakon</b>','Cy','Phil','Lou','Toby','Hans','Guri'].map((name,i)=>({

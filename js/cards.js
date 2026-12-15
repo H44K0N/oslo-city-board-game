@@ -4,10 +4,12 @@
 window.StreetCards=(()=>{
  const portraits=new Map(),quiet=matchMedia('(prefers-reduced-motion: reduce)');
  let hand,fan,shelf,book,drawBox,notice,received,lastHand,activeDraw,stampTimer;
+ let shown,plan,planTimer;
  const band=q=>GROUPS[q.group-1].color;
  const members=g=>SQUARES.filter(q=>q.group===g);
  const delta=e=>(e.percent>0?'+':'')+e.percent+'%';
  const me=s=>s.players.find(p=>p.id===App.myId);
+ const local=s=>typeof Director==='undefined'?s.players[s.turn]?.id===App.myId:Director.isLocal(s);
  const lots=(s,p)=>SQUARES.filter(q=>q.group&&s.props[q.idx]?.owner===p.id)
     .sort((a,b)=>a.group-b.group||a.price-b.price);
  function init(){
@@ -29,15 +31,16 @@ window.StreetCards=(()=>{
  }
  function close(){
   if(!shelf||shelf.hidden)return;
+  plan=null;clearTimeout(planTimer);
   shelf.hidden=true;$('showDeeds').setAttribute('aria-expanded','false');
  }
  function toggle(){
-  if(hand.hidden||Market.isOpen||Ending.active||!drawBox.hidden||App.animating)return;
   if(!shelf.hidden)return close();
+  if(hand.hidden||!shown||Market.isOpen||Ending.active||!drawBox.hidden||App.animating&&local(shown))return;
   $('inspect').hidden=true;Social.hide();
   const build=$('actions').querySelector('[aria-expanded="true"]');
   if(build)build.click();
-  shelf.hidden=false;$('showDeeds').setAttribute('aria-expanded','true');fx('paper')
+  shelf.hidden=false;$('showDeeds').setAttribute('aria-expanded','true');update(shown);fx('paper')
  }
  function sign(q,p,small=false){
   const el=document.createElement('span');el.className='signedBy'+(small?' miniSign':'');
@@ -92,6 +95,53 @@ window.StreetCards=(()=>{
    '<span class="deedStatus">DRUNK TANK</span><span class="deedValue">Use on your turn</span><small>Call cop cousin to leave</small>';
   return tag
  }
+ // The visible state deliberately stays one landing behind while a pawn walks.
+ // Read permission from the latest packet, but never reveal its result early.
+ function canConfirm(s,i){
+  const latest=App.S||s,now=Date.now()+(App.skew||0);
+  return !App.animating&&latest.rollSeq===s.rollSeq&&latest.props[i]?.level===s.props[i]?.level&&
+    Finance.canBuild(latest,App.myId,i,now)
+ }
+ function choose(next,idx){
+  plan=next;
+  update(shown);
+  book.querySelector('[data-plan="'+idx+'"]')?.focus?.({preventScroll:true})
+ }
+ function buildSlot(s,q,inspect,available){
+  const idx=q.idx,level=s.props[idx].level,next=BUILDINGS[level+1],cost=Finance.upgrade(idx);
+  const slot=document.createElement('div');slot.className='deedBuild';
+  slot.style.setProperty('--band',band(q));
+  if(plan?.idx!==idx){
+   const preview=button('Build '+next,()=>choose({idx,level},idx),'planDeed');
+   preview.dataset.plan=idx;
+   preview.title='Review '+next+' on '+q.name+' · '+kr(cost);
+   preview.setAttribute('aria-label',preview.title);
+   slot.append(inspect,preview);return slot
+  }
+  const left=me(s).money-cost,reviewed=plan;
+  const current=Finance.rent(s,idx),projected=Finance.rate(s,idx,level+1,true);
+  const card=document.createElement('div');card.className='deedQuote';
+  const back=button('‹ Back',()=>choose(null,idx),'backDeed');
+  back.dataset.plan=idx;back.setAttribute('aria-label','Back to '+q.name);
+  const details=document.createElement('div');
+  details.innerHTML='<strong>'+esc(q.name)+'</strong><b>'+esc(next)+' · '+kr(cost)+'</b>'+
+    '<small>Rent after building</small><span>'+kr(current)+' → '+kr(projected)+'</span>'+
+    '<small>'+(left<0?'Short by '+kr(-left):kr(left)+' left')+'</small>';
+  const confirm=button(available?'Confirm build':left<0?'Need more cash':'After this turn',()=>{
+   // Never queue a purchase for later or reuse an old quote after a transfer.
+   if(confirm.disabled||plan!==reviewed||s.rollSeq!==shown.rollSeq||shelf.hidden||!canConfirm(shown,idx)){
+    update(shown);return
+   }
+   confirm.disabled=true;
+   choose(null,idx);
+   send({type:'upgrade',idx,level,rollSeq:shown.rollSeq})
+  },'confirmDeed');
+  confirm.disabled=!available;
+  confirm.setAttribute('aria-label',available?'Confirm '+next+' on '+q.name+' for '+kr(cost):
+   left<0?'Insufficient cash':'Build before anyone rolls or during your own build phase');
+  card.append(back,details,confirm);slot.append(card);
+  return slot
+ }
  function deal(s,q,p,many){
   clearTimeout(stampTimer);received.replaceChildren();
   const card=q?face(s,q):voucher(p.jailCards);
@@ -112,6 +162,7 @@ window.StreetCards=(()=>{
   stampTimer=setTimeout(()=>{fx('stamp');stampTimer=setTimeout(()=>received.hidden=true,1270)},400)
  }
  function update(s,prev){
+  shown=s;
   const p=me(s),live=s.phase==='playing'&&p&&!p.bankrupt,ev=s.cityEvent;
   notice.hidden=!ev||s.phase!=='playing';
   if(!notice.hidden){
@@ -120,17 +171,29 @@ window.StreetCards=(()=>{
      '<b>Rent '+delta(ev)+' · '+ev.rolls+(ev.rolls===1?' roll':' rolls')+'</b>';
   }
   hand.hidden=!live;
-  if(!live||App.animating||s.bankruptcy||['auction','debt','challenge'].includes(s.decision)){
+  if(!live||App.animating&&local(s)||s.debt?.pid===App.myId||s.decision==='challenge'&&s.challenge?.victim===App.myId){
    close();received.hidden=true;clearTimeout(stampTimer)
   }
   if(!live){
    lastHand=null;book.replaceChildren();fan.replaceChildren();received.replaceChildren();return
   }
   const owned=lots(s,p),passes=p.jailCards||0;
+  // During your own turn the main controls already advertise construction.
+  const opener=$('showDeeds'),ready=!local(s)&&owned.some(q=>canConfirm(s,q.idx));
+  opener.dataset.build=ready?'yes':'no';
+  opener.title=ready?'Build from your hand before the next roll (H)':'Open your hand (H)';
+  if(plan&&(plan.level!==s.props[plan.idx]?.level||!Finance.full(s,p.id,SQUARES[plan.idx].group)))plan=null;
+  const available=plan&&canConfirm(s,plan.idx);
+  clearTimeout(planTimer);
+  if(plan){
+   const latest=App.S||s,now=Date.now()+(App.skew||0);
+   const edge=now<latest.readyAt?latest.readyAt:latest.deadline;
+   if(edge>now)planTimer=setTimeout(()=>update(shown),edge-now+15);
+  }
   const match=owned.length===1&&!passes?members(owned[0].group).find(q=>q.idx!==owned[0].idx):null;
   const other=match&&s.props[match.idx];
   const key=JSON.stringify([p.id,passes,...owned.map(q=>[q.idx,s.props[q.idx].level,!!s.props[q.idx].mortgaged,s.props[q.idx].collected||0]),
-    ev,other?.owner,other?.level,!!other?.mortgaged]);
+    ev,other?.owner,other?.level,!!other?.mortgaged,plan,available,plan&&p.money,plan&&s.rollSeq]);
   if(key===lastHand)return;
   lastHand=key;
   const gained=prev?.phase==='playing'?owned.filter(q=>prev.props[q.idx]?.owner!==p.id):[];
@@ -147,22 +210,32 @@ window.StreetCards=(()=>{
   $('showDeeds').querySelector('.handCount').innerHTML='<b>'+count+'</b> My deed'+(count===1?'':'s')+(passes?' + '+passes+' pass'+(passes>1?'es':''):'')+' <kbd>H</kbd>';
   const sum=owned.reduce((v,q)=>v+Finance.rent(s,q.idx),0);
   shelf.querySelector('header span').textContent=count?count+' street'+(count===1?'':'s')+' · Combined rent '+kr(sum):'Your first street goes here';
-  const left=book.scrollLeft;book.replaceChildren();
+  const left=book.scrollLeft,focused=document.activeElement?.dataset;
+  const resume=focused?.inspectDeed??focused?.plan;
+  book.replaceChildren();
   for(const c of cards){
    const q=SQUARES[c.dataset.street];
    if(!q){book.append(c);continue}
    const el=button('',()=>{close();inspectSquare(q.idx)},'selectDeed');el.append(c);
-   el.title='Inspect '+q.name;book.append(el)
+   el.title='Inspect '+q.name;el.dataset.inspectDeed=q.idx;
+   const improve=Finance.full(s,p.id,q.group)&&s.props[q.idx].level<BUILDINGS.length-1;
+   book.append(improve?buildSlot(s,q,el,available):el)
   }
   if(match)book.append(pairHint(s,owned[0],match));
   if(!cards.length)book.innerHTML='<p>Buy a street, win an auction or make a trade. Your signed deeds stay here.</p>';
   book.scrollLeft=left;
+  if(!shelf.hidden&&resume!=null){
+   const target=(focused.plan!=null&&book.querySelector('[data-plan="'+resume+'"]'))||
+     book.querySelector('[data-inspect-deed="'+resume+'"]');
+   target?.focus?.({preventScroll:true})
+  }
   if((gained.length||added)&&!App.animating&&!s.bankruptcy)deal(s,gained[0],p,gained.length)
  }
  function draw(s,m,age){
   const c=s.card;
   if(!c||activeDraw===m.seq)return;
-  close();$('inspect').hidden=true;activeDraw=m.seq;
+  if(local(s)){close();$('inspect').hidden=true}
+  activeDraw=m.seq;
   const player=s.players[s.turn],booze=c.kind==='booze';
   const art=PaperArt.event(c.art);
   drawBox.hidden=false;

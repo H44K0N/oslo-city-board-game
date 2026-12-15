@@ -130,6 +130,10 @@ function makeSound() {
         voice(.012, f * 7, .095, .105, 'noise');
         break;
       }
+      case 'myTurn':
+        bell(0, 659, .13, .21);
+        bell(.132, 988, .14, .36);
+        break;
       case 'land':
         voice(0, 392, .19, .26, 'triangle');
         bell(.084, 587, .19, .32);

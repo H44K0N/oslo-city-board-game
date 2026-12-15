@@ -131,7 +131,8 @@ const roomSession = {
           g.act(pid, { type: a.type, id: a.id, success: a.success });
         }
       } else if (a.type === 'upgrade') {
-        if (Number.isInteger(a.idx) && SQUARES[a.idx]?.type === 'street') g.act(pid, { type: a.type, idx: a.idx });
+        if (Number.isInteger(a.idx) && SQUARES[a.idx]?.type === 'street')
+          g.act(pid, { type: a.type, idx: a.idx, level: a.level, rollSeq: a.rollSeq });
       } else if (['roll', 'end', 'buy', 'skip', 'jailCard', 'payJail'].includes(a.type)) {
         g.act(pid, { type: a.type });
       }
@@ -245,7 +246,7 @@ async function createRoom(saved = null, solo = false) {
     onSay(text, prio) {
       if (net !== App.net) return;
       net.broadcast({ t: 'say', text, prio });
-      App.mouth.push(text, prio);
+      hearTable(text, prio);
     }
   });
   game.hostId = App.myId;
@@ -283,7 +284,7 @@ async function joinRoom() {
       onMessage(m) {
         if (net !== App.net || !m) return;
         if (m.t === 'error') return roomSession.fail(net, String(m.msg));
-        if (m.t === 'say' && typeof m.text === 'string') { App.mouth.push(m.text, m.prio); return; }
+        if (m.t === 'say' && typeof m.text === 'string') { hearTable(m.text, m.prio); return; }
         if (m.t === 'emote') return Social.play(m.pid, m.gesture);
         if (m.t === 'mgFrame') {
           const c = App.S?.challenge;

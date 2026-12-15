@@ -106,7 +106,8 @@ function play() {
     await connect();
     const nora = seat('Nora').id, vilde = seat('Vilde').id;
     if (first) click('#actions button');
-    await wait('tax', () => !App.animating && s().debt?.pid === nora && !query('#market').hidden);
+    await wait('tax', () => !App.animating && s().debt?.pid === nora);
+    check(query('#market').hidden===!first, 'debt modal visible to the wrong player');
     check(s().debt.amount === 1000 && seat('Nora').money === 300 && s().props[1], 'premature liquidation');
     if (second) {
       send({ type: 'sellStreet', idx: 1, pid: nora });
@@ -159,6 +160,10 @@ function play() {
       click([...document.querySelectorAll('#actions button')].find(b => /pass/i.test(b.textContent)));
     }
     await wait('bidding opens', () => s().auction?.idx === 5);
+    if (!second) {
+      check(query('#market').hidden, 'auction interrupted another player');
+      click('#auctionInvite');
+    }
     if (host) click('[data-do="bid-100"]');
     await wait('host bid', () => s().auction?.bid === 100);
     const id = s().auction.id, closes = s().deadline;

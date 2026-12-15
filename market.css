@@ -8,6 +8,16 @@ body:has(#inspect:not([hidden])) #marketDock{visibility:hidden}
 #marketDock button:hover kbd{color:var(--ink)}
 #marketDock #marketInbox{height:auto;position:absolute;left:118px;top:0;padding:9px 12px;width:max-content;max-width:235px;overflow-wrap:anywhere;border:2px solid var(--ink);box-shadow:0 2px var(--ink);font-size:13px}
 
+/* Bidding stays optional for everyone except the player who triggered it. */
+#auctionInvite{background:var(--accent);color:var(--ink);border-width:2px;font-size:14px;font-variant-numeric:tabular-nums;border-radius:10px;box-shadow:0 3px var(--ink);padding:9px 14px}
+body>#auctionInvite,body>#auctionInvite:hover{position:fixed;top:calc(var(--edge) + var(--rail) + 19px);left:50%;transform:translateX(-50%);z-index:12;max-width:52vw}
+body>#auctionInvite:after{content:"A";padding:2px 5px;font-size:11px;border:1px solid currentColor;border-radius:4px}
+#auctionInvite.urgent{background:#9c173a;color:#fff}
+body:has(>#auctionInvite:not([hidden])) #sayBar{visibility:hidden}
+#market header:has(#auctionInvite:not([hidden])){flex-wrap:wrap;gap:8px}
+#market #auctionInvite{order:1;width:100%;padding:7px 10px;font-size:13px;box-shadow:0 2px var(--ink)}
+#market header:has(#auctionInvite:not([hidden])) #marketTime{display:none}
+
 #market{position:fixed;inset:0;z-index:31;display:grid;place-items:center;padding:14px 14px 21px;background:#1815278a;backdrop-filter:blur(3px);font-size:15px;font-variant-numeric:tabular-nums}
 #market article{position:relative;width:min(720px,96vw);max-height:calc(100dvh - 36px);overflow:auto;outline:0;padding:clamp(14px,2.7vmin,28px);border-width:3px;scrollbar-width:thin}
 #market header{display:flex;align-items:center;gap:12px;margin-bottom:14px}

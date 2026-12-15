@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#191829">
 <title>Slumlord Oslo • The city is yours</title>
-<link rel="stylesheet" href="oslo.css?v=38">
-<link rel="stylesheet" href="studio.css?v=38">
-<link rel="stylesheet" href="dice.css?v=38">
-<link rel="stylesheet" href="market.css?v=38">
-<link rel="stylesheet" href="social.css?v=38">
-<link rel="stylesheet" href="ending.css?v=38">
-<link rel="stylesheet" href="cards.css?v=38.1">
+<link rel="stylesheet" href="oslo.css?v=39">
+<link rel="stylesheet" href="studio.css?v=39">
+<link rel="stylesheet" href="dice.css?v=39">
+<link rel="stylesheet" href="market.css?v=39">
+<link rel="stylesheet" href="social.css?v=39">
+<link rel="stylesheet" href="ending.css?v=39">
+<link rel="stylesheet" href="cards.css?v=39">
+<link rel="stylesheet" href="spectate.css?v=39">
+<link rel="stylesheet" href="turn.css?v=39">
 </head>
 <body class="entry">
 <canvas id="world" aria-label="Oslo board. Scroll to zoom, drag to rotate and click a space for details."></canvas>
@@ -74,7 +76,7 @@
     <input type="range" min="0" max="115" value="100" id="zoom" aria-label="Board zoom">
     <button id="zoomIn" aria-label="Zoom in" title="Zoom in (+)">+</button>
    </div>
-   <button id="cam" title="Reset the camera and follow the action (C)">Follow action</button>
+   <button id="cam" title="Centre on my pawn (C)">My pawn</button>
  </div>
  <div id="streetPeek" role="tooltip" hidden></div>
  <aside id="inspect" hidden aria-label="Square details">
@@ -83,11 +85,15 @@
  </aside>
  <div id="controls">
    <div id="cardBox" class="hidden"></div>
+   <div id="remoteDraw" hidden role="status"></div>
+   <div id="roller" hidden aria-hidden="true"></div>
    <button id="location" aria-label="Space details"><span id="tileNo"></span><b id="place"></b><span id="streetMeta"></span></button>
    <div id="turnLine" role="status">
      <div class="now"><span id="turnInfo"></span><b id="seconds"></b></div>
      <div id="context"></div>
    </div>
+   <div id="smallRoll" hidden></div>
+   <button id="watch" hidden aria-pressed="false" title="Watch the active player (W)"></button>
    <div id="actions"></div>
    <div id="upgrades"></div>
  </div>
@@ -108,6 +114,7 @@
    <label for="vol">Narrator volume</label><input type="range" id="vol" min="0" max="1" step="0.05" value=".75">
    <div class="row spread"><label>Captions <input type="checkbox" id="subs" checked></label>
    <label>Sound effects <input type="checkbox" id="fx" checked></label></div>
+   <label class="localVoice"><input type="checkbox" id="otherVoice" checked> Hear Due-Dag on other players’ turns</label>
   </div>
   <div id="roomPanel" class="hidden">
    <div class="row spread"><b id="roomSummary"></b><button id="copyGame" class="small turq">Copy invite</button></div>
@@ -119,30 +126,31 @@
 </div>
 <div id="netStatus" role="alert"></div>
 <script src="js/peerjs.min.js"></script>
-<script src="js/data.js?v=38"></script>
-<script src="js/net.js?v=38"></script>
-<script src="js/districts.js?v=38"></script>
-<script src="js/commentary.js?v=38"></script>
-<script src="js/narrator.js?v=38"></script>
-<script src="js/engine.js?v=38"></script>
-<script src="js/looks.js?v=38"></script>
-<script src="js/actors.js?v=38"></script>
-<script src="js/props.js?v=38"></script>
-<script src="js/foley.js?v=38"></script>
-<script src="js/dag.js?v=38"></script>
-<script src="js/scenery.js?v=38"></script>
-<script src="js/life.js?v=38"></script>
-<script src="js/city.js?v=38"></script>
-<script src="js/dice.js?v=38"></script>
-<script src="js/director.js?v=38"></script>
-<script src="js/scenes.js?v=38"></script>
-<script src="js/session.js?v=38"></script>
-<script src="js/studio.js?v=38"></script>
-<script src="js/market.js?v=38"></script>
-<script src="js/social.js?v=38"></script>
-<script src="js/ending.js?v=38"></script>
-<script src="js/paper.js?v=38"></script>
-<script src="js/cards.js?v=38.1"></script>
-<script src="js/app.js?v=38"></script>
+<script src="js/data.js?v=39"></script>
+<script src="js/net.js?v=39"></script>
+<script src="js/districts.js?v=39"></script>
+<script src="js/commentary.js?v=39"></script>
+<script src="js/narrator.js?v=39"></script>
+<script src="js/engine.js?v=39"></script>
+<script src="js/looks.js?v=39"></script>
+<script src="js/actors.js?v=39"></script>
+<script src="js/props.js?v=39"></script>
+<script src="js/foley.js?v=39"></script>
+<script src="js/dag.js?v=39"></script>
+<script src="js/scenery.js?v=39"></script>
+<script src="js/life.js?v=39"></script>
+<script src="js/city.js?v=39"></script>
+<script src="js/dice.js?v=39"></script>
+<script src="js/director.js?v=39"></script>
+<script src="js/scenes.js?v=39"></script>
+<script src="js/session.js?v=39"></script>
+<script src="js/studio.js?v=39"></script>
+<script src="js/market.js?v=39"></script>
+<script src="js/social.js?v=39"></script>
+<script src="js/ending.js?v=39"></script>
+<script src="js/paper.js?v=39"></script>
+<script src="js/cards.js?v=39"></script>
+<script src="js/turn.js?v=39"></script>
+<script src="js/app.js?v=39"></script>
 </body>
 </html>

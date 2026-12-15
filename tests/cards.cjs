@@ -107,14 +107,16 @@ function client(myId){
       getBoundingClientRect(){return {x:0,y:0,width:20,height:20}},getAnimations(){return []},
       cloneNode(){return {...this}}};
   }
-  const nodes={}, $=id=>nodes[id]??=element();
+  const nodes={}, $=id=>nodes[id]??=element(),sent=[];
   const env=vm.createContext({window:{},document:{createElement:element,addEventListener(){}},$,
     matchMedia:()=>({matches:true}),App:{myId},Market:{},Ending:{},Social:{play(){},hide(){}},
-    setTimeout(){},clearTimeout(){},fx(){},esc:String,button:(_,fn,className)=>Object.assign(element(),{className,onclick:fn}),kr:n=>n+' kr',
+    Date:{now:()=>now},send:a=>sent.push({...a}),setTimeout(){},clearTimeout(){},fx(){},esc:String,
+    button:(textContent,fn,className)=>Object.assign(element(),{textContent,className,onclick:fn}),kr:n=>n+' kr',
     BUILDINGS:['Lot','Tent','House','Apartments','Hotel'],SQUARES,GROUPS,Finance,PaperArt});
   vm.runInContext(read('cards'),env);
   const hand=env.window.StreetCards;hand.init();
-  return {hand,$,held:()=>$('deedBook').children.filter(e=>e.className!=='pairHint').map(e=>e.children[0]||e)};
+  return {hand,$,sent,app:env.App,held:()=>$('deedBook').children.filter(e=>e.className!=='pairHint')
+    .map(e=>e.className==='deedBuild'?e.children[0].children[0]:e.children[0]||e)};
 }
 {
   const g=game(),s=g.s,a=client('a'),b=client('b');
@@ -148,4 +150,50 @@ function client(myId){
   }
   g.P('b').bankrupt=true;b.hand.update(s);assert.equal(b.held().length,0);
 }
-console.log('PASS: '+(TIPS.length+BOOZE.length)+' draws, 8 price bands, restore, rent, trades and two independent deed hands.');
+{
+  const g=game(),s=g.s,pid=s.players.find(p=>p!==g.cur).id;
+  own(g,1,pid);own(g,3,pid);
+  const {app,hand,$,sent}=client(pid),book=$('deedBook');
+  const first=()=>book.children[0],quote=()=>first().children[0],confirm=()=>quote().children.at(-1);
+  app.S=structuredClone(s);hand.update(app.S);
+  assert.equal($('showDeeds').dataset.build,'yes');hand.toggle();
+  book.scrollLeft=60;
+  first().children[1].onclick();
+  assert.equal(sent.length,0,'reviewing a quote spends no cash');
+  assert.match(quote().children[1].innerHTML,/Tent.*360 kr.*300 kr → 450 kr.*14640 kr left/);
+  const oldButton=confirm();assert.equal(oldButton.disabled,false);
+  // The controller sees a previous-state snapshot during a remote throw.
+  const before=app.S;
+  app.S={...before,decision:'buy',rollSeq:1,travel:{seq:1}};app.animating=true;hand.update(before);
+  assert.ok(hand.open);assert.equal(book.scrollLeft,60);assert.ok(confirm().disabled);
+  assert.equal($('showDeeds').dataset.build,'no');
+  oldButton.onclick();assert.equal(sent.length,0,'an in-flight roll blocks a stale upgrade');
+  hand.toggle();assert.ok(!hand.open);hand.toggle();assert.ok(hand.open);
+  first().children[1].onclick();assert.ok(confirm().disabled,'can preview a build during a roll');
+  app.animating=false;hand.update(app.S);assert.ok(confirm().disabled,'settlement also freezes rent');
+  s.rollSeq=1;app.S=structuredClone(s);hand.update(app.S);assert.ok(hand.open);
+  assert.equal(confirm().disabled,false);assert.equal(sent.length,0,'no queued upgrade');
+  const active=confirm();app.S=structuredClone(s);hand.update(app.S);
+  active.onclick();active.onclick();
+  assert.deepEqual(sent,[{type:'upgrade',idx:1,level:0,rollSeq:1}]);
+  const deadline=s.deadline,turn=s.turn;
+  g.act(pid,sent[0]);assert.equal(s.props[1].level,1);
+  assert.equal(s.deadline,deadline);assert.equal(s.turn,turn);
+  app.S=structuredClone(s);hand.update(app.S);assert.ok(hand.open);
+  first().children[1].onclick();
+  assert.match(quote().children[1].innerHTML,/House.*450 kr → 900 kr/);
+  const oldHouse=confirm();
+  app.S.props[3].mortgaged=true;hand.update(app.S);
+  assert.equal(first().className,'selectDeed','losing an eligible pair removes the quote');
+  oldHouse.onclick();assert.equal(sent.length,1,'no upgrade sent after a mortgage');
+  app.S.props[3].mortgaged=false;
+  app.S.players.find(p=>p.id===pid).money=5;
+  hand.update(app.S);first().children[1].onclick();
+  assert.match(quote().children[1].innerHTML,/Short by 355 kr/);
+  assert.equal(confirm().disabled,true);
+  hand.toggle();hand.toggle();
+  assert.equal(first().children[1].className,'planDeed','closing the hand disarms confirmation');
+  app.S.turn=app.S.players.findIndex(p=>p.id===pid);app.animating=true;hand.update(app.S);
+  assert.ok(!hand.open,'local roll gets its own full presentation');
+}
+console.log('PASS: '+(TIPS.length+BOOZE.length)+' draws, 8 price bands, restore, rent, trades, independent hands and off-turn building.');

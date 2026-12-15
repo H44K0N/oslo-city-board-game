@@ -4,6 +4,14 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
+## Desktop release 39
+
+- Each player starts with a private camera on their own pawn. W or Watch follows the moving player. W again returns to your own position with your framing intact. C resets your view. Camera changes never go into a room packet.
+- Another player's turn appears in a bottom strip with their portrait, name, roll and destination. Their pawn still walks through the city. Dice and card reveals use the same clock across screens. Only the roller and people who opt in see the full effects. A short chime and a highlighted control bar signal your turn. Sound settings can silence off-turn commentary while keeping captions.
+- H opens your deed hand during someone else's turn. Build and manage property before anyone rolls. Once a throw starts, rent and ownership are locked for that landing. You can inspect streets, draft trades and send offers during the walk. The host checks the property level and roll number before applying an off-turn upgrade. An unrelated action never restarts the turn clock.
+- A joins a live auction. Remote rent games have a collapsible video panel. Other players can keep their bank and trade windows open when someone owes money or goes bankrupt.
+- Tested independent cameras under automatic and manually adjusted framing, rolls, redirects, handoffs and mid-roll switches. The independent-action, deed, narration and economy checks passed with 160 simulated matches and 22,063 rolls. Added a three-tab browser regression in `tests/viewports.cjs`. The local Edge runner exited without producing browser output.
+
 ## Desktop release 38
 
 ### Live review and 38.1

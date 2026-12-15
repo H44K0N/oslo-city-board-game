@@ -135,11 +135,22 @@ function play() {
     expect(player('Owner').pos===5 && game().offer===5, 'did not reach Grønland');
     await pause(220);
     expect(App.animating,'no movement');
+    expect(visible(id('dice'))===owner,'dice overlay on the wrong client');
+    const home = OsloCity.project(0);
+    if(host) inspectSquare(27);
     const hash = boardHash();
     await pause(1120);
     expect(boardHash()!==hash,'static board');
     await wait('Grønland caption', () => /Owner/i.test(id('line').textContent) && /Grønland/i.test(id('line').textContent));
     tell('arrival',id('line').textContent);
+    if (!owner) {
+      const after = OsloCity.project(0);
+      expect(Math.hypot(after[0]-home[0],after[1]-home[1])<1,'spectator camera chased a roll');
+    }
+    if(host) {
+      expect(visible(id('inspect')) && /Barcode/.test(id('lotInfo').textContent),'remote arrival closed the inspector');
+      id('dismissLot').click();
+    }
     if (owner) {
       await pause(600);
       expect(Director.isMap,'map zoom lost on travel');
@@ -147,16 +158,23 @@ function play() {
     }
     await wait('purchase',owns);
     expect(player('Owner').money===14000,'wrong price');
-    expect(/Owner.*250/.test(id('streetMeta').textContent),'owner/rent missing after purchase');
+    inspectSquare(5);
+    expect(/Owner.*250/.test(id('lotInfo').textContent),'owner/rent missing after purchase');
+    id('dismissLot').click();
     expect(!buttons().some(b => /end turn|done/i.test(b.textContent)),'unnecessary finish button');
     await wait('auto-end after purchase', () => active().name==='Challenger', 4000);
     tell('auto-end');
     if (challenger) await act(/roll/i);
     await wait('challenge', () => game().rollSeq===2 && game().challenge?.idx===5);
     expect(game().challenge.rent===250 && game().challenge.game==='mash','invalid challenge');
+    if(owner) {
+      id('showDeeds').click();
+      expect(visible(id('deedShelf')),'spectator hand locked while challenger rolls');
+    }
     await wait('rent caption',()=>/Challenger.*Grønland.*Owner.*250/.test(id('line').textContent));
-    await wait('cutscene', () => visible(document.querySelector('#stage .cutscene')));
+    await wait('cutscene', () => document.querySelector((challenger?'#stage':'#rentWatch')+' .cutscene'));
     if (challenger) {
+      expect(visible(id('stage'))&&!visible(id('rentWatch')),'challenger lost the full-screen game');
       await wait('minigame',()=>document.querySelector('#stage .mg canvas') && !document.querySelector('.mg-intro'),16000);
       await pause(700);
       for(let i=0;i<6;i++) {
@@ -165,9 +183,25 @@ function play() {
       }
       tell('pressed six times');
     } else {
+      const pane=id('rentWatch');
+      if(owner) {
+        expect(visible(id('deedShelf'))&&!visible(pane),'challenge took over the deed hand');
+        id('showDeeds').click();
+      }
+      expect(!visible(id('stage')) && visible(pane),'spectator board was blocked');
+      expect(pane.querySelector('.watchName').textContent==='Challenger','wrong player preview');
+      expect(pane.querySelector('.watchStake').textContent==='250 kr to '+(owner?'you':'Owner'),'wrong rent recipient');
+      const width=pane.offsetWidth;
+      pane.querySelector('.watchSize').click();
+      expect(pane.offsetWidth>width,'preview did not expand');
+      pane.querySelector('.watchFold').click();
+      expect(!visible(id('watchFrame')),'preview did not fold');
+      pane.querySelector('.watchFold').click();
+      expect(visible(id('watchFrame')) && pane.offsetWidth===width,'preview did not return');
+      expect(!visible(id('stage')) && visible(id('world')),'preview hid the city');
       // At 6 presses, the partially filled bar is orange at x=145, still dark at x=400.
       // This cannot pass with a static preview or a new game running on the spectator.
-      const live = () => document.querySelector('#stage .mg canvas[data-live]');
+      const live = () => document.querySelector('#rentWatch .mg canvas[data-live]');
       await wait('observer canvas',()=>visible(live()),16000);
       const orange = x => {
         if (!live()) return false;
