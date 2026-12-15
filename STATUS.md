@@ -4,6 +4,11 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
+## Desktop release 43
+
+- The two adult swimmers at the central pier now wear a red polka-dot halter bikini and a turquoise bikini with gold rings. Both have side ties and knotted backs. Small details drop away at map scale, and the fabric follows each dive and clips at the waterline.
+- Checked the swim loop from eight directions at three camera distances over 14,568 rendered frames, including reduced motion. Reviewed the cutouts in a local drawing harness. Turn timing and multiplayer rules are unchanged.
+
 ## Desktop release 42
 
 - Zoomed-out unsold lots show only the quoted asking price, such as "4000", in white with a dark outline on a white ticket. After purchase, the ticket takes the owner's colour and shows current rent. A larger solid colour marker replaces the portrait up close. The district bands stay fixed.
