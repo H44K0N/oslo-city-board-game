@@ -6,8 +6,8 @@ window.OsloBrygge=(()=>{
  const {PI,sin,cos}=Math, tau=2*PI, water=-.64, deck=.32;
  const ink='#251d30', white='#fff5dc', foam='#deffff';
  const suits=[
-  {skin:'#ffb489',hair:'#f5bb3c',suit:'#ec2e5b',band:'#ffc82f'},
-  {skin:'#ab5f43',hair:'#3d232c',suit:'#1be4c0',band:'#fc6289'}
+  {skin:'#ffb489',hair:'#f5bb3c',suit:'#ff2045',band:'#ffc82f',dots:true},
+  {skin:'#ab5f43',hair:'#3d232c',suit:'#14f3df',band:'#fc6289',dots:false}
  ];
  const mix=(a,b,t)=>a+(b-a)*t;
  function ease(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
@@ -113,7 +113,78 @@ window.OsloBrygge=(()=>{
    const part=[cut(a,b),cut(b,a)];
    e.poly(part,null,ink,width*scale+2*k);e.poly(part,null,color,width*scale)
   }
-  const near=(e.cam.z-z)*c-(e.cam.x-x)*s>0?1:-1;
+  const side=(e.cam.z-z)*c-(e.cam.x-x)*s,near=side>0?1:-1;
+  const face=((e.cam.x-x)*c+(e.cam.z-z)*s)*u-(e.cam.y-h)*l;
+  // Keep the cutout's width across the spine even as she pitches into the
+  // dive. The halter and tied back share the same shoulder and hip points.
+  function bikini(){
+   const distance=Math.hypot(face,side)||1,front=face/distance,across=side/distance;
+   const point=(a,b)=>joint(a*front,b,-a*across*.76);
+   const line=k*.79,detail=scale>16,gold='#ffd245';
+   function panel(path,colour,edge=ink,w=line){
+    const points=path.map(([a,b])=>point(a,b));
+    if(points.every(p=>p[2]>=water)){e.poly(points,colour,edge,w);return}
+    // Clip a panel on entry and again when she comes up the ladder.
+    const dry=[];
+    let prev=points[points.length-1];
+    for(const p of points){
+     if((p[2]<water)!==(prev[2]<water)){
+      const f=(water-prev[2])/(p[2]-prev[2]);
+      dry.push([mix(prev[0],p[0],f),mix(prev[1],p[1],f),water])
+     }
+     if(p[2]>=water)dry.push(p);
+     prev=p
+    }
+    if(dry.length>=3)e.poly(dry,colour,edge,w)
+   }
+   function tie(ax,ay,bx,by){
+    const a=point(ax,ay),b=point(bx,by);
+    if(Math.min(a[2],b[2])<water)return;
+    e.poly([a,b],null,ink,line*1.5);
+    e.poly([a,b],null,suit,line*.75)
+   }
+   const half=[[.13,1.37],[.14,1.17],[.38,1.07],[.39,.87],[.25,.57],
+    [.24,.45],[.38,.17],[.38,.02],[.21,-.1]];
+   panel(half.concat(half.map(([a,b])=>[-a,b]).reverse()),skin,ink,k);
+   const back=face<=-.35;
+   if(detail)for(const a of [-1,1]){
+    if(!back)tie(a*.24,1,a*.13,1.19);
+    else tie(a*.13,1.23,a*.23,1.12);
+    tie(a*.35,.19,a*.52,.1);
+    tie(a*.36,.18,a*.44,-.045)
+   }
+   // High-cut bottoms with knotted sides and a dipped waistband.
+   panel([[-.39,.23],[0,.11],[.39,.23],[.4,.12],[.27,.035],
+    [.1,-.155],[-.1,-.155],[-.27,.035],[-.4,.12]],suit);
+   if(back){
+    panel([[-.355,.92],[0,.845],[.355,.92],[.34,.74],[0,.68],[-.34,.74]],suit);
+    if(detail){
+     tie(0,.78,-.1,.58);tie(0,.78,.15,.55);
+     for(const a of [-1,1])panel([[0,.79],[a*.14,.92],[a*.17,.75],[0,.75]],suit,ink,line*.65)
+    }
+   }else{
+    for(const a of [-1,1]){
+     const peak=look.dots?1.08:1.015;
+     panel([[0,.8],[a*.205,peak],[a*.29,peak-.01],[a*.405,.84],
+      [a*.36,.715],[a*.18,.675],[0,.725]],suit);
+     if(detail&&look.dots)for(const [px,py] of [[.23,.97],[.135,.81],[.30,.79]]){
+      disk(point(a*px,py),.038,white,null)
+     }
+    }
+   }
+   if(detail){
+    function clasp(x,y,col){
+     const p=point(x,y);
+     disk(p,look.dots?.063:.077,look.dots?col:gold);
+     if(!look.dots&&scale>26)disk(p,.032,ink,null)
+    }
+    clasp(0,.78,white);
+    for(const a of [-1,1]){
+     clasp(a*.37,.17,suit);
+     if(look.dots)disk(point(a*.14,.075),.037,white,null)
+    }
+   }
+  }
   function arm(a){
    const shoulder=joint(a*.36,1.02),swing=sin(9*t)*a;
    let elbow,hand;
@@ -136,25 +207,23 @@ window.OsloBrygge=(()=>{
    limb(hip,knee,.3,skin);limb(knee,ankle,.22,skin);
    limb(ankle,joint(a*.2,jump?-1.88:-1.69+.54*prep+Math.max(0,kick)*.43,kick+.18,jump),.19,skin)
   }
-  limb(joint(0,.19),joint(0,1.29),.41,skin);
-  limb(joint(0,.42),joint(0,.95),.53,skin);
-  limb(joint(-.15,.04),joint(.15,.04),.5,suit);
-  limb(joint(-.16,.88),joint(.16,.88),.55,suit);
-  if(scale>12)limb(joint(-.32,.9,.19),joint(.32,.9,.19),.08,white);
+  bikini();
   arm(near);
-  const face=(e.cam.x-x)*c+(e.cam.z-z)*s;
-  const head=joint(0,1.58,.02),bun=joint(0,1.89,-.28);
-  disk(joint(0,1.65,-.12),.465,hair);
-  if(face*u>(e.cam.y-h)*l-.35){
-   disk(head,.39,skin);
-   disk(joint(0,1.84,.03),.31,hair);
+  const head=joint(0,1.58,.02),bun=joint(0,1.9,-.24);
+  disk(joint(0,1.65,-.12),.39,hair);
+  if(face>-.35){
+   disk(head,.335,skin);
+   disk(joint(0,1.84,.03),.26,hair);
    if(scale>9){
-    for(const a of [-1,1])disk(joint(a*.16,1.61,.31),.135,ink,null);
-    disk(joint(0,1.43,.36),.061,'#e33548',null)
+    for(const a of [-1,1]){
+     disk(joint(a*.136,1.61,.255),.12,ink,null);
+     if(scale>25)disk(joint(a*.136-.036,1.644,.262),.027,white,null)
+    }
+    disk(joint(0,1.44,.28),.053,'#e33548',null)
    }
   }
-  disk(bun,.24,hair);
-  disk(joint(.14,1.88,-.1),.1,band,null)
+  disk(bun,.205,hair);
+  disk(joint(.14,1.88,-.1),.082,band,null)
  }
  function draw(e){
   const opacity=e.clamp((e.cam.y-8)/5);
