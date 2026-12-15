@@ -2,7 +2,7 @@
 // Deeds are a local projection of the player's holdings. Ownership, prices,
 // draws and deadlines always come from the host, never from a card click.
 window.StreetCards=(()=>{
- const portraits=new Map(),quiet=matchMedia('(prefers-reduced-motion: reduce)');
+ const quiet=matchMedia('(prefers-reduced-motion: reduce)');
  let hand,fan,shelf,book,drawBox,notice,received,lastHand,activeDraw,stampTimer;
  let shown,plan,planTimer,stampMark;
  const band=q=>GROUPS[q.group-1].color;
@@ -313,19 +313,18 @@ window.StreetCards=(()=>{
   }
  }
  function hideDraw(){if(activeDraw!=null){activeDraw=null;drawBox.hidden=true}}
- // A separate enamel portrait sits on the curb; it never recolours a district.
- function place(e,i,s,owner){
-  const q=SQUARES[i],deck=q.type==='tip'||q.type==='booze',event=q.group&&s.cityEvent?.group===q.group;
-  if(deck){
+ function place(e,i,s){
+  const q=SQUARES[i],event=q.group&&s.cityEvent?.group===q.group;
+  if(q.type==='booze'){
    const f=(x,y,h)=>e.quay(i,24.24+y,h,x-2.82);
    e.add(f(0,0,0),(x,y,z)=>{
     const w=e.clamp(z*.043,.75,2.4);
     for(let k=0;k<4;k++){
      const front=k*.11+.07,ofs=k%2*.08;
-     e.poly([f(-1+ofs,-.61,front),f(.94+ofs,-.6,front),f(1,.62,front),f(-.93,.62,front)],k===3?(q.type==='tip'?'#ffbf33':'#dd5d72'):e.paper,e.ink,w)
+     e.poly([f(-1+ofs,-.61,front),f(.94+ofs,-.6,front),f(1,.62,front),f(-.93,.62,front)],k===3?'#dd5d72':e.paper,e.ink,w)
     }
     if(z>10){
-     const p=e.screen(f(0,0,.45));e.label(q.type==='tip'?'?':'!',p[0],p[1],e.clamp(z*.94,10,35),e.ink,e.paper,1.4)
+     const p=e.screen(f(0,0,.45));e.label('!',p[0],p[1],e.clamp(z*.94,10,35),e.ink,e.paper,1.4)
     }
    },1.4)
   }
@@ -341,21 +340,6 @@ window.StreetCards=(()=>{
     },1)
    }
   }
-  if(!owner)return;
-  e.add(e.quay(i,22.27,.04,3.76),(x,y,z)=>{
-   const g=e.ctx,k=e.clamp(z*.71,5,32);
-   const tag=owner.id+'-'+owner.color;
-   if(!portraits.has(tag))portraits.set(tag,avatar(owner));
-   g.save();g.translate(x,y);g.scale(k,k);g.rotate(-.09);
-   e.roundBox(-.83,-1.48,1.72,1.72,.24,e.ink,null);
-   e.roundBox(-.9,-1.58,1.73,1.7,.22,owner.color,e.ink,.105);
-   if(k>8){
-    g.drawImage(portraits.get(tag),-.75,-1.5,1.44,1.44);
-    e.roundBox(-.87,-1.55,1.68,1.66,.20,'#0000',e.ink,.08)
-   }
-   if(owner.id===App.myId)e.shape([[-.67,-1.56],[-.83,-2.04],[-.44,-1.83],[-.28,-2.16],[-.12,-1.84],[.2,-2.03],[.09,-1.56]],e.yellow,e.ink,.086);
-   g.restore()
-  },1.4,-.55)
  }
  return {init,inspection,update,toggle,close,place,draw,hideDraw,rentReceipt,get open(){return !!shelf&&!shelf.hidden}}
 })();

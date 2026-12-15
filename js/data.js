@@ -7,6 +7,15 @@
 // Shared by the host timeline and every client's physical throw, including the hold.
 const ROLL_MS = 3400;
 const DRAW_MS = 4200;  // Shared reading time before a redirect or a financial decision.
+// Only player input windows use this scale. Travel, automatic transitions,
+// bot delays and the overall match timer keep their own clocks.
+const RESPONSE_SCALE = 1.5;
+const responseMs = seconds => Math.round(seconds * 1000 * RESPONSE_SCALE);
+const RESPONSE_MS = Object.freeze({
+  roll: responseMs(25), buy: responseMs(20), build: responseMs(15),
+  auction: responseMs(12), extension: responseMs(3), auctionCap: responseMs(36),
+  debt: responseMs(40), trade: responseMs(60), challenge: responseMs(45),
+});
 const BALANCE = {
   startMoney: 15000,
   passStart: 2000,
@@ -16,7 +25,7 @@ const BALANCE = {
   upgradeCostFactor: 0.6,            // upgrade cost = price * factor
   sellBackFactor: 0.5,               // construction refund and mortgage advance
   streetSaleFactor: 0.65,            // street resale, before settling any mortgage
-  challengeTimeoutMs: 45000,         // minigame result must arrive within this
+  challengeTimeoutMs: RESPONSE_MS.challenge,
 };
 
 // Street groups, from the gutter to the glass towers.

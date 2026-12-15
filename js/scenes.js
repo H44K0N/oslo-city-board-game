@@ -349,7 +349,7 @@ function bgFill(g, bg) { const gr = g.createLinearGradient(0, 0, 0, H); gr.addCo
 const MINIGAMES = {
   // Stop an erratic needle inside a shrinking zone. Twice in a row.
   timing(cv, o, done) {
-    const zoneW = 0.13 - o.d * 0.06, base = 0.9 + o.d * 1.2, need = 2, limit = 8;
+    const zoneW = 0.13 - o.d * 0.06, base = 0.9 + o.d * 1.2, need = 2, limit = 8 * RESPONSE_SCALE;
     let x = 0, dir = 1, t = 0, hits = 0, zone = 0.2 + o.rand() * 0.6, flash = 0, over = false, speedMul = 1;
     const bgg = bgFill(cv.getContext('2d'), o.bg); const spr = emojiSprite(o.sprite, 64);
     if (o.watch) return paint;
@@ -362,8 +362,10 @@ const MINIGAMES = {
     const stop = mgLoop(cv, (dt) => {
       if (over) { flash *= 0.98; return; }
       t += dt; if (t >= limit) return finish(false);
-      const wobble = 1 + 0.55 * Math.sin(t * 3.3) * Math.sin(t * 1.7 + 1);
-      x += dir * base * speedMul * wobble * dt;
+      // Stretch each crossing as well as the deadline. Send elapsed real seconds to spectators.
+      const phase = t / RESPONSE_SCALE;
+      const wobble = 1 + 0.55 * Math.sin(phase * 3.3) * Math.sin(phase * 1.7 + 1);
+      x += dir * base * speedMul * wobble * dt / RESPONSE_SCALE;
       if (x > 1) { x = 1; dir = -1; } if (x < 0) { x = 0; dir = 1; }
       if (flash > 0) flash = Math.max(0, flash - dt);
     }, paint, () => [x, zone, t, hits, flash], o.emit);
@@ -377,14 +379,14 @@ const MINIGAMES = {
       g.fillStyle = '#fff'; g.fillRect(nx - 4, by - 30, 8, bh + 60);
       g.drawImage(spr, nx - spr.width / 2, by - 30 - spr.height);
       if (flash) { g.fillStyle = flash > 0 ? 'rgba(80,255,120,.25)' : 'rgba(255,40,40,.35)'; g.fillRect(0, 0, W, H); }
-      hud(g, `Hits ${hits}/${need}`, (limit - t).toFixed(1) + 's');
+      hud(g, `Hits ${hits}/${need}`, Math.max(0, limit - t).toFixed(1) + 's');
     }
     return { stop: () => { stop(); unIn(); } };
   },
 
   // Survive falling junk.
   dodge(cv, o, done) {
-    const dur = 7, spawnEvery = 0.26 - o.d * 0.15, fall = 300 + o.d * 360, R = 20, PR = 20, maxV = 460;
+    const dur = 7 * RESPONSE_SCALE, spawnEvery = 0.26 - o.d * 0.15, fall = 300 + o.d * 360, R = 20, PR = 20, maxV = 460;
     const p = { x: W / 2, y: H - 70 }; let tx = p.x, ty = p.y; const keys = {};
     let t = 0, acc = 0, objs = [], over = false, hit = false;
     const bgg = bgFill(cv.getContext('2d'), o.bg); const spr = emojiSprite(o.sprite, 40); const me = emojiSprite('😬', 50);
@@ -403,7 +405,9 @@ const MINIGAMES = {
       const dx = tx - p.x, dy = ty - p.y, dist = Math.hypot(dx, dy), step = Math.min(dist, maxV * dt);
       if (dist > 0.5) { p.x += dx / dist * step; p.y += dy / dist * step; }
       p.x = Math.max(PR, Math.min(W - PR, p.x)); p.y = Math.max(H * 0.45, Math.min(H - PR, p.y));
-      acc += dt;
+      // Keep controls responsive and spread the same wave of hazards over the extra time.
+      const hazardDt = dt / RESPONSE_SCALE;
+      acc += hazardDt;
       const rate = spawnEvery * (1 - t / dur * 0.45);
       while (acc >= rate) {
         acc -= rate;
@@ -412,7 +416,7 @@ const MINIGAMES = {
         objs.push({ x, y: -30, vx: (o.rand() - 0.5) * 140 * (0.5 + o.d), vy: fall * (0.7 + o.rand() * 0.6), r: o.rand() * 6 });
       }
       for (const b of objs) {
-        b.x += b.vx * dt; b.y += b.vy * dt; b.r += dt * 4;
+        b.x += b.vx * hazardDt; b.y += b.vy * hazardDt; b.r += hazardDt * 4;
         if (Math.hypot(b.x - p.x, b.y - p.y) < R + PR - 6) { hit = true; finish(false); }
       }
       objs = objs.filter(b => b.y < H + 40);
@@ -438,7 +442,7 @@ const MINIGAMES = {
 
   // Mash. No key-repeat cheating.
   mash(cv, o, done) {
-    const dur = 4, need = Math.round(26 + o.d * 22);
+    const dur = 4 * RESPONSE_SCALE, need = Math.round(26 + o.d * 22);
     let t = 0, n = 0, over = false, pulse = 0;
     const bgg = bgFill(cv.getContext('2d'), o.bg); const spr = emojiSprite(o.sprite, 120);
     if (o.watch) return paint;
@@ -464,7 +468,7 @@ const MINIGAMES = {
 
   // React on GO. Fake-outs punish twitchy fingers.
   reaction(cv, o, done) {
-    const limit = 300 - o.d * 120; // ms
+    const limit = (300 - o.d * 120) * RESPONSE_SCALE; // ms
     const wait = 1.2 + o.rand() * 2.6;
     const fakes = []; const nf = Math.floor(o.rand() * (1 + o.d * 3));
     for (let i = 0; i < nf; i++) fakes.push(0.4 + o.rand() * (wait - 0.7));

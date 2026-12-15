@@ -109,7 +109,8 @@ class Game {
 
   // A host save includes the shuffled deck. Only s is sent to other players.
   snapshot() {
-    return { s: JSON.parse(JSON.stringify(this.s)), tipDeck: this.tipDeck.slice(), boozeDeck: this.boozeDeck.slice(), at: Date.now() };
+    return { s: JSON.parse(JSON.stringify(this.s)), tipDeck: this.tipDeck.slice(), boozeDeck: this.boozeDeck.slice(),
+      at: Date.now(), responseScale: RESPONSE_SCALE };
   }
 
   dispose() {
@@ -137,22 +138,32 @@ class Game {
       p.stats = { ...matchStats(p.money), ...p.stats };
       p.look = p.bot ? null : cleanPlayerLook(p.look);
     }
-    const paused = Number.isFinite(saved.at) ? Math.max(0, Date.now() - saved.at) : 0;
+    const now = Date.now();
+    const paused = Number.isFinite(saved.at) ? Math.max(0, now - saved.at) : 0;
+    // Older saves used the original pace. Preserve the fraction left on
+    // each active decision and offer without giving extra time on rejoin.
+    const ratio = RESPONSE_SCALE / (saved.responseScale || 1);
+    const retime = timestamp => now + Math.round((timestamp - now) * ratio);
     if (s.endsAt) s.endsAt += paused;
     if (s.bankruptcy) s.bankruptcy.startedAt += paused;
     if (s.auction) s.auction.limitAt += paused;
     for (const t of s.trades) {
-      t.expiresAt += paused;
+      t.expiresAt = retime(t.expiresAt + paused);
       if (t.botAt) t.botAt += paused;
     }
     if (s.deadline) {
       s.deadline += paused;
       s.readyAt += paused;
       // A snapshot can land in the middle of the walk. Resume at the square.
-      const skipped = Math.max(0, s.readyAt - Date.now());
+      const skipped = Math.max(0, s.readyAt - now);
       s.deadline -= skipped;
       if (s.auction) s.auction.limitAt -= skipped;
-      s.readyAt = Math.min(s.readyAt, Date.now());
+      s.readyAt = Math.min(s.readyAt, now);
+      if (ratio !== 1 && RESPONSE_MS[s.decision]) {
+        s.readyAt = retime(s.readyAt);
+        s.deadline = retime(s.deadline);
+        if (s.auction) s.auction.limitAt = retime(s.auction.limitAt);
+      }
     }
     // Position and payments already reflect the last landing. Don't replay them.
     s.travel = null;
@@ -561,7 +572,7 @@ class Game {
       for (const i of [...a.give, ...a.take]) levels[i] = s.props[i]?.level;
       const t = { id: 't' + s.seq, from: p.id, to: to.id, levels,
         give: a.give.slice(), take: a.take.slice(), giveCash: a.giveCash ?? 0, takeCash: a.takeCash ?? 0,
-        expiresAt: Date.now() + 60000, botAt: to.bot ? Date.now() + 1700 : 0 };
+        expiresAt: Date.now() + RESPONSE_MS.trade, botAt: to.bot ? Date.now() + 1700 : 0 };
       if (!this._validTrade(t)) return;
       if (prior) s.trades.splice(s.trades.indexOf(prior), 1);
       s.trades.push(t);
@@ -639,7 +650,7 @@ class Game {
     const s = this.s;
     s.offer = null;
     s.auction = { id: 'a' + s.seq, idx, bid: 0, leader: null, min: 100,
-      limitAt: Date.now() + this._travelLeft() + 36000 };
+      limitAt: Date.now() + this._travelLeft() + RESPONSE_MS.auctionCap };
     this.log(this.cur.name + (this.cur.money < SQUARES[idx].price ? ' is short of cash. ' : ' passed. ') +
       SQUARES[idx].name + ' goes to auction.');
     this.brain.line('auction', { p: this.cur.name, s: SQUARES[idx].name }, 2);
@@ -650,7 +661,9 @@ class Game {
     if (p.bankrupt || p.id === a.leader || !Number.isSafeInteger(amount) ||
         amount < a.min || amount > p.money) return;
     a.bid = amount; a.min = amount + 100; a.leader = p.id;
-    if (s.deadline - Date.now() < 3000) s.deadline = Math.min(s.deadline + 3000, a.limitAt);
+    if (s.deadline - Date.now() < RESPONSE_MS.extension) {
+      s.deadline = Math.min(s.deadline + RESPONSE_MS.extension, a.limitAt);
+    }
     this.log(p.name + ' bid ' + kr(amount) + ' for ' + SQUARES[a.idx].name + '.');
     this.brain.line('auctionBid', { p: p.name, s: SQUARES[a.idx].name, a: amount });
     this.commit();
@@ -939,11 +952,10 @@ class Game {
       const resolved = previous === 'buy' || previous === 'build';
       const hold = previous === 'bankruptcy' ? 450 : previous === 'debt' || previous === 'auction' ? 2300 :
         result ? 2500 : resolved ? 1600 : s.travel?.drawMs ? 1800 : s.card ? 4200 : 2600;
-      const durations = { roll: 25000, buy: 20000, build: 15000, challenge: BALANCE.challengeTimeoutMs, auction: 12000,
-        debt: 40000, bankruptcy: 11000, auto: hold };
+      const duration = next === 'auto' ? hold : next === 'bankruptcy' ? 11000 : RESPONSE_MS[next];
       s.decision = next;
       s.readyAt = Date.now() + travel + (result && next === 'build' ? 2200 : result && next === 'debt' ? 1600 : 0);
-      s.deadline = s.readyAt + durations[next];
+      s.deadline = s.readyAt + duration;
     }
     const timer = this.clockTimer = setTimeout(() => {
       if (this.clockTimer !== timer || this.s !== s) return;

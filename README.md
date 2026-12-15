@@ -16,7 +16,7 @@ Before buying, check the rent and the number of full payments needed to earn bac
 
 Press **H** or select **My deeds** to open your hand. You get an illustrated card when you buy or win a street. Each card shows current rent, what you’ve collected since taking ownership and the other half of the pair. Click it to inspect the street. Scroll through long hands. Other players can check the public property register. Only your hand appears on your screen.
 
-The eight street colours stay fixed. A portrait marks the owner and a crown marks your own streets. Frogner and Barcode share the highest band. Everyone should refresh to the same version before starting a room.
+The eight street colours stay fixed. A solid marker on each street matches its owner's player colour. Zoom out to see the asking price in quotes on a white ticket. A coloured ticket shows the owner's current rent. Frogner and Barcode share the highest band. Everyone should refresh to the same version before starting a room.
 
 Watch the pawn stop on Anonymous Tip or Liquor Store. The host draws once for the whole table. Some cards change rents on a pair of streets for four more rolls. Flags mark those streets. A new district event replaces the previous one. **Fellesferie** halves rent on Frogner and Barcode. **Cruise invasion** adds 50% on Aker Brygge and Tjuvholmen.
 
@@ -36,19 +36,19 @@ The gold tab marks the active player. Select any player to see their properties,
 
 ## How a turn works
 
-1. Start at Oslo S. The strip above the roll button previews totals from 2 to 12. Red warns of rent, a fine or arrest. Green marks available property. Hover for details and click for the deed. Roll within 25 seconds or the host rolls automatically. The two dice bounce, settle and hold the total before the walk. The gold marker shows whose turn it is.
-2. On an unowned street, buy within 20 seconds or pass. Passing, running out of time or having too little cash starts an open auction. Own both streets in a group to double base rent and unlock construction. Street signs, squares and the match log show ownership and rent.
-3. Build a tent, house, apartments and finally a hotel. Before rolling, press **Build** to open your options. During the 15-second building decision they open automatically. Select the street, check the new rent and remaining cash, then press the button showing the building and price. **Done** skips unused building time. Other turns advance automatically.
-4. On a rival’s property, beat a minigame or pay rent. Friends watch the live attempt. A timed-out attempt charges rent. Bot outcomes are simulated.
+1. Start at Oslo S. The strip above the roll button previews totals from 2 to 12. Red warns of rent, a fine or arrest. Green marks available property. Hover for details and click for the deed. Roll within 37.5 seconds or the host rolls automatically. The two dice bounce, settle and hold the total before the walk. The gold marker shows whose turn it is.
+2. On an unowned street, buy within 30 seconds or pass. Passing, running out of time or having too little cash starts an open auction. Own both streets in a group to double base rent and unlock construction. Street signs, squares and the match log show ownership and rent.
+3. Build a tent, house, apartments and finally a hotel. Before rolling, press **Build** to open your options. During the 22.5-second building decision they open automatically. Select the street, check the new rent and remaining cash, then press the button showing the building and price. **Done** skips unused building time. Other turns advance automatically.
+4. On a rival’s property, beat a minigame or pay rent. Friends watch the live attempt. You have 6 seconds to mash, 12 seconds to hit the target twice, or 10.5 seconds to dodge the same sequence of hazards at a slower pace. The reaction test shows its limit in milliseconds. A timed-out attempt charges rent. Bot outcomes are simulated.
 5. Passing Oslo S pays 2,000 kr. Three doubles or the Arrested corner sends you to the drunk tank. If you owe more than your cash, choose how to raise it in the bank. An eliminated player gets one of three short court and prison endings. The rest of the table sees the same ending.
 6. Highest net worth wins after the timer runs out. With no timer, play until only one player remains.
 
 ## Bids, deals and the bank
 
-- Auctions open at 100 kr for 12 seconds. Each raise must add at least 100 kr. A valid higher bid during the final three seconds adds three seconds. The host caps the auction at 36 seconds.
-- Open a player's portfolio and choose **Trade**. You can exchange streets and include cash on one side. Both parties see the effect on their money, rent and complete pairs. You can negotiate during another player's turn. An offer lasts 60 seconds and the turn clock keeps running. Either player can walk away. A counter replaces the previous offer.
+- Auctions open at 100 kr for 18 seconds. Each raise must add at least 100 kr. A valid higher bid during the final 4.5 seconds adds 4.5 seconds. The host caps the auction at 54 seconds.
+- Open a player's portfolio and choose **Trade**. You can exchange streets and include cash on one side. Both parties see the effect on their money, rent and complete pairs. You can negotiate during another player's turn. An offer lasts 90 seconds and the turn clock keeps running. Either player can walk away. A counter replaces the previous offer.
 - The bank buys a building back for 50% of its construction price. Selling a street yields 65% of its list price plus the resale value of its buildings. Mortgaging an unimproved street raises 50%. Redeeming the mortgage costs 55% of list price. Selling a mortgaged deed deducts that cost. A mortgaged property earns no rent, blocks the pair bonus and cannot be traded.
-- A shortfall opens the affected player's bank for 40 seconds. Pick the assets yourself and check the projected shortfall before confirming. One emergency advance of 1,500 kr is available. Its 1,800 kr repayment leaves 200 kr on the next pass of Oslo S. At timeout the host sells buildings, then uses mortgages and street sales as needed. It never takes a loan on behalf of a human.
+- A shortfall opens the affected player's bank for 60 seconds. Pick the assets yourself and check the projected shortfall before confirming. One emergency advance of 1,500 kr is available. Its 1,800 kr repayment leaves 200 kr on the next pass of Oslo S. At timeout the host sells buildings, then uses mortgages and street sales as needed. It never takes a loan on behalf of a human.
 - A failed rent challenge shows who pays and who receives the money. If a bill is unaffordable, the amount remains pending until settlement. At the end, select an award to hear Due-Dag's verdict.
 
 ## Code map
@@ -100,6 +100,6 @@ On other machines, or if generation misses the arrival, Due-Dag uses street-spec
 
 ## Regression checks
 
-Run `node tests/independent.cjs` to check turn deadlines, stale building requests, offers and settlement. Run `node tests/viewports.cjs` with Chromium for three independent cameras. Run `node tests/cards.cjs` to check the decks, event duration, payments and two players’ hands. Run `node tests/economy.cjs 160` to replay 160 seeded matches including auctions, bank decisions and bankruptcies. Run `node tests/dice.cjs` to check every pair of dice, `node tests/exchange.cjs` for cross-client bids, trades and emergency sales, `node tests/market.cjs` to check finance controls and `node tests/ending.cjs` for the bankruptcy sequence and awards.
+Run `node tests/timing.cjs` to check player deadlines and save migration. Run `node tests/minigames.cjs` to check player and spectator clocks. Run `node tests/independent.cjs` to check turn deadlines, stale building requests, offers and settlement. Run `node tests/viewports.cjs` with Chromium for three independent cameras. Run `node tests/cards.cjs` to check the decks, event duration, payments and two players’ hands. Run `node tests/economy.cjs 160` to replay 160 seeded matches including auctions, bank decisions and bankruptcies. Run `node tests/dice.cjs` to check every pair of dice, `node tests/exchange.cjs` for cross-client bids, trades and emergency sales, `node tests/market.cjs` to check finance controls and `node tests/ending.cjs` for the bankruptcy sequence and awards.
 
 Run `node tests/readability.cjs` to check 2–8 players, card timing, balances and the buy/build decisions. Run `node tests/qa35.cjs` for three desktop clients and `node tests/commentary.cjs` for prompt and fallback behavior. Run `node tests/looks.cjs` for character creation and persistence. The browser checks need a local Chrome, Edge or Chromium installation. Set `CHROME_BIN` to its executable if necessary.

@@ -259,11 +259,16 @@ window.OsloSigns=(()=>{
   const [x,y]=e.screen(e.quay(i,22.35+1.6*across,.12,offset));
   if(x<0||x>e.W||y<0||y>e.H)return;
   const sold=t>=900&&t<1560;
-  const value=sold?'SOLGT':pr?.mortgaged?'BANK':String(owner?rent:bid?(bid.bid||bid.min):q.price);
+  const available=!sold&&!owner&&!bid;
+  const value=sold?'SOLGT':pr?.mortgaged?'BANK':available?'"'+q.price+'"':String(owner?rent:bid.bid||bid.min);
   const size=e.clamp(z*.97,9,16)*scale,w=Math.min(size*(value.length*.58+1),e.clamp(z*4.2,26,69)*scale);
-  const fill=sold?red:owner?ink:paper;
-  e.roundBox(x-w/2,y-size*.72,w,size*1.44,2.4*scale,fill,owner?.color||ink,(owner?1.9:1.3)*scale);
-  e.label(value,x,y+.4*scale,size,sold?paper:owner?(event?gold:paper):ink,null,0,w-4*scale)
+  // Keyline the white figures so they also read on the white sale ticket
+  // and on bright player colours. Keep the permanent district band visible.
+  const fill=available?'#ffffff':sold?red:owner?owner.color:paper;
+  const outlined=available||!!owner;
+  const digits=owner&&event&&!sold?gold:outlined?'#ffffff':ink;
+  e.roundBox(x-w/2,y-size*.72,w,size*1.44,2.4*scale,fill,ink,1.25*scale);
+  e.label(value,x,y+.4*scale,size,digits,outlined?ink:null,size*.21,w-4*scale)
  }
  function place(e,s,info){
   const {q,owner,pr}=info,i=q.idx;
@@ -279,13 +284,25 @@ window.OsloSigns=(()=>{
   if(age>1760)sales[i]=undefined;
   if(q.slug==='karl-johan')doorman(e,i);
   const base=quay(i,ridge,0,left);
+  // Use one decision for both ends of this lot. When the rent ticket
+  // carries the owner's colour the curb marker could obscure the next lot.
+  const small=e.camAmount>=.9||cam.f<20*screen(base)[2];
   // Fold the sign down when other players occupy the narrow left slot.
   // The faces of a crowd should remain visible above the price.
   const crowded=s.players.filter(p=>p.pos===i&&!p.bankrupt).length>2;
   const height=crowded?1.02:1.77;
-  if(owner)e.add(base,(x,y,z)=>{
-   if(z>=20&&y-z*3.3*scale<=e.H&&y+z*scale>=0)pennant(e,i,owner.color,age,height*scale)
-  },margin,crowded?2.45:.02);
+  if(owner&&!small){
+   e.add(base,(x,y,z)=>{
+    if(y-z*3.3*scale<=e.H&&y+z*scale>=0)pennant(e,i,owner.color,age,height*scale)
+   },margin,crowded?2.45:.02);
+   e.add(quay(i,22.18,.04,3.46),(x,y,z)=>{
+    const k=e.clamp(z*.71,5,32)*1.5;
+    g.save();g.translate(x,y);g.scale(k,k);g.rotate(-.07);
+    e.roundBox(-.82,-1.39,1.73,1.7,.23,ink,null);
+    e.roundBox(-.87,-1.48,1.73,1.7,.22,owner.color,ink,.105);
+    g.restore()
+   },2.1,-.55)
+  }
   e.add(base,(x,y,z,d)=>{
    if(d<1.6||y-z*3.3*scale>e.H||y+z*scale<0)return;
    const bid=s.auction?.idx===i?s.auction:null;
@@ -293,7 +310,7 @@ window.OsloSigns=(()=>{
    const dir=e.road(i),depth=(cam.x-base[0])*dir.s+(cam.z-base[1])*dir.c;
    const side=depth<0?-1:1;
    const at=(dx,h,r=0)=>quay(i,ridge+r*scale,h*scale,left+dx*scale);
-   const small=z<20,stroke=e.clamp(z*.052,.8,3.4)*scale;
+   const stroke=e.clamp(z*.052,.8,3.4)*scale;
    if(!small){
     poly([at(-1.57,.02,-.72),at(1.53,.02,-.78),at(1.72,.02,.55),at(-1.45,.02,.68)],'#311d3754',null);
     // The two sides of the A-frame meet at the hinge. Switch to its
