@@ -6,6 +6,14 @@ The root page is the current multiplayer game. The historical standalone build a
 
 ## Desktop release 38
 
+### Live review and 38.1
+
+- I checked the published build in a solo match and a two-tab multiplayer room. Majorstuen came with a blue deed and a 650 kr rent quote. A rival drew “For groceries” and collected 1,000 kr. When the host bought Thorvald Meyers gate, both screens showed ownership. Only the host received the card.
+- I used the space beside a single deed to show its matching street, the owner or asking price and the combined rent if you complete the pair. Select the suggestion to inspect that street. The projection applies active city events and indicates when a mortgage needs redemption.
+- The extended run covered 160 simulated matches and 22,307 rolls. The city renderer completed 84 checks across all squares and three zoom levels. The browser test used two tabs on one machine. A cross-network match remains unverified.
+
+### Street ownership and city cards
+
 - I separated ownership from street value. Each street keeps its colour when bought, upgraded, mortgaged, traded or sold. The owner portrait sits at the curb. Your own streets have a crown. Select a square to see its owner.
 - Press **H** or open **My deeds** to see your own hand. Buy a street, win an auction or trade to receive an illustrated deed. The card tracks rent actually received during your ownership. A sale or trade clears that counter. Cop Cousin passes appear beside your deeds.
 - I paired Majorstuen with Karl Johan, Aker Brygge with Tjuvholmen, and Frogner with Barcode. Frogner moved from 2,800 to 3,800 kr. Barcode stays at 4,000 kr. Everyone should open the same build and start a fresh room to use these new pairs.
