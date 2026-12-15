@@ -2,13 +2,17 @@
 
 A crude browser board game for 2 to 8 friends (best with 4 to 7). Buy Oslo streets from Brugata up to Barcode, bleed your friends with rent, and escape paying by beating short, stupidly hard minigames. A robot narrator heckles everything that happens.
 
-## Play
+## Play on desktop
+
+[Play Slumlord Oslo](https://h44k0n.github.io/oslo-city-board-game/)
+
+The main game now uses the cinematic board in solo and online matches. Drag to look around and click a space to inspect it. Press **C** to change cameras, **M** for the map, **P** for the roster, **F** for full screen and **Space** to roll or end your turn. Press **S** to test Due-Dag, switch voice, change volume, mute speech or toggle captions. For a quick game, select **Play solo vs. a bot**.
 
 - **Online:** open the GitHub Pages link, type your name, press **Create room**, and send the invite link (or the 4-letter code) to your friends.
 - **Locally:** any static file server works, for example `python3 -m http.server 8000` in this folder, then open `http://localhost:8000`.
 - **Test alone:** create a room and press **+ Add bot** a few times. Or open `?local=1` in several tabs of the same browser to fake several players without internet.
 
-There is no build step and no server. Plain HTML, CSS and JavaScript, no dependencies to install. Multiplayer is peer-to-peer over WebRTC through PeerJS (`js/peerjs.min.js`, v1.5.5, vendored). The host's browser runs the rules; everyone else just sends actions. If the host closes the tab, the game pauses: the host can reopen the page and press **Resume your last game**, and the others reload the invite link.
+There is no build step and no server. Plain HTML, CSS and JavaScript, no dependencies to install. Multiplayer is peer-to-peer over WebRTC through PeerJS (`js/peerjs.min.js`, v1.5.5, vendored). The host's browser runs the rules; everyone else just sends actions. If the host closes the tab, the game pauses: the host can reopen the page and press **Resume** within six hours, and the others reload the invite link.
 
 ## Rules in short
 
@@ -22,14 +26,17 @@ There is no build step and no server. Plain HTML, CSS and JavaScript, no depende
 
 | File | What it does |
 | --- | --- |
-| `index.html` | Layout and all CSS |
+| `index.html` | Page and controls |
 | `js/data.js` | **All content and balance**: board squares, prices, street groups, per-street cutscene lines and minigame skins, Tip and Liquor Store cards, `BALANCE` numbers |
 | `js/engine.js` | Game rules (host only): turns, buying, upgrades, rent challenge, money, bankruptcy, game over, bots |
 | `js/narrator.js` | Narrator lines (`LINES`), line picking (host), and voice playback (every client). Voice backend is swappable |
 | `js/mespeak.bundle.js`, `js/tts-worker.js` | Bundled robot voice (eSpeak) and the worker that renders it |
 | `js/scenes.js` | Cutscenes and the four minigame types (`MINIGAMES.timing`, `dodge`, `mash`, `reaction`) |
 | `js/net.js` | PeerJS transport and a BroadcastChannel transport for `?local=1` testing |
-| `js/app.js` | Lobby, rendering, token animation, wiring it all together |
+| `js/app.js`, `oslo.css` | Lobby, HUD, keyboard controls and presentation |
+| `js/director.js`, `js/city.js` | Local camera, synchronized routes and the 28-space city |
+| `js/actors.js`, `js/props.js`, `js/dag.js`, `js/foley.js` | Cast, scenery, speaking pigeon and sound effects |
+| `js/session.js` | Room membership, private seat keys and the host’s most recent six-hour save |
 
 ## Art
 
@@ -54,6 +61,4 @@ Two voices, picked in the dropdown next to the volume slider (saved per browser)
 
 Audio starts after the first click or key press on the page, because browsers block sound before that.
 
-## Swapping in ElevenLabs
-
-`ElevenLabsVoice` in `js/narrator.js` is a stub that POSTs `{ text }` to an endpoint and plays the audio it gets back. Don't put an API key in this repo or in the page; run a tiny proxy that holds the key, point `ElevenLabsVoice` at it, and add it as an option in `NarratorMouth.setEngine`.
+Due-Dag’s script is picked by the host and broadcast as text. Each computer speaks locally, so voices can sound different. New lines live in `LINES` in `js/narrator.js`. No cloud voice key is needed.
