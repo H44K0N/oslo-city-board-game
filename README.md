@@ -49,7 +49,7 @@ The gold tab marks the active player. Select any player to see their properties,
 - Open a player's portfolio and choose **Trade**. You can exchange streets and include cash on one side. Both parties see the effect on their money, rent and complete pairs. You can negotiate during another player's turn. An offer lasts 90 seconds and the turn clock keeps running. Either player can walk away. A counter replaces the previous offer.
 - The bank buys a building back for 50% of its construction price. Selling a street yields 65% of its list price plus the resale value of its buildings. Mortgaging an unimproved street raises 50%. Redeeming the mortgage costs 55% of list price. Selling a mortgaged deed deducts that cost. A mortgaged property earns no rent, blocks the pair bonus and cannot be traded.
 - A shortfall opens the affected player's bank for 60 seconds. Pick the assets yourself and check the projected shortfall before confirming. One emergency advance of 1,500 kr is available. Its 1,800 kr repayment leaves 200 kr on the next pass of Oslo S. At timeout the host sells buildings, then uses mortgages and street sales as needed. It never takes a loan on behalf of a human.
-- A failed rent challenge shows who pays and who receives the money. If a bill is unaffordable, the amount remains pending until settlement. At the end, select an award to hear Due-Dag's verdict.
+- A failed rent challenge shows who pays and who receives the money. If a bill is unaffordable, the amount remains pending until settlement. At the end, select an award to see Due-Dag's verdict.
 
 ## Code map
 
@@ -65,8 +65,9 @@ The gold tab marks the active player. Select any player to see their properties,
 | `js/ending.js`, `ending.css` | Bankruptcy reel, final rankings and match awards |
 | `js/districts.js`, [Oslo research](OSLO-RESEARCH.md) | Local references, property descriptions and Due-Dag's street jokes |
 | `js/engine.js` | Game rules (host only): turns, buying, upgrades, rent challenge, money, bankruptcy, game over, bots |
-| `js/narrator.js` | Narrator lines (`LINES`), line picking (host), and voice playback (every client). Voice backend is swappable |
-| `js/mespeak.bundle.js`, `js/tts-worker.js` | Bundled robot voice (eSpeak) and the worker that renders it |
+| `js/narrator.js`, `js/dag-memory.js` | Host commentary, callbacks, captions and listening preferences |
+| `js/dag-stories.js`, `js/dag-lines.js` | English script, recorded takes and speech pronunciation |
+| `js/dag-voice.js`, `js/dag-worker.js`, `assets/dag` | Web Audio playback and optional local synthesis |
 | `js/scenes.js` | Cutscenes and the four minigame types (`MINIGAMES.timing`, `dodge`, `mash`, `reaction`) |
 | `js/net.js` | PeerJS transport and a BroadcastChannel transport for `?local=1` testing |
 | `js/looks.js`, `js/studio.js`, `studio.css` | Character options, preview and editor |
@@ -84,15 +85,17 @@ The gold tab marks the active player. Select any player to see their properties,
 
 ## Changing things
 
-- **New narrator line:** add a string to the right list in `LINES` in `js/narrator.js`. `{p}` is the player, `{o}` the owner, `{s}` the street, `{a}` an amount, `{n}` a number, `{g}` a street group.
-- **New narrator trigger:** call `this.brain.line('yourKey', { p: ... }, prio)` from `js/engine.js` and add `yourKey` to `LINES`. Priority 3 replaces current speech. Use a short spoken cue and keep the full bill in the caption.
+- Add English takes to `js/dag-lines.js` or the street stories. Wire new triggers through `brain.line` and give each personalised joke a matching recorded version. Host captions keep the exact figures.
+- To rebuild new MP3s use Node 22 and FFmpeg, install `kokoro-js@1.2.1` and `@huggingface/transformers@3.5.1`, then run `node tools/dag-record.mjs` at the project root. To retake an existing clip, pass its eight-digit hash after `0 1`. Keep the renderer and worker on the same voice and speed.
 - **Retheme a street's minigame:** edit its entry in `SCENES` (`game`, `title`, `hint`, `sprite`, `lines`).
 - **New minigame type:** add a function to `MINIGAMES` in `js/scenes.js` with the signature `(canvas, { d, rand, sprite, bg }, done) => ({ stop })`, where `d` is difficulty 0 to 1 and `done(ok, report)` reports the result with a small score report. Put its tuning numbers in `MG_RULES` and teach `mgWinReport` in `js/data.js` to check that report, because the host rejects a win it cannot check. Then set `game: 'yourType'` on a street in `SCENES`.
 - **Balance:** `BALANCE` and the prices in `js/data.js`. Minigame tuning lives in `MG_RULES` and `MG_DIFFICULTY` in `js/data.js`: difficulty is 0.35 on the cheapest street and rises with the price band and each upgrade.
 
 ## Due-Dag
 
-Press **S** and try **Brugata**, **Majorstuen** and **Barcode** under **Test voice**. Each button plays a private English sample in the selected voice, even if game commentary is muted. The buttons leave your saved settings alone. A local English desktop voice is preferred, with the bundled meSpeak voice available on every machine.
+Press **S** and try **Brugata**, **Majorstuen** and **Barcode**. Each preview plays privately, including when game commentary is muted. The game uses 160 short English AI recordings in one voice, George from Kokoro. The standard setting plays them on demand. If audio fails, the caption still works.
+
+**Say player names** is optional. It downloads the speech model and runtime (roughly 115 MB on first use) from external hosts. The browser renders personalised speech locally. If the model is unavailable or misses a line’s deadline, the game can play a matching recording. No one waits on a voice to roll. The host remembers recurring visits, trades and rent between players, including after a save.
 
 **My turns + highlights** is the default for new listeners. **My turns only** keeps other turns quiet. **Every turn** adds the other players’ street calls. Captions are independent and show the host’s actual prices, rent and results. Ordinary purchases and small bills get a cash sound. Auctions get one winner announcement. Due-Dag recognises when the winner personally passed at a lower price. A timeout or a forced auction is no basis for a roast.
 
@@ -104,4 +107,4 @@ On other machines, or if generation misses the arrival, Due-Dag uses street-spec
 
 Run `node tests/timing.cjs` to check player deadlines and save migration. Run `node tests/minigames.cjs` to check the rent games and spectator clocks, and `node tests/rent-checks.cjs` for minigame difficulty and the host's check of reported wins. Run `node tests/independent.cjs` to check turn deadlines, stale building requests, offers and settlement. Run `node tests/viewports.cjs` with Chromium for three independent cameras. Run `node tests/cards.cjs` to check the decks, event duration, payments and two players’ hands. Run `node tests/economy.cjs 160` to replay 160 seeded matches including auctions, bank decisions and bankruptcies. Run `node tests/dice.cjs` to check every pair of dice, `node tests/exchange.cjs` for cross-client bids, trades and emergency sales, `node tests/market.cjs` to check finance controls and `node tests/ending.cjs` for the bankruptcy sequence and awards.
 
-Run `node tests/readability.cjs` to check 2–8 players, card timing, balances and the buy/build decisions. Run `node tests/qa35.cjs` for three desktop clients, `node tests/commentary.cjs` for prompt and fallback behavior, and `node tests/dag.cjs` for the English voice samples, auction dialogue and listening modes. Run `node tests/looks.cjs` for character creation and persistence. The browser checks need a local Chrome, Edge or Chromium installation. Set `CHROME_BIN` to its executable if necessary.
+Run `node tests/readability.cjs` to check 2–8 players, card timing, balances and the buy/build decisions. Run `node tests/qa35.cjs` for three desktop clients, `node tests/commentary.cjs` for prompt and fallback behavior, and `node tests/dag.cjs` for the English voice samples, auction dialogue and listening modes. Run `node tests/dag-stories.cjs`, `node tests/dag-memory.cjs`, `node tests/dag-voice.cjs` and `node tests/dag-worker.cjs` for live event selection, memory and mocked audio backends. Run `node tests/looks.cjs` for character creation and persistence. The browser checks need a local Chrome, Edge or Chromium installation. Set `CHROME_BIN` to its executable if necessary.

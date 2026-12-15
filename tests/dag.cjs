@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const code = ['data', 'districts', 'narrator', 'engine'].map(name =>
+const code = ['data', 'districts', 'dag-stories', 'dag-lines', 'dag-memory', 'dag-voice', 'narrator', 'engine'].map(name =>
   fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n');
 
 function play(destination, test, owned = false) {
@@ -63,9 +63,9 @@ play('Torggata', ({ game, lot, spoken, untilDeadline }) => {
   assert.equal(game.s.props[lot.idx].owner, 'Nima');
   untilDeadline();
   assert.equal(game.cur.id, 'Haakon');
-  assert.deepEqual(spoken().map(cue => cue.speech), ['Torggata.']);
+  assert.deepEqual(spoken().map(cue => cue.speech), ['Torggata. I taught swimming here. Now I recommend the pork.']);
   assert.match(spoken()[0].caption, /1\s?500/);
-  assert.equal(spoken()[0].highlight, false);
+  assert.equal(spoken()[0].highlight, true);
 });
 
 // A rival who wins above asking did not decline the original offer.
@@ -80,14 +80,14 @@ for (const [winner, premium] of [['Haakon',-500],['Haakon',500],['Nima',500]]) {
       const amount = price - (3-i)*200;
       game.act(id, {type:'bid', id:game.s.auction.id, amount});
       assert.equal(game.s.auction.bid, amount);
-      assert.deepEqual(spoken().map(cue => cue.speech), ['Torggata.']);
+      assert.deepEqual(spoken().map(cue => cue.speech), ['Torggata. I taught swimming here. Now I recommend the pork.']);
     }
     untilDeadline();
     assert.equal(game.s.props[lot.idx].owner, winner);
     untilDeadline();
     assert.equal(spoken().length, 2, 'one landing and one auction result');
     const result = spoken()[1];
-    assert(result.speech.includes(winner));
+    assert(result.caption.includes(winner));
     assert.equal(result.highlight, true);
     if (winner === 'Nima') assert.match(result.speech, /passed at 1500.*paid 2000/i);
     else assert.doesNotMatch(result.speech, /passed at/i);
@@ -130,7 +130,7 @@ for (const [legacy,mode] of [[undefined,'highlights'],[false,'mine'],[true,'all'
   };
   const buttons=node('voiceSamples').children=['testVoice','major','barcode'].map(node);
   const env=vm.createContext({
-    URLSearchParams,location:{search:''},document:{getElementById:node},
+    URLSearchParams,clearTimeout,location:{search:''},document:{getElementById:node},
     makeSound:()=>({}),roomSession:{read:()=>({vol:.7,muted:false,subs:true,otherVoice:legacy}),write(){}},
     addEventListener(){},Director:{isLocal:s=>s.turn===0},window:{addEventListener(){}}
   });
@@ -148,7 +148,7 @@ for (const [legacy,mode] of [[undefined,'highlights'],[false,'mine'],[true,'all'
   assert.equal(captions.length,2);
   App.S.turn=0;
   hearTable('Your turn.',3,{speech:'Bislett.',tier:1,highlight:false});
-  assert.equal(voice.at(-1),'Biss lett.');
+  assert.equal(voice.at(-1),'Bislett.');
   node('btnMute').onclick();assert.ok(prefs.muted);
   const previous=voice.length;
   buttons.forEach((button,i)=>{

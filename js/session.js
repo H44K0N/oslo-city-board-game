@@ -213,7 +213,7 @@ function getName() {
 
 function inviteLink() {
   if (!App.code || App.solo) return '';
-  return location.origin + location.pathname + '?room=' + App.code + '&v=44' + (LOCAL ? '&local=1' : '');
+  return location.origin + location.pathname + '?room=' + App.code + '&v=45' + (LOCAL ? '&local=1' : '');
 }
 
 function loadSaved() {

@@ -4,7 +4,7 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
-## Desktop release 45 · Balance pass
+## Desktop release 46 · Balance pass
 
 - Rent escapes are harder. A simulation of each minigame showed dodge was escaped about 95% of the time and mash was won almost every time by drumming two keys.
 - Difficulty now starts at 0.35 instead of 0.15, so the cheap streets still cost something. It rises 0.045 for each price band and 0.07 for each upgrade (`MG_DIFFICULTY` in `js/data.js`).
@@ -15,6 +15,13 @@ The root page is the current multiplayer game. The historical standalone build a
 - The rent games run at full speed again. Release 42 slowed them by 1.5× along with the decision windows. That made reaction allow up to 450 ms and slowed the hazards and needle, which undid this tuning. Roll, buy, build, debt, trade and auction windows keep the longer 1.5× time, and so does the 67.5-second challenge deadline.
 - A win now has to carry a score report (reaction time, press times, hit times or survival time). The host checks it against the rules and how long the attempt could have taken. A bare "I won" counts as a fail. A fully forged report can still get through.
 - `tests/minigames.cjs` checks the rent games at full speed, including Space-only mash. `tests/rent-checks.cjs` covers difficulty and the host's report check. Tests built on a 15 000 kr bankroll either pin it as a fixture or use `BALANCE.startMoney`. `readability` already failed on main before this change, with "wrong balance for Ada", and still fails at the same step.
+
+## Desktop release 45
+
+- Due-Dag has one English voice. I rendered 160 short clips in Kokoro's George voice, levelled them and wired them to the host's event cues. Clients fetch individual recordings as needed. The former robot and computer speech engines are outside the playback path.
+- I wrote a first visit, a return and a purchase line for each street. Anonymous Tip advances a story across four cards. The host remembers sales, rent in both directions, repeat escapes, visits to the tank and changes in the lead. Saved matches keep the story and seat history.
+- I kept the three voice previews and per-player commentary controls. Say player names is optional. It loads a local model and gives a personalised delivery up to 1.8 seconds to start. A slow or unavailable model uses the corresponding recorded line. Neither the board nor the other seats wait for speech.
+- I tested playback and cancellation with simulated Web Audio and worker messages, played samples from the rendered MP3s, and checked the actual host and listener against the street and rent stories. The game tests covered 250 matches and 34,802 rolls. The optional in-browser speech model needs a compatible browser and a successful model download.
 
 ## Desktop release 44
 
