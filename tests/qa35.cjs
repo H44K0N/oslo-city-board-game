@@ -120,7 +120,7 @@ function play() {
       expect(Director.isMap, 'wheel failed to reach map');
       expect(visible(id('seconds')) && /\d/.test(id('seconds').textContent),'no map countdown');
       expect(visible(id('turnInfo')) && /your turn/i.test(id('turnInfo').textContent), 'turn hidden in map');
-      const current = document.querySelector('#mapKey .playingNow');
+      const current = document.querySelector('#heads .head.active');
       expect(visible(current) && /Owner/.test(current.textContent), 'missing active player on map');
       const hits = new Set();
       for (let x=8;x<innerWidth;x+=18) for (let y=8;y<innerHeight;y+=18) {

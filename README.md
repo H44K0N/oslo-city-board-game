@@ -16,11 +16,15 @@ A crude browser board game for 2 to 8 friends (best with 4 to 7). Buy Oslo stree
 
 Serve the root on a static web server, for example with `python -m http.server 8000`. Open `http://localhost:8000`. No build step or package install is required. Online rooms use WebRTC and the bundled PeerJS client for signaling. Everyone should load the same release. For an isolated same-browser test, use `?local=1` in several tabs with different names.
 
+## Reading the board
+
+The gold tab marks who is moving. The arrows and step counter show the current leg of the roll. An unexpected card reveals its destination when the player reaches it. Click any square to check ownership, its partner and the rent schedule. Press **Esc** to close the details. [Compare the old and new Vaterland camera shots](CAMERA-NOTES.md).
+
 ## How a turn works
 
 1. Start at Oslo S. Roll within 25 seconds or the host rolls automatically. The gold marker shows whose turn it is.
 2. On an unowned street, buy within 20 seconds or pass. Own both streets in a group to double base rent and unlock construction. Street signs, squares and the match log show ownership and rent.
-3. Build a tent, house, apartments and finally a hotel. Choose a property and press **Build**. You can build before rolling or during the 15-second building decision. **Done** skips unused building time. Other turns advance automatically.
+3. Build a tent, house, apartments and finally a hotel. Before rolling, press **Build** to open your options. During the 15-second building decision they open automatically. Select the street, check the new rent and remaining cash, then press the button showing the building and price. **Done** skips unused building time. Other turns advance automatically.
 4. On a rival’s property, beat a minigame or pay rent. Friends watch the live attempt. A timed-out attempt charges rent. Bot outcomes are simulated.
 5. Passing Oslo S pays 2,000 kr. Three doubles or the Arrested corner sends you to the drunk tank. If money runs out, upgrades and streets are sold automatically at half price before bankruptcy.
 6. Highest net worth wins after the timer runs out. With no timer, play until only one player remains.
@@ -67,4 +71,4 @@ On other machines, or if generation misses the arrival, Due-Dag uses street-spec
 
 ## Regression checks
 
-Run `node tests/qa35.cjs` for three desktop clients and `node tests/commentary.cjs` for prompt and fallback behavior. Run `node tests/looks.cjs` for character creation and persistence. The browser checks need a local Chrome, Edge or Chromium installation. Set `CHROME_BIN` to its executable if necessary.
+Run `node tests/readability.cjs` to check 2–8 players, card timing, balances and the buy/build decisions. Run `node tests/qa35.cjs` for three desktop clients and `node tests/commentary.cjs` for prompt and fallback behavior. Run `node tests/looks.cjs` for character creation and persistence. The browser checks need a local Chrome, Edge or Chromium installation. Set `CHROME_BIN` to its executable if necessary.
