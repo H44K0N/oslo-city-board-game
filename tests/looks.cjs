@@ -124,8 +124,9 @@ function exercise() {
       await action(/roll/i);
       await action(/buy/i);
     } else await action(/roll/i);
-    const victim=()=>document.querySelector('#stage .cut-victim canvas');
+    const victim=()=>document.querySelector((role==='host'?'#rentWatch':'#stage')+' .cut-victim canvas');
     await wait('customized rent cutscene',victim,10000);
+    expect(id('stage').classList.contains('hidden')===(role==='host'),'only the rent debtor should get the full-screen challenge');
     expect(App.S.props[3]?.owner===player('Host').id,'wrong street owner');
     const p=player('Guest');
     expect(App.S.challenge?.victim===p.id,'wrong player facing rent');

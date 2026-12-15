@@ -6,15 +6,19 @@ A crude browser board game for 2 to 8 friends (best with 4 to 7). Buy Oslo stree
 
 [Play Slumlord Oslo](https://h44k0n.github.io/oslo-city-board-game/)
 
+**Your camera stays on your pawn.** Your friends’ turns appear in the bottom strip with their portrait, dice, destination and choices. **W** or **Watch** follows the current player with full dice and card animations. Press **W** again to return with your zoom and angle intact, or **C** to reset your camera. These choices affect your screen alone. Open Sound with **S** to silence off-turn speech while keeping captions.
+
+Between turns, inspect properties, open **H** to build, **B** to manage your holdings or **T** to draft and send an offer. Build and sell before anyone rolls or in your own build phase. The host locks property changes for a throw so the rent stays fair. You can keep planning during the walk. Press **A** to join an auction. A small live window shows a rival's rent escape, with controls to enlarge or hide it.
+
 Press **H** or select **My deeds** to open your hand. You get an illustrated card when you buy or win a street. Each card shows current rent, what you’ve collected since taking ownership and the other half of the pair. Click it to inspect the street. Scroll through long hands. Other players can check the public property register. Only your hand appears on your screen.
 
-The eight street colours stay fixed. A portrait marks the owner and a crown marks your own streets. Frogner and Barcode share the highest band. For the new pairs and prices, start a fresh room with everyone on version 38.
+The eight street colours stay fixed. A portrait marks the owner and a crown marks your own streets. Frogner and Barcode share the highest band. Everyone should refresh to the same version before starting a room.
 
 Watch the pawn stop on Anonymous Tip or Liquor Store. The host draws once for the whole table. Some cards change rents on a pair of streets for four more rolls. Flags mark those streets. A new district event replaces the previous one. **Fellesferie** halves rent on Frogner and Barcode. **Cruise invasion** adds 50% on Aker Brygge and Tjuvholmen.
 
 - Choose **Create character** next to your name. Save your outfit, or download a transparent PNG. You can edit it again in the waiting room.
 - Select **Create room**, send your invite link or four-letter code, and start when the crew has joined. Add bots if you want. Choose **Play solo vs. a bot** for a quick game.
-- Scroll or press **− / +** for continuous zoom. Drag to turn the camera. Click any square for details. **M** fits the board using that same lens and restores your previous framing on a second press. **C** follows the action again. Hover over a distant square to magnify its street name, ownership and rent.
+- Scroll or press **− / +** for continuous zoom. Drag to turn the camera. Click any square for details. **M** fits the board using that same lens and restores your previous framing on a second press. Hover over a distant square to magnify its street name, ownership and rent.
 - **Space** rolls. **T** opens trades, **B** opens the bank and **E** opens reactions. **P** opens players, property and the log. **S** opens Due-Dag’s voice and captions. **F** toggles full screen.
 - The host runs the game. Keep that tab open. Reopen the page in the same browser and press **Resume** within six hours to recover your latest match. Guests should rejoin with the same browser, name and code.
 
@@ -90,6 +94,6 @@ On other machines, or if generation misses the arrival, Due-Dag uses street-spec
 
 ## Regression checks
 
-Run `node tests/cards.cjs` to check the decks, event duration, payments and two players’ hands. Run `node tests/economy.cjs 160` to replay 160 seeded matches including auctions, bank decisions and bankruptcies. Run `node tests/dice.cjs` to check every pair of dice, `node tests/exchange.cjs` for cross-client bids, trades and emergency sales, `node tests/market.cjs` to check finance controls and `node tests/ending.cjs` for the bankruptcy sequence and awards.
+Run `node tests/independent.cjs` to check turn deadlines, stale building requests, offers and settlement. Run `node tests/viewports.cjs` with Chromium for three independent cameras. Run `node tests/cards.cjs` to check the decks, event duration, payments and two players’ hands. Run `node tests/economy.cjs 160` to replay 160 seeded matches including auctions, bank decisions and bankruptcies. Run `node tests/dice.cjs` to check every pair of dice, `node tests/exchange.cjs` for cross-client bids, trades and emergency sales, `node tests/market.cjs` to check finance controls and `node tests/ending.cjs` for the bankruptcy sequence and awards.
 
 Run `node tests/readability.cjs` to check 2–8 players, card timing, balances and the buy/build decisions. Run `node tests/qa35.cjs` for three desktop clients and `node tests/commentary.cjs` for prompt and fallback behavior. Run `node tests/looks.cjs` for character creation and persistence. The browser checks need a local Chrome, Edge or Chromium installation. Set `CHROME_BIN` to its executable if necessary.

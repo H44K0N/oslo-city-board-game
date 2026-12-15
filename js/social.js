@@ -22,7 +22,8 @@ const Social=(()=>{
   document.addEventListener('pointerdown',e=>{if(!dock.contains(e.target))hide()});
  }
  function update(s){
-  dock.hidden=s.phase!=='playing'||s.players.find(p=>p.id===App.myId)?.bankrupt||(!App.animating&&['auction','debt','challenge','bankruptcy'].includes(s.decision));
+  dock.hidden=s.phase!=='playing'||s.players.find(p=>p.id===App.myId)?.bankrupt||
+   (!App.animating&&(s.debt?.pid===App.myId||s.challenge?.victim===App.myId||Market.required));
   if(dock.hidden)hide();
  }
  function toggle(){if(dock.hidden||$('reactButton').disabled)return;choices.hidden=!choices.hidden;$('reactButton').setAttribute('aria-expanded',String(!choices.hidden))}
@@ -116,7 +117,8 @@ const Social=(()=>{
   const bank=[innerWidth*.50,innerHeight*.59];
   const losers=changes.filter(c=>c.delta<0),winners=changes.filter(c=>c.delta>0);
   const senders=losers.length>1?losers:winners.length?winners:losers;
-  fx('cash');
+  const quiet=Director.background(s)&&!changes.some(c=>c.p.id===App.myId)&&!sales.some(i=>s.props[i].owner===App.myId);
+  if(!quiet)fx('cash');
   for(const c of changes){
    if(c.p.bankrupt)continue;
    if(c.delta>0)play(c.p.id,'victory',true);
@@ -135,7 +137,7 @@ const Social=(()=>{
    }
    count(begin)
   }
-  if(reduced())return;
+  if(quiet||reduced())return;
   for(const c of senders){
    const src=c.delta<0?c:losers[0],dst=c.delta>0?c:winners[0];
    for(let n=0;n<3;n++)fly(src?at(src):bank,dst?at(dst):bank,'kr',n)

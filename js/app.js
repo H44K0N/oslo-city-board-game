@@ -38,6 +38,12 @@ function showSay(text,duration){
  $('sayBar').classList.toggle('visible',!!text&&prefs.subs);
  sayTimeout=setTimeout(()=>$('sayBar').classList.remove('visible'),Math.max(2800,(duration||text.length*62)+500))
 }
+function hearTable(text,prio){
+ if(prefs.otherVoice===false&&App.S?.phase==='playing'&&Director.background()){
+  showSay(text,captionLength(text));return
+ }
+ App.mouth.push(text,prio)
+}
 function paintSpeaker(time){
  for(let id of ['dag','dagBig']){
   if(id==='dag'?!$('sayBar').classList.contains('visible'):$('panel').classList.contains('hidden')||$('soundPanel').classList.contains('hidden'))continue;
@@ -53,6 +59,7 @@ function soundOptions(){
   $('btnMute').textContent=prefs.muted?'Unmute Due-Dag':'Mute Due-Dag';
   $('sound').innerHTML=icon(prefs.muted?'mute':'audio');
   $('vol').value=prefs.vol;$('subs').checked=prefs.subs;$('fx').checked=prefs.fx;
+  $('otherVoice').checked=prefs.otherVoice!==false;
   $('voiceSel').value=mouth.engine;
   mouth.volume=prefs.vol;
   if(mouth.muted!==prefs.muted)mouth.setMuted(prefs.muted);
@@ -62,6 +69,7 @@ function soundOptions(){
  $('btnMute').onclick=()=>{prefs.muted=!prefs.muted;refresh()};
  $('vol').oninput=e=>{prefs.vol=Number(e.target.value);refresh()};
  $('subs').onchange=e=>{prefs.subs=e.target.checked;if(!prefs.subs)$('sayBar').classList.remove('visible');refresh()};
+ $('otherVoice').onchange=e=>{prefs.otherVoice=e.target.checked;if(!prefs.otherVoice&&Director.background())mouth.stop();refresh()};
  $('fx').onchange=e=>{prefs.fx=e.target.checked;audio.enable(prefs.fx);fx('click');refresh()};
  $('testVoice').onclick=()=>{prefs.muted=false;if(!prefs.vol)prefs.vol=.75;refresh();mouth.stop();mouth.push("I'm Due-Dag. Welcome to Oslo. Even the pigeons charge rent.",2)};
  $('voiceSel').onchange=e=>{mouth.setEngine(e.target.value);refresh()};
@@ -94,7 +102,7 @@ function exportCharacterPNG(look,view='right3'){
 function init(){
  document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
  Stage.init();App.mouth=new NarratorMouth(showSay);initSession();soundOptions();DagAI.init();Studio.init();Director.init();Market.init();Social.init();StreetCards.init();
- renderLook();addEventListener('lookchange',renderLook);
+ TurnView.init();renderLook();addEventListener('lookchange',renderLook);
  $('editLook').onclick=$('roomLook').onclick=()=>{if(!App.net||App.S?.phase==='lobby')Studio.open()};
  const saved=loadSaved();
  if(saved){$('btnResume').textContent=saved.solo?'Resume solo':'Resume '+saved.code;$('btnResume').classList.remove('hidden')}
@@ -167,7 +175,8 @@ function applyState(s,ageMs=0){
  const fresh=prev?.phase!=='playing'||s.rollSeq!==prev.rollSeq||s.turn!==prev.turn||(!s.travel&&!!prev.travel);
  if(fresh){
   App.cue=null;App.receipt='';App.before=null;
-  $('effect').classList.remove('pop');$('inspect').hidden=true;
+  $('effect').classList.remove('pop');
+  if(Director.isLocal(s)&&s.travel)$('inspect').hidden=true;
   if(prev?.phase==='playing'&&s.travel&&s.rollSeq!==prev.rollSeq&&s.travel.id===prev.players[prev.turn].id){
    App.before=prev;
   }
@@ -178,7 +187,7 @@ function applyState(s,ageMs=0){
   renderPlayers(s,App.before||(!fresh?prev:null));
   App.before=null;
  }else renderPlayers(displayState(s));
- renderCenter(s);Market.render(s,prev);Social.update(s);clock();
+ renderCenter(s);Market.render(s,prev);Social.update(s);clock();TurnView.start(s,prev);
  if(!$('inspect').hidden)inspectSquare(App.inspectIdx);
  if(!App.animating)handleChallenge(s);
  Ending.render(s);
@@ -212,6 +221,7 @@ function transaction(s,prev){
  else if(prev.decision==='roll' && before.jail&&!p.jail)message=p.name+(before.money>p.money?' paid bail':' called in a favor');
  if(!message)return;
  App.receipt=message;
+ if(Director.background(s))return;
  $('inspect').hidden=true;
  if(s.decision==='auto')return;
  const el=$('effect');
@@ -228,6 +238,7 @@ function travelCue(cue){
  const moving=cue.leg>=0, redirect=cue.leg>0;
  const here=moving&&!cue.remaining?cue.to:cue.from;
  if(here!=null)$('tileNo').textContent=(moving&&cue.remaining?'FROM':moving?'ARRIVED':'ROLLING')+'  /  '+String(here+1).padStart(2,'0');
+ if(Director.background(s))return TurnView.moving(s,cue);
  const showCard=redirect&&!!s.card;
  $('cardBox').classList.toggle('hidden',!showCard);
  $('cardBox').textContent=showCard?(s.card.result||s.card.text):'';
@@ -258,6 +269,7 @@ function clock(){
  Market.clock();
  const now=Date.now()+App.skew;
  const seconds=Math.max(0,Math.ceil((s.deadline-Math.max(now,s.readyAt))/1000));
+ TurnView.tick(s,seconds);
  const countdown=$('seconds');
  const label={roll:'Auto-roll',buy:'Auction',build:'Finish',debt:'Resolve',auction:'Going once'}[s.decision];
  const tick=App.animating||!s.deadline||s.decision==='auto'?'':(label?label+' ':'')+seconds+'s';
@@ -337,7 +349,9 @@ function handoff(s){
 }
 function renderCenter(s){
  const cur=s.players[s.turn],mine=cur.id===App.myId,who=mine?'You':cur.name;
+ TurnView.sync(s);
  const act=$('actions'),ups=$('upgrades'),turn=$('turnInfo'),line=$('turnLine'),detail=$('context');
+ const wasBuilding=mine&&s.decision==='roll'&&!!act.querySelector('[aria-controls="upgrades"][aria-expanded="true"]');
  act.replaceChildren();ups.replaceChildren();turn.textContent='';detail.replaceChildren();
  line.style.setProperty('--seat',cur.color);
  const decision=s.decision;
@@ -345,7 +359,7 @@ function renderCenter(s){
  const btn=(label,type,cls='primary')=>{
   const b=button(label,()=>send({type}),cls);act.appendChild(b);return b
  };
- const showCard=s.card && !App.animating && !App.receipt && !s.travel?.drawMs;
+ const showCard=!Director.background(s) && s.card && !App.animating && !App.receipt && !s.travel?.drawMs;
  $('cardBox').classList.toggle('hidden',!showCard);
  $('cardBox').textContent=showCard?s.card.text:'';
  if(s.phase!=='playing')return;
@@ -353,10 +367,11 @@ function renderCenter(s){
  if(App.animating){
   travelCue(App.cue||{leg:-1});return
  }
+ if(!mine)return TurnView.decision(s);
  const opening=mine?'Your turn':cur.name+'’s turn';
  const partner=SQUARES.find(x=>q.group&&x.group===q.group&&x.idx!==cur.pos);
  const full=partner&&s.props[partner.idx]?.owner===cur.id&&!s.props[partner.idx].mortgaged;
- if(['auction','debt','bankruptcy'].includes(decision))return;
+ if(['auction','debt','bankruptcy'].includes(decision))return TurnView.decision(s);
  if(decision==='buy'&&partner){
   const price=mine?'':kr(q.price)+' · ';
   $('streetMeta').textContent=price+(full?'Pair with ':'Pairs with ')+partner.name
@@ -407,7 +422,7 @@ function renderCenter(s){
   o.textContent=SQUARES[i].name;
   list.appendChild(o);if(remembered?.seq===s.rollSeq&&remembered.idx===i)o.selected=true
  }
- const build=button('Build',()=>send({type:'upgrade',idx:Number(list.value)}),'turq small');
+ const build=button('Build',()=>send({type:'upgrade',idx:Number(list.value),rollSeq:s.rollSeq,level:s.props[list.value].level}),'turq small');
  const preview=document.createElement('span');preview.className='projection';
  const change=()=>{
   const i=list.value,v=s.props[i];
@@ -430,8 +445,8 @@ function renderCenter(s){
    ups.hidden=!ups.hidden;
    toggle.setAttribute('aria-expanded',String(!ups.hidden))
   });
-  toggle.setAttribute('aria-controls','upgrades');toggle.setAttribute('aria-expanded','false');
-  act.append(toggle);ups.hidden=true
+  toggle.setAttribute('aria-controls','upgrades');toggle.setAttribute('aria-expanded',String(wasBuilding));
+  act.append(toggle);ups.hidden=!wasBuilding
  }
 }
 function handleChallenge(s){
@@ -443,7 +458,7 @@ function handleChallenge(s){
   onResult:success=>send({type:'mgResult',id:c.id,success})};
  if(App.shownChallenge!==c.id){
   App.shownChallenge=c.id;App.resultShown=!!c.result;
-  if(!c.result){closePanel();Stage.runChallenge(c,ctx)}
+  if(!c.result){if(ctx.isVictim)closePanel();Stage.runChallenge(c,ctx)}
  }else if(c.result&&!App.resultShown){App.resultShown=true;Stage.showResult(c,ctx)}
 }
 function panel(title,id){
@@ -459,7 +474,8 @@ function help(){
  '<p>Roll through Oslo and buy streets. Own both streets in a group to double base rent and unlock upgrades. Land on a rival’s street and beat the challenge to dodge rent.</p>'+
  '<p>Highest net worth wins when time runs out. Without a timer, be the last player standing.</p>'+
  '<p><b>Space</b> rolls. You have 25 seconds before the automatic roll, 20 to buy before passing and 15 to build. Turns advance automatically. Upgrade a full set from a tent to a house, apartments and finally a hotel.</p>'+
- '<p>Scroll or use <b>− / +</b> to zoom. Drag to turn the camera. Click a space for details. <b>M</b> fits the whole board in the same view and <b>C</b> follows the action. Your controls work at every zoom.</p>'+
+ '<p>Your camera stays with your pawn. The bottom strip follows the other player’s turn. Press <b>W</b> to watch the action and again to return. <b>C</b> centres on your pawn. Drag to rotate, scroll to zoom and press <b>M</b> to fit the board.</p>'+
+ '<p>While a friend plays, inspect a square, open your deeds or draft a trade. Before anyone rolls you can build from your hand or manage your streets at the bank. Once the dice leave their hand the rent is locked. Press <b>A</b> to join an open auction.</p>'+
  '<p>Hover over a dice total to see where it leads. Red warns of rent, a fine or arrest. Green marks a street for sale. Click it for the full deed.</p>'+
  '<p><b>H</b> opens your deed hand. Pick a card to check its partner and rent. Match both district colours to build. Small portraits mark the owners. Event cards can change both rents in a district for the next four rolls. A new district event replaces the previous one.</p>'+
  '<p>Pass on a street and everyone can bid. Each last-second raise adds time. Select a player to see their deeds and start a trade. Press <b>T</b> to negotiate, <b>B</b> to bank, or <b>E</b> to react.</p>'+
@@ -482,7 +498,7 @@ function inspectSquare(i){
  const kind=group?.name||'Oslo';
  info.innerHTML='<small>'+esc(kind)+' · '+String(i+1).padStart(2,'0')+'</small><h3>'+esc(q.name)+'</h3>';
  if(!group){
-  const loan=s.players[s.turn].loan||0;
+  const loan=s.players.find(p=>p.id===App.myId)?.loan||0;
   const desc=q.type==='start'?(loan?'Next pass · '+kr(BALANCE.passStart-loan)+' after repaying '+kr(loan):'Collect '+kr(BALANCE.passStart)+' when passing Oslo S.'):q.type==='jail'?'Roll doubles or pay '+kr(BALANCE.jailFine)+' for bail. Visitors walk free.':q.sub||({tip:'Draw an anonymous tip.',booze:'Draw a liquor store card.'})[q.type]||q.name;
   info.insertAdjacentHTML('beforeend','<p>'+esc(desc)+'</p>');return
  }
@@ -500,6 +516,9 @@ function inspectSquare(i){
   '<p>'+(level===BALANCE.maxLevel?'Fully developed':'Each upgrade costs '+kr(upgradeCost(i)))+'</p>')
 }
 function hotkeys(e){
+ if(Ending.active&&App.S?.bankruptcy?.pid!==App.myId&&['Escape','c','w'].includes(e.key)){
+  Director.watch(false);return
+ }
  if(Studio.isOpen||Market.isOpen||Ending.active||e.ctrlKey||e.altKey||e.metaKey||e.repeat||!$('stage').classList.contains('hidden'))return;
  if(e.key==='Escape'){
   if(StreetCards.open)StreetCards.close();
@@ -518,13 +537,14 @@ function hotkeys(e){
  const s=App.S;if(s?.phase!=='playing')return;
  if(k==='m')Director.map();
  if(k==='c')Director.reset();
+ if(k==='w'&&(!Director.isLocal(s)||Director.watching))Director.watch();
  if(k==='+'||k==='=')Director.adjust(-.1);
  if(k==='-')Director.adjust(.1);
  if(k==='p')$('roster').click();
  if(k==='h')StreetCards.toggle();
  if(k==='e')Social.toggle();
  if(k==='escape')Social.hide();
- if(e.code!=='Space')return;
+ if(e.code!=='Space'||e.target.closest?.('#deedHand,#watch,#rentWatch,#backToTurn,#auctionInvite'))return;
  e.preventDefault();
  const p=s.players[s.turn];if(App.animating||p.id!==App.myId)return;
  if(s.decision==='roll')send({type:'roll'})

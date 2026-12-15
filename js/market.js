@@ -5,7 +5,7 @@
 const Market = (() => {
   let dock, dialog, title, content, timer, inbox, mode='', forced='', roundId, focusBefore;
   let draft, selected, confirm, customBid='', tradeMessage='', lastBid, busy=false;
-  let busyTimer, noticeTimer;
+  let busyTimer, noticeTimer, invite, openRound, returnTo, lastTerms, lastAccess, previousOffers;
   const mine = s => player(s, App.myId);
   const player = (s,id) => s.players.find(p => p.id === id);
   const owned = (s,id) => SQUARES.filter(q => s.props[q.idx]?.owner === id);
@@ -16,8 +16,10 @@ const Market = (() => {
   const tradeWith = (s,id) => trades(s).find(t => peer(t) === id);
   const others = s => s.players.filter(p => p.id !== App.myId && !p.bankrupt);
   const now = () => Date.now() + (App.skew || 0);
-  const ownTurn = s => !App.animating && s.players[s.turn].id === App.myId && ['roll','build'].includes(s.decision);
-  const canTrade = s => !App.animating && Finance.tradePhases.includes(s.decision) && !s.bankruptcy;
+  const canEdit = () => !App.animating && Finance.canManage(App.S,App.myId,now());
+  const canAccept = () => !App.animating && Finance.canSettle(App.S,now(),draft && tradeWith(App.S,draft.to));
+  // The board hides any unrevealed result, but offers are live throughout the walk.
+  const view = s => App.animating ? {...displayState(s),trades:s.trades} : s;
   const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + kr(Math.abs(n));
   const seatName = p => p.id === App.myId ? 'You' : esc(p.name);
 
@@ -34,6 +36,7 @@ const Market = (() => {
   function init() {
     if (dock) return;
     document.body.insertAdjacentHTML('beforeend',
+      '<button id="auctionInvite" class="in-game" aria-haspopup="dialog" hidden></button>'+
       '<div id="marketDock" class="in-game">'+
         '<button id="tradeBtn" title="Trade streets and cash (T)" aria-haspopup="dialog">'+tradeIcon+'<span>Trade</span><kbd>T</kbd></button>'+
         '<button id="bankBtn" title="Sell, mortgage or redeem property (B)" aria-haspopup="dialog">'+bankIcon+'Bank<kbd>B</kbd></button>'+
@@ -44,6 +47,8 @@ const Market = (() => {
         '<div id="marketContent"></div></article></section>');
     dock=$('marketDock'); dialog=$('market'); content=$('marketContent'); title=$('marketTitle');
     timer=$('marketTime'); inbox=$('marketInbox');
+    invite=$('auctionInvite');
+    invite.onclick=()=>{ if (!invite.hidden) open('auction'); };
     $('tradeBtn').onclick=()=>tradeTo();
     $('bankBtn').onclick=()=>open('bank');
     inbox.onclick=()=>tradeTo();
@@ -63,7 +68,7 @@ const Market = (() => {
       } else if (input.id==='marketGive' || input.id==='marketTake') {
         draft[input.id==='marketGive'?'giveCash':'takeCash']=input.value;
         tradeMessage='';
-        preview(displayState(App.S));
+        preview(view(App.S));
       }
     });
     dialog.addEventListener('change', e => {
@@ -75,6 +80,9 @@ const Market = (() => {
   function keys(e) {
     if (!App.S || App.S.phase!=='playing' || e.ctrlKey || e.metaKey || e.altKey ||
         !$('stage').classList.contains('hidden') || !$('panel').classList.contains('hidden')) return;
+    if (!invite.hidden && !e.repeat && e.key.toLowerCase()==='a' && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) {
+      e.preventDefault();e.stopPropagation();invite.click();return;
+    }
     if (!mode) {
       if (dock.hidden || e.repeat || e.target.id!=='zoom' && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
       if (e.key.toLowerCase()==='t') tradeTo();
@@ -99,7 +107,12 @@ const Market = (() => {
   }
 
   function open(next) {
-    if (forced || App.S?.phase!=='playing' || mine(App.S)?.bankrupt || App.S.bankruptcy) return;
+    if (forced || App.S?.phase!=='playing' || !mine(App.S) || mine(App.S).bankrupt ||
+        App.S.bankruptcy?.pid===App.myId) return;
+    if (next==='auction') {
+      if (!App.S.auction || invite.hidden) return;
+      returnTo=mode?{mode,selected}:null;
+    }
     closePanel(); $('inspect').hidden=true;
     if (!mode) focusBefore=document.activeElement;
     mode=next; selected=null; confirm=null;
@@ -107,10 +120,32 @@ const Market = (() => {
   }
   function close() {
     if (forced) return;
+    if (mode==='auction' && returnTo && App.S?.phase==='playing' && !mine(App.S)?.bankrupt && App.S.bankruptcy?.pid!==App.myId) {
+      ({mode,selected}=returnTo);returnTo=null;confirm=null;
+      if (mode!=='trade' || others(App.S).some(p=>p.id===draft?.to)) return draw(App.S);
+    }
+    returnTo=null;
     mode=''; dialog.hidden=true; dock.hidden=App.S?.phase!=='playing' || !!mine(App.S)?.bankrupt;
     confirm=null; selected=null;
     if (focusBefore?.isConnected) focusBefore.focus({preventScroll:true});
     focusBefore=null;
+    auctionPrompt(App.S);
+  }
+  function auctionPrompt(s) {
+    // Auctions are shared decisions. The mover gets the bidding sheet.
+    // Other seats choose whether to join without losing their own draft.
+    const a=s?.auction,me=s&&mine(s);
+    invite.hidden=!a || App.animating || s.phase!=='playing' || s.decision!=='auction' ||
+      !me || me.bankrupt || s.players[s.turn].id===me.id || mode==='auction';
+    if (invite.hidden) return;
+    const parent=mode?dialog.querySelector('header'):document.body;
+    if (invite.parentElement!==parent) parent.insertBefore(invite,mode?$('marketClose'):null);
+    const left=Math.max(0,Math.ceil((s.deadline-now())/1000));
+    const amount=a.leader===me.id?'You lead '+kr(a.bid):a.bid?'Bid '+kr(a.min):'From '+kr(a.min);
+    const label='Auction · '+SQUARES[a.idx].name+' · '+amount+' · '+left+'s';
+    if (invite.textContent!==label) invite.textContent=label;
+    invite.title='Open auction (A)';
+    invite.classList.toggle('urgent',left<=4);
   }
   function submit(a) {
     // The host can publish a snapshot synchronously. Latch before send, and
@@ -123,6 +158,7 @@ const Market = (() => {
       busy=false;
       if (mode==='trade') tradeMessage='No confirmation yet. Check the offer before sending again.';
       if (mode) draw(App.S);
+      if (mode==='bank') $('marketNote').textContent='No confirmation yet. Check your balance and street before trying again.';
     },1600);
     send(a);
   }
@@ -139,28 +175,41 @@ const Market = (() => {
     const me=mine(s);
     const active=s.phase==='playing' && !!me;
     const visible=active && !App.animating;
-    const next=visible ? (s.decision==='auction' && s.auction ? 'auction' :
-      s.decision==='debt' && s.debt ? 'debt' : '') : '';
-    const blocked=!active || visible && (s.decision==='challenge' || s.bankruptcy);
+    const auction=visible && s.decision==='auction' && s.auction;
+    if (auction && auction.id!==openRound) {
+      openRound=auction.id;customBid='';lastBid=null;
+    }
+    const next=visible && !me.bankrupt ? (auction && s.players[s.turn].id===me.id ? 'auction' :
+      s.decision==='debt' && s.debt?.pid===me.id ? 'debt' : '') : '';
+    const blocked=!active || visible && ((s.decision==='challenge' && s.challenge?.victim===me.id) || s.bankruptcy?.pid===me.id);
     const round=next ? s[next].id : null;
-    if (forced!==next || roundId!==round || blocked || (me?.bankrupt && !next)) {
+    if (forced!==next || roundId!==round || blocked || (me?.bankrupt && !next) ||
+        (mode==='auction' && !auction)) {
       roundId=round;
       forced=next || '';
-      if (!forced) close();
+      if (!forced) {
+        if (blocked || me?.bankrupt) returnTo=null;
+        close();
+      }
       else {
-        mode=forced; confirm=null; selected=null; customBid=''; lastBid=null;
+        mode=forced; confirm=null; selected=null; returnTo=null;
         closePanel(); $('inspect').hidden=true;
       }
     }
     dock.hidden=blocked || !!forced || me?.bankrupt || !!mode;
-    if (!active) return;
-    if (visible) {
-      const incoming=trades(s).filter(t=>t.to===me.id);
+    auctionPrompt(s);
+    if (!active) {previousOffers=null;return;}
+    // Arrival compares the board against the start of a roll. The market
+    // may already have handled several offers during that same animation.
+    const prior=previousOffers || trades(prev || {});
+    previousOffers=trades(s);
+    if (!me.bankrupt) {
+      const incoming=previousOffers.filter(t=>t.to===me.id);
       $('tradeBtn').classList.toggle('invited',!!incoming.length);
       $('tradeBtn').querySelector('span').textContent=incoming.length?'Trade ('+incoming.length+')':'Trade';
-      const received=incoming.find(t=>!prev?.trades?.some(old=>old.id===t.id));
+      const received=incoming.find(t=>!prior.some(old=>old.id===t.id));
       if (received) { notice('Offer from '+player(s,received.from).name+'  →'); fx('land'); }
-      const gone=trades(prev || {}).find(t=>!tradeWith(s,peer(t)));
+      const gone=prior.find(t=>!tradeWith(s,peer(t)));
       if (gone) {
         const sold=gone.give.every(i=>s.props[i]?.owner===gone.to) && gone.take.every(i=>s.props[i]?.owner===gone.from);
         const changed=[...gone.give,...gone.take].some(i=>s.props[i]?.mortgaged || s.props[i]?.level!==gone.levels?.[i]) ||
@@ -171,13 +220,23 @@ const Market = (() => {
         notice(msg+' · '+player(s,peer(gone)).name);
       }
     }
-    if (mode==='bank' && !ownTurn(s)) confirm=null;
+    if (mode==='bank' && !canEdit()) confirm=null;
     if (mode==='trade' && !others(s).some(p=>p.id===draft?.to)) {
       const p=others(s)[0];
       if (!p) return close();
       draft=blank(p.id);
     }
-    if (mode) draw(s);
+    if (mode==='trade' && lastTerms===termsKey(view(s))) {
+      // Background moves must not rebuild focused cash inputs.
+      preview(view(s)); clock();
+    } else if (mode) draw(s);
+  }
+
+  function termsKey(s) {
+    const involved=id=>id===App.myId || id===draft.to;
+    const lots=Object.entries(s.props).filter(([,p])=>involved(p.owner));
+    return JSON.stringify([s.players.map(p=>[p.id,involved(p.id)?p.money:null,p.bankrupt,p.connected]),
+      lots,s.cityEvent?.group,s.cityEvent?.percent,trades(s),draft.to]);
   }
 
   function draw(s) {
@@ -186,9 +245,10 @@ const Market = (() => {
     const scroll=[...content.querySelectorAll('.mList')].map(el=>el.scrollTop);
     dialog.dataset.mode=mode; dialog.hidden=false; dock.hidden=true;
     $('marketClose').hidden=!!forced;
-    const display=displayState(s);
+    const display=view(s);
+    lastAccess=mode==='bank'?canEdit():canAccept();
     if (mode==='auction') auction(s);
-    else if (mode==='trade') trade(display);
+    else if (mode==='trade') {trade(display);lastTerms=termsKey(display);}
     else assets(display);
     clock();
     if (opening) dialog.firstElementChild.focus({preventScroll:true});
@@ -203,19 +263,30 @@ const Market = (() => {
   }
 
   function clock() {
-    if (!mode || !App.S) return;
+    if (!App.S || !invite) return;
     const s=App.S;
+    auctionPrompt(s);
+    if (!mode) return;
+    if (mode==='bank' && lastAccess!==canEdit()) {
+      if (!canEdit()) confirm=null;
+      return draw(s);
+    }
+    if (mode==='trade' && lastAccess!==canAccept()) {
+      lastAccess=canAccept();preview(view(s));
+    }
     const offer=mode==='trade' && draft && tradeWith(s,draft.to);
     const deadline=offer?.expiresAt || s.deadline;
     const left=Math.max(0,Math.ceil((deadline-Math.max(now(),offer?0:s.readyAt || 0))/1000));
     const mover=s.players[s.turn];
-    const prefix=offer?'Offer · ':forced?'':(mover.id===App.myId?'Your turn · ':mover.name+' · ');
+    const prefix=offer?'Offer · ':forced || mode==='auction'?'':(mover.id===App.myId?'Your turn · ':mover.name+' · ');
     const myTurn=offer && s.players[s.turn].id===App.myId && !App.animating && s.deadline;
     const turnLeft=myTurn ? Math.max(0,Math.ceil((s.deadline-now())/1000)) : null;
-    const label=deadline ? (myTurn?'Turn '+turnLeft+'s  ·  ':'')+prefix+left+'s' : '';
+    const label=!offer && App.animating ? mover.name+' is rolling' :
+      deadline ? (myTurn?'Turn '+turnLeft+'s  ·  ':'')+prefix+left+'s' : '';
     if (timer.textContent!==label) timer.textContent=label;
-    timer.classList.toggle('last',left<=5 || !!myTurn && turnLeft<=5);
-    if (forced && deadline) {
+    const urgent=!!offer || !!forced || mode==='auction' || (!App.animating && mover.id===App.myId);
+    timer.classList.toggle('last',urgent && (left<=5 || !!myTurn && turnLeft<=5));
+    if ((forced || mode==='auction') && deadline) {
       const duration=s.decision==='auction'?12000:40000;
       dialog.style.setProperty('--remaining',Math.min(100,Math.max(0,(deadline-now())/duration*100))+'%');
     }
@@ -326,7 +397,7 @@ const Market = (() => {
       selected=q?.idx;
       if (!['loan','bankrupt'].includes(confirm)) confirm=null;
     }
-    const canEdit=d || ownTurn(s);
+    const editable=d || canEdit();
     const actions=q?options(s,q):[];
     if (q && actions.length) {
       const pair=SQUARES.find(x=>x.group===q.group && x.idx!==q.idx);
@@ -348,7 +419,7 @@ const Market = (() => {
     if (!confirmOption) confirm=null;
     const menu=q?'<div class="mSide"><small>'+esc(group(q))+'</small><h3>'+esc(q.name)+'</h3>'+
       '<p>Rent '+kr(Finance.rent(s,q.idx))+' · '+BUILDINGS[s.props[q.idx].level]+'</p>'+
-      actions.map(a=>action(a.type,a.label+' '+signed(a.amount),a.type==='sellStreet'?'':'turq',!canEdit || p.money+a.amount<0)).join('')+
+      actions.map(a=>action(a.type,a.label+' '+signed(a.amount),a.type==='sellStreet'?'':'turq',!editable || p.money+a.amount<0)).join('')+
       (actions.find(a=>a.amount+p.money<0)?'<small>Not enough cash to redeem.</small>':'')+'</div>':'';
     const rows=q?'<div class="mAssets"><div class="mList">'+lots.map(x=>deed(s,x,x.idx===selected)).join('')+'</div>'+menu+'</div>':
       '<div class="mEmpty">No streets to mortgage or sell.</div>';
@@ -367,7 +438,7 @@ const Market = (() => {
         action('bankrupt','Declare bankruptcy','mText')+'</div>';
     }
     let note=d?'The bill is paid once you have enough cash. At timeout, the bank chooses which assets to sell or mortgage.':
-      !canEdit?'You can manage streets before rolling or during your build phase.':
+      !editable?'You can review your streets now. Bank actions reopen before the next roll or during your build phase.':
       'Sell a street or one building level. Mortgage an empty lot to keep it without collecting rent.';
     let warn=false;
     if (d && confirm!=='bankrupt') {
@@ -393,7 +464,8 @@ const Market = (() => {
   function blank(to) { return {to,give:[],take:[],giveCash:'',takeCash:''}; }
   function tradeTo(id) {
     const s=App.S;
-    if (!s || !others(s).length || forced || s.decision==='challenge' || s.bankruptcy || mine(s)?.bankrupt) return;
+    if (!s || !others(s).length || forced || (s.decision==='challenge' && s.challenge?.victim===App.myId) ||
+        s.bankruptcy?.pid===App.myId || mine(s)?.bankrupt) return;
     const other=player(s,id || trades(s).find(t=>t.to===App.myId)?.from || draft?.to || trades(s)[0]?.to);
     const to=other && !other.bankrupt && other.id!==App.myId ? other.id : others(s)[0].id;
     if (draft?.to!==to) {
@@ -461,7 +533,7 @@ const Market = (() => {
     const out=t && !draft.counter && t.from===p.id;
     const invalid=[give,take].some(x=>!Number.isSafeInteger(x)||x<0) ||
       [...content.querySelectorAll('input')].some(el=>!el.validity.valid);
-    const reason=!canTrade(s)?'You can prepare an offer now. Send it after landing.':
+    const reason=t && !draft.counter && !out && !canAccept()?'Acceptance is paused until the current decision settles. You can counter or decline now.':
       out?'':invalid?'Use whole kroner, zero or more.':
       !draft.give.length&&!draft.take.length?'Choose at least one street. Mortgaged deeds stay at the bank.':
       give>0 && take>0?'Send cash one way only.':
@@ -506,7 +578,7 @@ const Market = (() => {
     if (cmd.startsWith('lot-')) {
       const i=Number(cmd.slice(4));
       if (mode==='trade') {
-        const list=displayState(s).props[i]?.owner===App.myId?draft.give:draft.take;
+        const list=view(s).props[i]?.owner===App.myId?draft.give:draft.take;
         if (list.includes(i)) list.splice(list.indexOf(i),1);
         else list.push(i);
         tradeMessage='';
@@ -515,7 +587,6 @@ const Market = (() => {
     }
     if (mode==='trade') {
       const t=tradeWith(s,draft.to);
-      if (!canTrade(s) && cmd!=='counter' && cmd!=='original') return;
       if (cmd==='original' || cmd==='counter') {
         if (t) draft=orient(t);
         if (t && cmd==='counter') draft.counter=t.id;
@@ -523,18 +594,28 @@ const Market = (() => {
       }
       if (cmd==='decline' && t) return submit({type:'declineTrade',id:t.id});
       if (cmd!=='trade' || $('marketSubmit').disabled) return;
-      if (t && !draft.counter) return submit({type:t.to===App.myId?'acceptTrade':'cancelTrade',id:t.id});
+      if (t && !draft.counter) {
+        if (t.to===App.myId && !canAccept()) return preview(view(s));
+        return submit({type:t.to===App.myId?'acceptTrade':'cancelTrade',id:t.id});
+      }
       if (draft.counter && t?.id!==draft.counter) return;
       return submit({type:'offerTrade',...draft,giveCash:Number(draft.giveCash),takeCash:Number(draft.takeCash)});
     }
     if (cmd==='confirm' && confirm) {
       const type=confirm; confirm=null;
-      const payload=['loan','bankrupt'].includes(type)?{type,id:s.debt?.id}:{type,idx:selected};
+      if (mode==='bank' && !canEdit()) return draw(s);
+      const payload=['loan','bankrupt'].includes(type)?{type,id:s.debt?.id}:
+        {type,idx:selected,rollSeq:s.rollSeq,level:s.props[selected]?.level};
       draw(s);
       return submit(payload);
     }
     confirm=cmd==='back'?null:cmd;
     draw(s);
   }
-  return {init,render,clock,tradeTo,get isOpen(){return !!mode;}};
+  function backToBoard() {
+    if (!mode || forced) return;
+    returnTo=null;
+    close();
+  }
+  return {init,render,clock,tradeTo,backToBoard,get isOpen(){return !!mode;},get required(){return !!forced;}};
 })();

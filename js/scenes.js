@@ -45,25 +45,95 @@ function validChallengeFrame(game, data) {
 }
 
 const Stage = {
-  el: null, active: null,
+  el: null, active: null, watchPane: null, folded: false,
 
-  init() { this.el = document.getElementById('stage'); },
+  init() {
+    this.el = document.getElementById('stage');
+    // Only the person who owes rent uses the blocking stage. The other clients
+    // can watch the same attempt without taking focus away from the board.
+    const pane = this.watchPane = document.createElement('aside');
+    pane.id = 'rentWatch'; pane.hidden = true;
+    pane.setAttribute('aria-label', 'Rent challenge');
+    document.body.append(pane);
+    pane.addEventListener('keydown', e => {
+      if (e.code === 'Space' || e.key === 'Enter') e.stopPropagation();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || pane.dataset.view !== 'large' || !pane.getClientRects().length) return;
+      e.stopPropagation();
+      this.watchSize('preview');
+    });
+    document.addEventListener('pointerdown', e => {
+      if (!pane.hidden && pane.dataset.view === 'large' && !pane.contains(e.target)) this.watchSize('preview');
+    });
+  },
 
   close() {
     if (this.active && this.active.stop) this.active.stop();
     this.active = null; this.el.className = 'hidden'; this.el.innerHTML = '';
+    this.watchPane.hidden = true; this.watchPane.replaceChildren();
+  },
+
+  watchSize(view) {
+    const pane = this.watchPane;
+    const shrink = pane.querySelector('.watchSize'), fold = pane.querySelector('.watchFold');
+    const large = view === 'large', folded = view === 'folded';
+    pane.dataset.view = view;
+    this.folded = folded;
+    shrink.hidden = folded;
+    shrink.textContent = large ? 'Shrink' : 'Expand';
+    shrink.title = large ? 'Return to the small preview (Esc)' : 'Watch a larger preview';
+    shrink.setAttribute('aria-pressed', String(large));
+    fold.textContent = folded ? 'Watch' : '−';
+    fold.title = folded ? 'Show rent preview' : 'Hide rent preview';
+    fold.setAttribute('aria-label', fold.title);
+    fold.setAttribute('aria-expanded', String(!folded));
+  },
+
+  // Expanding or folding this window is entirely local. Keep the same canvas
+  // and receiver mounted, so reopening shows the latest frame immediately.
+  openWatch(sq, sc, ch, ctx, token, bot) {
+    const pane = this.watchPane;
+    const payee = ch.owner === App.myId ? 'you' : ctx.ownerName;
+    pane.style.setProperty('--challenger', ctx.color);
+    pane.innerHTML = `<header><b class="watchState"></b><strong class="watchName"></strong>
+      <button type="button" class="watchSize" aria-controls="watchFrame"></button>
+      <button type="button" class="watchFold" aria-controls="watchFrame"></button></header>
+      <div id="watchFrame" class="stage-frame"><div class="mg-intro"><div class="big">${esc(sc.title)}</div></div></div>
+      <footer><strong>${esc(sq.name)}</strong><span class="watchStake"></span></footer>`;
+    pane.querySelector('.watchSize').onclick = () => this.watchSize(pane.dataset.view === 'large' ? 'preview' : 'large');
+    pane.querySelector('.watchFold').onclick = () => this.watchSize(this.folded ? 'preview' : 'folded');
+    const name = pane.querySelector('.watchName');
+    name.textContent = ctx.victimName;
+    const label = pane.querySelector('.watchState'), stake = pane.querySelector('.watchStake');
+    token.status = (state, amount = kr(ch.rent) + ' to ' + payee) => {
+      if (label.textContent === state && stake.textContent === amount) return;
+      label.textContent = state; stake.textContent = amount;
+      pane.dataset.state = state;
+      pane.title = ctx.victimName + ' · ' + sq.name + ' · ' + amount;
+    };
+    token.status(bot ? 'Bot' : 'Rent');
+    this.watchSize(this.folded ? 'folded' : 'preview');
+    pane.hidden = false;
+    return pane.querySelector('#watchFrame');
   },
 
   // Plays cutscene, then (if this client is the victim) the minigame. onResult(success) is called once.
   async runChallenge(ch, ctx) {
     this.close();
     const sq = SQUARES[ch.idx]; const sc = SCENES[sq.slug];
-    this.el.className = '';
-    this.el.innerHTML = `<div class="stage-inner"><div class="stage-frame" id="frame"></div></div>`;
-    const frame = this.el.querySelector('#frame');
     const token = { id: ch.id }; this.active = token;
     const bot = App.S.players.find(p => p.id === ch.victim)?.bot;
-    if (!ctx.isVictim && !bot) this.spectate(frame, sq, sc, ch, ctx, token);
+    let frame;
+    if (ctx.isVictim) {
+      this.el.className = '';
+      this.el.innerHTML = `<div class="stage-inner"><div class="stage-frame" id="frame"></div></div>`;
+      frame = this.el.querySelector('#frame');
+    } else {
+      frame = this.openWatch(sq, sc, ch, ctx, token, bot);
+      if (!bot) this.spectate(frame, sq, sc, ch, ctx, token);
+    }
+    token.frame = frame;
     await this.cutscene(frame, sq, sc, ctx, token);
     if (this.active !== token || token.watching) return;
     if (ctx.isVictim) {
@@ -94,7 +164,10 @@ const Stage = {
       token.watching = true;
       if (paused.isConnected) paused.remove();
       clearTimeout(timer);
-      timer = setTimeout(() => { if (this.active === token) frame.appendChild(paused); }, 2300);
+      token.status('Live');
+      timer = setTimeout(() => {
+        if (this.active === token) { token.status('Paused'); frame.appendChild(paused); }
+      }, 2300);
       if (data.length === 1) {
         // A disconnected player may rejoin and restart the countdown.
         draw = null;
@@ -112,20 +185,22 @@ const Stage = {
         draw = MINIGAMES[ch.game](cv, { watch: true, d: ch.difficulty, rand: mulberry32(ch.seed), sprite: sc.sprite, bg: sc.bg });
       }
       draw(g, data);
-      g.save();
-      g.fillStyle = '#ffcd38'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = 'bold 21px system-ui';
-      g.fillText('● LIVE  ·  ' + ctx.victimName + '  ·  ' + sq.name + '  ·  ' + kr(ch.rent), W / 2, 28, 480);
-      g.restore();
     };
   },
 
   showResult(ch, ctx) {
-    if (!this.el || this.el.className === 'hidden') return;
-    const frame = this.el.querySelector('#frame'); if (!frame) return;
-    if (this.active && this.active.stop) this.active.stop();
+    const attempt = this.active;
+    if (!attempt?.frame || attempt.id !== ch.id) return;
+    const frame = attempt.frame;
+    attempt.stop?.();
     const token = {}; this.active = token;
     const win = ch.result === 'win';
+    if (attempt.status) {
+      const due = ch.due && !ch.paid;
+      const payee = ch.owner === App.myId ? 'you' : ctx.ownerName;
+      attempt.status(win ? 'Saved' : due ? 'Owes' : 'Paid',
+        win ? kr(ch.rent) + ' dodged' : kr(due ? ch.due : ch.paid ?? ch.rent) + ' to ' + payee);
+    }
     const sc = SCENES[SQUARES[ch.idx].slug];
     const face = 'assets/characters/' + sc.character + (win ? '_angry' : '_normal') + '.png';
     frame.innerHTML = `<div class="result ${win ? 'win' : 'fail'}"><img class="res-char" src="${face}" alt="" onerror="this.remove()"><div class="big">${win ? 'ESCAPED!' : 'FAILED!'}</div>

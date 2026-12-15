@@ -7,6 +7,16 @@ const Director = (() => {
  const diceMs=ROLL_MS,side=n/4;
  const quiet=matchMedia('(prefers-reduced-motion: reduce)');
  const rig={u:0,h:1.1,pitch:.72,dist:24.5,lead:.18,map:0,mapYaw:0};
+ // Watching the table is private to this tab. The active pawn still moves on
+ // the shared clock even when this lens is centred on a different player.
+ let watching=false;
+ const isLocal=(s=App.S)=>!!s&&s.players[s.turn]?.id===App.myId;
+ const background=(s=App.S)=>!watching&&!isLocal(s);
+ const home=s=>s.players.find(p=>p.id===App.myId)?.pos??rig.u;
+ function preview(s){
+  if(background(s))$('throwGuide')?.replaceChildren();
+  else DiceThrow.preview(s)
+ }
  // Fit and restore are shortcuts along the same zoom range as the wheel.
  let zoom=0,drag,manual=0,tilt=0,following=true,beforeFit=null,opening=0,fitAxis=0;
  let time=0,last=0,motion=null,transition=null,effect=null,previousSeq=-1,where=-1,cut=false;
@@ -17,7 +27,6 @@ const Director = (() => {
   if(zoom<=0&&next>0)fitAxis=Math.round(heading(rig.u)/(Math.PI/2))*(Math.PI/2);
   if(next<1)beforeFit=null;
   zoom=clamp(next,-.15,1);following=automatic;
-  $('cam').innerHTML=icon('camera')+'<span>'+(following?'Following':'Follow action')+'</span>';
   $('zoom').value=Math.round(100-zoom*100);
   $('zoomIn').disabled=zoom<=-.15;$('zoomOut').disabled=zoom>=1;
   $('map').classList.toggle('on',zoom===1);
@@ -30,7 +39,33 @@ const Director = (() => {
   setZoom(Math.round((next<0?next/4:next)*10000)/10000)
  }
  function reset(){
-  drag=null;manual=tilt=0;opening=0;setZoom(0,true)
+  drag=null;manual=tilt=0;opening=0;setZoom(0,true);
+  watch(false)
+ }
+ // Glide towards the target's live position, never the end of a pending roll.
+ function reframe(to,now){
+  transition=null;
+  if(quiet.matches){cut=true;return}
+  const gap=Math.abs(nearest(rig.u,to)-rig.u);
+  if(gap>.01)transition={from:rig.u,start:now,ms:clamp(300+gap*48,310,840)}
+ }
+ function watch(on=!watching){
+  if(watching===!!on)return;
+  watching=!!on;
+  const s=App.S;
+  if(s?.phase==='playing'&&!isLocal(s)){
+   const now=performance.now(),age=motion?now-motion.start:0;
+   const pose=motion&&walk(motion,age);
+   clearPeek();effect=null;opening=0;
+   reframe(watching?(pose?.u??s.players[s.turn].pos):home(s),now);
+   DiceThrow.clear();StreetCards.hideDraw();preview(s);
+   if(motion){
+    motion.cue=null;
+    present(motion,pose);
+    if(watching&&age<diceMs)DiceThrow.start(s,age)
+   }
+  }
+  window.refreshWatch?.()
  }
  function map(){
   drag=null;
@@ -50,20 +85,22 @@ const Director = (() => {
  }
  function streetPeek(){
   if(!cursor)return;
-  const state=App.S,el=$('streetPeek');
-  if(!state||state.phase!=='playing'||App.animating||drag||Market.isOpen||Ending.active||
+  const state=displayState(App.S),el=$('streetPeek');
+  if(!state||state.phase!=='playing'||(App.animating&&!background())||drag||Market.isOpen||Ending.active||
      !$('inspect').hidden||!$('stage').classList.contains('hidden')||!$('panel').classList.contains('hidden'))return clearPeek();
   const {x,y}=cursor;
   const i=OsloCity.hit(x,y);
   if(i<0){el.hidden=true;peekIndex=-1;return}
   if(peekState!==state||peekIndex!==i){
    peekIndex=i;peekState=state;
-   const q=SQUARES[i],p=state.players[state.turn],deed=state.props[i],owner=state.players.find(player=>player.id===deed?.owner);
-   const total=wrap(i-p.pos),canRoll=state.decision==='roll'&&total>=2&&total<=12;
-   const arrival=canRoll&&(!p.jail||total%2===0)?' · Roll '+total:'';
+   const q=SQUARES[i],deed=state.props[i],owner=state.players.find(player=>player.id===deed?.owner);
+   // A player planning ahead should see distances and loans for their own pawn.
+   const planning=background(state),p=planning?state.players.find(player=>player.id===App.myId):state.players[state.turn];
+   const total=wrap(i-p?.pos),canRoll=p&&!p.bankrupt&&(planning||state.decision==='roll')&&total>=2&&total<=12;
+   const arrival=canRoll&&(!p.jail||p.jail>=3||total%2===0)?(planning?' · Your roll ':' · Roll ')+total:'';
    const price=owner?owner.name+' · '+(deed.mortgaged?'Mortgaged':BUILDINGS[deed.level]):'For sale · '+kr(q.price||0);
    const sub=q.type==='street'?price+(deed?.mortgaged?'':' · Rent '+kr(Finance.rent(state,i))):
-     q.type==='start'?'Collect '+kr(BALANCE.passStart-(p.loan||0)):q.sub||'Draw a card';
+     q.type==='start'?'Collect '+kr(BALANCE.passStart-(p?.loan||0)):q.sub||'Draw a card';
    el.style.setProperty('--peek',GROUPS[q.group-1]?.color||'#ffcc39');
    const title=document.createElement('strong');title.textContent=q.name+arrival;
    el.replaceChildren(title,document.createTextNode(sub));
@@ -77,11 +114,14 @@ const Director = (() => {
   reset();
   const refreshLook=()=>demo.players[0].look=getMyLook();
   refreshLook();addEventListener('lookchange',refreshLook);
+  $('cam').innerHTML=icon('camera')+'<span>My pawn</span>';
+  $('cam').title='Centre on my pawn and reset the camera (C)';
+  $('cam').setAttribute('aria-label',$('cam').title);
   $('cam').onclick=reset;$('map').onclick=map;
   $('zoomIn').onclick=()=>adjust(-.1);$('zoomOut').onclick=()=>adjust(.1);
   $('zoom').oninput=e=>setZoom(1-e.target.value/100);
   window.addEventListener('wheel',e=>{
-   if(e.ctrlKey||e.metaKey||App.S?.phase!=='playing'||!$('stage').classList.contains('hidden')||!$('panel').classList.contains('hidden')||e.target.closest?.('#deedHand,#upgrades,#inspect,[role="dialog"],input,select,textarea'))return;
+   if(e.ctrlKey||e.metaKey||App.S?.phase!=='playing'||!$('stage').classList.contains('hidden')||!$('panel').classList.contains('hidden')||e.target.closest?.('#deedHand,#rentWatch,#upgrades,#inspect,[role="dialog"],input,select,textarea'))return;
    if(!e.deltaY)return;
    e.preventDefault();
    const dy=e.deltaY*(e.deltaMode===1?28:e.deltaMode===2?200:1);
@@ -123,29 +163,27 @@ const Director = (() => {
  }
  function take(s,old,age=0){
   const now=performance.now(),pl=s.players[s.turn],q=s.travel;
-  const enter=!old||old.phase==='lobby';
+  const enter=!old||old.phase==='lobby',foreground=!background(s);
   if(enter||s.turn!==old.turn){
-   const from=rig.u,to=nearest(from,pl.pos),gap=Math.abs(to-from);
-   transition=null;effect=null;opening=0;
-   if(enter||quiet.matches){
-    cut=true;
-    if(enter&&!q&&!quiet.matches&&following)opening=now
-   }else if(gap>.01)transition={from,to,start:now,ms:clamp(320+gap*62,330,975)}
+   effect=null;opening=0;
+   if(enter){
+    transition=null;cut=true;
+    if(foreground&&!q&&!quiet.matches&&following)opening=now
+   }else if(watching)reframe(q&&age<q.duration?walk(q,age).u:pl.pos,now)
   }
   if(q&&(enter||previousSeq!==q.seq)&&age<q.duration&&s.phase==='playing'){
-   if(age>=diceMs)transition=null;
    effect=null;opening=0;DiceThrow.clear();
-   motion={...q,start:now-age,tick:-1};App.animating=true;DiceThrow.preview(s);
-   if(age<diceMs)DiceThrow.start(s,age);
+   motion={...q,start:now-age,tick:-1};App.animating=true;preview(s);
+   if(foreground&&age<diceMs)DiceThrow.start(s,age);
    present(motion,walk(motion,age))
   }
   // A background tab may have slept through the entire walk.
   if(motion&&(!q||motion.seq!==q.seq||age>=q.duration||motion.id!==pl.id)){
-   motion=null;App.animating=false;cut=true;DiceThrow.clear()
+   motion=null;App.animating=false;if(foreground)cut=true;DiceThrow.clear()
   }
   previousSeq=s.rollSeq;
-  if(!enter&&s.phase==='playing'&&!App.animating){
-   const owned=Object.keys(s.props).find(i=>!old.props[i]||s.props[i].level>old.props[i].level);
+  if(foreground&&!enter&&s.phase==='playing'&&!App.animating){
+   const owned=Object.keys(s.props).find(i=>s.props[i].owner===pl.id&&(!old.props[i]||s.props[i].level>old.props[i].level));
    if(owned!=null){
     const lot=Number(owned);
     effect={start:now,lot,ms:Math.abs(nearest(pl.pos,lot)-pl.pos)>2?2200:1500};
@@ -154,7 +192,7 @@ const Director = (() => {
    else if(s.challenge?.result&&!old.challenge?.result)fx(s.challenge.result==='win'?'win':'rent');
   }
   if(s.phase==='over'){motion=null;App.animating=false;DiceThrow.clear();fx('win')}
-  if(!motion){StreetCards.hideDraw();where=-1;street(pl.pos);DiceThrow.preview(s)}
+  if(!motion){StreetCards.hideDraw();where=-1;street(pl.pos);preview(s)}
  }
  function street(u){
   const i=wrap(Math.round(u));if(where===i)return;where=i;
@@ -169,7 +207,9 @@ const Director = (() => {
  // a new leg, never a preview of the next square while the dice are in the air.
  function walk(m,elapsed){
   let from=m.from,left=elapsed-diceMs;
-  if(left<0||!m.legs.length)return {u:from,dice:left<0,cue:{leg:-1,from,to:null,total:0,remaining:0,kind:'dice'}};
+  // The compact remote total becomes public on the same beat as dice.js.
+  if(left<0||!m.legs.length)return {u:from,dice:left<0,cue:{leg:-1,from,to:null,total:0,remaining:0,kind:'dice',
+    revealed:m.id!==App.myId&&left>=-1430}};
   if(m.drawMs && elapsed>=m.drawAt){
    if(elapsed<m.drawAt+m.drawMs){
     const to=m.legs[0].to;
@@ -197,7 +237,7 @@ const Director = (() => {
  }
  function present(m,a){
   const prev=m.cue,next=a.cue;
-  if(prev?.leg===next.leg&&prev.remaining===next.remaining&&prev.kind===next.kind)return;
+  if(prev?.leg===next.leg&&prev.remaining===next.remaining&&prev.kind===next.kind&&prev.revealed===next.revealed)return;
   if(prev?.leg>=0&&prev.leg!==next.leg&&prev.remaining){
    street(prev.to);
    travelCue({...prev,remaining:0})
@@ -220,9 +260,9 @@ const Director = (() => {
   }
   const s=App.S,pl=s.players[s.turn];if(!pl)return;
   if(!$('stage').classList.contains('hidden')&&!motion)return;
-  const now=performance.now();
-  let u=pl.pos,dist=24.5,h=1.1,pitch=.72,lead=.18,orbit=0,aimAt,bearing;
-  const auto=following&&!quiet.matches;
+  const now=performance.now(),foreground=!background(s);
+  let u=foreground?pl.pos:home(s),dist=24.5,h=1.1,pitch=.72,lead=.18,orbit=0,aimAt,bearing;
+  const auto=foreground&&following&&!quiet.matches;
   // Move the focus through world space instead of following unrelated
   // squares around the perimeter during a handoff, arrest or construction.
   const glide=(from,to,t)=>{
@@ -240,23 +280,28 @@ const Director = (() => {
   if(motion){
    const m=motion,age=now-m.start,a=walk(m,age);
    present(m,a);
-   if(a.drawing){
+   if(foreground&&a.drawing){
     StreetCards.draw(s,m,age);
     if(auto){const pan=ease(a.progress*5)*ease((1-a.progress)*5);dist-=5*pan;orbit+=.14*pan;lead-=.25*pan}
    }else StreetCards.hideDraw();
-   positions[m.id]=u=a.u;
+   // Pawn pose and route are shared. Only the selected viewer gets a camera
+   // move, full-screen dice, card, or footstep/landing sounds.
+   positions[m.id]=a.u;
+   if(foreground)u=a.u;
    elapsed=age*.001;
    if(a.dice){
     mood='roll';
-    DiceThrow.paint(age);
+    if(foreground)DiceThrow.paint(age);
     if(auto){
      const wind=Math.sin(Math.PI*age/diceMs);
      dist-=2.55*wind;pitch-=.042*wind;orbit=-.084*wind
     }
    }else{
-    if(m.legs.length)DiceThrow.clear();else DiceThrow.paint(age);
+    if(foreground){
+     if(m.legs.length)DiceThrow.clear();else DiceThrow.paint(age)
+    }
     if(a.cue.leg>=0)route=m.cue;
-    if(a.cue.kind==='jump'&&!quiet.matches)glide(a.cue.from,a.cue.to,ease(a.progress));
+    if(foreground&&a.cue.kind==='jump'&&!quiet.matches)glide(a.cue.from,a.cue.to,ease(a.progress));
     if(a.walking){
      walking=true;reverse=a.reverse;
      if(auto){
@@ -264,13 +309,14 @@ const Director = (() => {
       lead=mix(lead,reverse?-.33:.41,drive);
       dist+=2.4*drive;pitch+=.046*drive;orbit=(reverse?1:-1)*drive*.12
      }
-     const foot=Math.floor((age-diceMs)/195);if(m.tick!==foot){fx('step');m.tick=foot}
+     const foot=Math.floor((age-diceMs)/195);if(m.tick!==foot){if(foreground)fx('step');m.tick=foot}
     }
    }
    if(age>=m.duration){
-    motion=null;App.animating=false;u=pl.pos;positions={};route=null;
-    DiceThrow.clear();DiceThrow.preview(s);
-    where=-1;street(u);fx('land');arrival(s)
+    motion=null;App.animating=false;positions={};route=null;
+    if(foreground){u=pl.pos;fx('land')}
+    DiceThrow.clear();preview(s);
+    where=-1;street(pl.pos);arrival(s)
    }
   }else if(effect&&now-effect.start<effect.ms){
    elapsed=(now-effect.start)/1000;
@@ -292,7 +338,7 @@ const Director = (() => {
   if(transition){
    const tr=transition,t=clamp((now-tr.start)/tr.ms);
    if(t===1)transition=null;
-   else glide(tr.from,tr.to,ease(t))
+   else glide(tr.from,u,ease(t))
   }
   const close=clamp(-zoom/.15);
   const target={dist:mix(dist,9.8,close),pitch:mix(pitch,.31,close),lead:lead*(1-close),h:mix(h,1.3,close),map:Math.max(0,zoom)};
@@ -312,5 +358,6 @@ const Director = (() => {
   if(cursor)streetPeek();
   cut=false
  }
- return {init,take,map,adjust,reset,get isMap(){return zoom===1}}
+ return {init,take,map,adjust,reset,watch,isLocal,background,
+  get watching(){return watching},get isMap(){return zoom===1}}
 })();
