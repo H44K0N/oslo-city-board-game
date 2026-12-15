@@ -1,0 +1,67 @@
+name: Audition alternate voices for Due-Dag
+on:
+  push:
+    branches: [dag-audition-46]
+    paths: ['.github/workflows/dag-audition.yml', 'tools/dag-audition.py']
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        take: ['0', '1', '2', pocket]
+    env:
+      HF_HUB_DISABLE_XET: '1'
+      HF_HUB_DOWNLOAD_TIMEOUT: '180'
+      HF_HUB_DISABLE_PROGRESS_BARS: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      OMP_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install speech tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg sox > /dev/null
+          pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          if [ "${{ matrix.take }}" = pocket ]; then
+            pip install -q pocket-tts==4.0.1 soundfile
+          else
+            pip install -q qwen-tts==0.1.1 'gradio<6' 'huggingface-hub<1' 'numpy<2.3' 'setuptools<81'
+          fi
+      - name: Read three lines
+        run: python -u tools/dag-audition.py "${{ matrix.take }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audition-${{ matrix.take }}
+          path: takes/*.mp3
+          retention-days: 1
+  save:
+    needs: record
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: audition-*
+          merge-multiple: true
+          path: auditions/
+      - name: Keep takes on audition branch only
+        run: |
+          test -n "$(find auditions -maxdepth 1 -type f -name '*.mp3' -size +1k -size -300k -print -quit)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- auditions/*.mp3
+          git diff --cached --quiet || git commit -m "Save alternate readings of the Brugata, auction and Barcode lines"
+          git push origin HEAD:refs/heads/dag-audition-46
