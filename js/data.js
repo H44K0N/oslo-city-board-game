@@ -4,6 +4,8 @@
 // ============================================================================
 'use strict';
 
+// Shared by the host timeline and every client's physical throw, including the hold.
+const ROLL_MS = 3400;
 const BALANCE = {
   startMoney: 15000,
   passStart: 2000,
@@ -11,20 +13,21 @@ const BALANCE = {
   maxLevel: 4,                       // upgrades per street
   rentMult: [1, 3, 6, 10, 15],      // rent = baseRent * rentMult[level] (x2 for full set at level 0)
   upgradeCostFactor: 0.6,            // upgrade cost = price * factor
-  sellBackFactor: 0.5,               // auto-liquidation returns this share
+  sellBackFactor: 0.5,               // construction refund and mortgage advance
+  streetSaleFactor: 0.65,            // street resale, before settling any mortgage
   challengeTimeoutMs: 45000,         // minigame result must arrive within this
 };
 
 // Street groups, from the gutter to the glass towers.
 const GROUPS = [
-  { id: 1, name: 'The Gutter',      color: '#6b4f2a' },
-  { id: 2, name: 'Kebab Belt',      color: '#9c3d2e' },
-  { id: 3, name: 'Night Shift',     color: '#c2569a' },
-  { id: 4, name: 'Hipster Swamp',   color: '#e08a1e' },
-  { id: 5, name: 'Wannabe Posh',    color: '#d4c21c' },
-  { id: 6, name: 'Old Money',       color: '#2f9e57' },
-  { id: 7, name: 'Tourist Trap',    color: '#2c78c4' },
-  { id: 8, name: 'Glass Towers',    color: '#2b2f8f' },
+  { id: 1, name: 'The Gutter',      color: '#97664a' },
+  { id: 2, name: 'Kebab Belt',      color: '#cf7950' },
+  { id: 3, name: 'Night Shift',     color: '#e5ae37' },
+  { id: 4, name: 'Hipster Swamp',   color: '#8dac40' },
+  { id: 5, name: 'Wannabe Posh',    color: '#218a74' },
+  { id: 6, name: 'Old Money',       color: '#2287ae' },
+  { id: 7, name: 'Tourist Trap',    color: '#5051b6' },
+  { id: 8, name: 'Glass Towers',    color: '#8d3ca7' },
 ];
 
 // slug is used for asset filenames: assets/backgrounds/<slug>.png, assets/characters/<character>.png

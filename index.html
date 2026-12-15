@@ -5,8 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#191829">
 <title>Slumlord Oslo • The city is yours</title>
-<link rel="stylesheet" href="oslo.css?v=36">
-<link rel="stylesheet" href="studio.css?v=36">
+<link rel="stylesheet" href="oslo.css?v=37">
+<link rel="stylesheet" href="studio.css?v=37">
+<link rel="stylesheet" href="dice.css?v=37">
+<link rel="stylesheet" href="market.css?v=37">
+<link rel="stylesheet" href="social.css?v=37">
+<link rel="stylesheet" href="ending.css?v=37">
 </head>
 <body class="entry">
 <canvas id="world" aria-label="Oslo board. Scroll to zoom, drag to rotate and click a space for details."></canvas>
@@ -55,13 +59,13 @@
 </main>
 <nav id="tools" aria-label="Board tools">
  <button class="in-game" id="roster" data-icon="players" title="Players and match log (P)" aria-label="Players and match log"></button>
- <button class="in-game" id="map" data-icon="map" title="City map (M)" aria-label="City map"></button>
+ <button class="in-game" id="map" data-icon="map" title="Fit board (M)" aria-label="Fit board"></button>
  <button id="sound" data-icon="audio" title="Due-Dag and sound settings (S)" aria-label="Narrator and sound"></button>
  <button id="help" data-icon="help" title="Rules and controls" aria-label="Rules and controls"></button>
  <button id="full" data-icon="full" title="Full screen (F)" aria-label="Full screen"></button>
 </nav>
 <section id="game" class="hidden">
- <button id="heads" aria-label="Player balances"></button>
+ <div id="heads" role="group" aria-label="Player balances"></div>
  <button id="clock" aria-label="Room and game timer"><span id="codeSmall"></span><b id="timer"></b></button>
  <div id="zoomBox">
    <div id="zoomTools">
@@ -71,6 +75,7 @@
    </div>
    <button id="cam" title="Reset the camera and follow the action (C)">Follow action</button>
  </div>
+ <div id="streetPeek" role="tooltip" hidden></div>
  <aside id="inspect" hidden aria-label="Square details">
    <button id="dismissLot" aria-label="Close details" data-icon="x"></button>
    <div id="lotInfo"></div>
@@ -85,7 +90,7 @@
    <div id="actions"></div>
    <div id="upgrades"></div>
  </div>
- <div id="dice"><div class="die"></div><div class="die"></div></div>
+ <div id="dice"></div>
  <div id="effect" aria-live="polite"></div>
 </section>
 <div id="sayBar" aria-live="polite"><canvas id="dag" width="180" height="180"></canvas><div><b>DUE-DAG</b><span id="line"></span></div></div>
@@ -113,22 +118,28 @@
 </div>
 <div id="netStatus" role="alert"></div>
 <script src="js/peerjs.min.js"></script>
-<script src="js/data.js?v=36"></script>
-<script src="js/net.js?v=36"></script>
-<script src="js/commentary.js?v=36"></script>
-<script src="js/narrator.js?v=36"></script>
-<script src="js/engine.js?v=36"></script>
-<script src="js/looks.js?v=36"></script>
-<script src="js/actors.js?v=36"></script>
-<script src="js/props.js?v=36"></script>
-<script src="js/foley.js?v=36"></script>
-<script src="js/dag.js?v=36"></script>
-<script src="js/scenery.js?v=36"></script>
-<script src="js/city.js?v=36"></script>
-<script src="js/director.js?v=36"></script>
-<script src="js/scenes.js?v=36"></script>
-<script src="js/session.js?v=36"></script>
-<script src="js/studio.js?v=36"></script>
-<script src="js/app.js?v=36"></script>
+<script src="js/data.js?v=37"></script>
+<script src="js/net.js?v=37"></script>
+<script src="js/districts.js?v=37"></script>
+<script src="js/commentary.js?v=37"></script>
+<script src="js/narrator.js?v=37"></script>
+<script src="js/engine.js?v=37"></script>
+<script src="js/looks.js?v=37"></script>
+<script src="js/actors.js?v=37"></script>
+<script src="js/props.js?v=37"></script>
+<script src="js/foley.js?v=37"></script>
+<script src="js/dag.js?v=37"></script>
+<script src="js/scenery.js?v=37"></script>
+<script src="js/life.js?v=37"></script>
+<script src="js/city.js?v=37"></script>
+<script src="js/dice.js?v=37"></script>
+<script src="js/director.js?v=37"></script>
+<script src="js/scenes.js?v=37"></script>
+<script src="js/session.js?v=37"></script>
+<script src="js/studio.js?v=37"></script>
+<script src="js/market.js?v=37"></script>
+<script src="js/social.js?v=37"></script>
+<script src="js/ending.js?v=37"></script>
+<script src="js/app.js?v=37"></script>
 </body>
 </html>

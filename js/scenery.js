@@ -89,9 +89,51 @@ function improvement(e,i,level,c){
  },2)
 }
 
+// Fixed outlying skerries give the player a sense of the harbour's scale
+// when the camera rises or turns over the centre of town.
+function skerries(e){
+ const {add,poly,rand}=e;
+ const outline=[[1.06,.12],[.84,.66],[.29,.87],[-.08,.66],[-.57,.87],[-1.07,.42],[-.93,-.23],[-.65,-.92],[.1,-1.05],[.61,-.63]];
+ for(const [x,z,size,site] of [[-76,11,1.14,0],[73,-9,.92,1],[-14,-75,.95,2],[14,76,1.07,3]]){
+  const f=(a,y,b=0)=>[x+a*size,z+b*size,y*size];
+  add(f(0,0),(X,Y,scale)=>{
+   const stroke=e.clamp(scale*.13,.8,1.45);
+   const island=(r,h,c,s=ink)=>poly(outline.map(([a,b])=>f(a*r,h,b*r*.8)),c,s,stroke);
+   island(12.3,-.61,'#8dd4ce',null);island(10.4,-.41,'#786275');
+   island(10,.44,'#b5aaa3');island(8.52,.59,'#7a9e4b');
+   const pine=(a,b,j)=>{
+    const h=1.42+rand(j)*2.73;
+    for(let k=0;k<3;k++){
+     const r=h*(.41-.057*k),top=f(a,.62+h*(.67+k*.23),b);
+     const base=[[1,0],[0,1],[-1,0],[0,-1]].map(([dx,dz])=>f(a+dx*r,.62+k*.24*h,b+dz*r));
+     poly(base,'#285451',ink,stroke);
+     for(let t=0;t<4;t++)poly([base[t],base[(t+1)%4],top],t%2?'#355d4c':'#5f984b',ink,stroke*.67)
+    }
+   };
+   for(let j=0;j<6;j++)pine(-6+j*1.97,2.57+rand(j+site)*.93,j*13+site);
+   const {box,gable,rect,cz}=model(e,f,stroke);
+   box(-2,-7.12,1.29,8.51,-.52,.82,'#996553','#dfad65');
+   box(-1,-10.56,4.74,1.15,-.52,.82,'#916446','#eac17e');
+   if(site%2){
+    box(1,0,3.14,3.14,.48,2.42,cream);
+    box(1,0,2.24,2.24,2.9,2.39,'#dc4944');
+    box(1,0,2.24,2.24,5.29,2,cream);
+    box(1,0,3.19,3.19,7.29,.38,ink);
+    box(1,0,2.12,2.12,7.67,1.34,gold);
+    gable(1,0,2.93,2.93,9.01,1.63,'#c63536');
+    rect(.47,.62,1.52,2.09,ink,cz>0?1.58:-1.58)
+   }else for(let j=0;j<3;j++){
+    const a=(j-1)*3.65,b=-1.41+j*.39;
+    box(a,b,3.15,3.68,.48,2.43,['#b23e36','#ebc061','#ac5650'][j]);
+    gable(a,b,3.6,4.05,2.91,1.78,'#524a56');
+    rect(a-.48,.57,a+.43,2.18,cream,b+(cz>b?1.85:-1.85))
+   }
+  },15*size)
+ }
+}
+
 function outskirts(e){
- const {patch,quay,poly,rand,camAmount:m}=e;
- if(m<.43)return;
+ const {patch,quay,poly,rand}=e;
  // Continue the footpaths through Tøyen, Sofienbergparken and St. Hanshaugen.
  const grove=(u,r,size,k)=>{
   const [sx,sy,d]=e.screen(quay(u,r,1.62));
@@ -148,14 +190,14 @@ function outskirts(e){
 }
 
 function ground(e){
- const {ctx,camAmount:m,add,poly,clamp,tm}=e;
- // The street camera stands inside the city. Reveal the model as we clear it.
- if(m<.13)return;
- const alpha=clamp((m-.13)*5);
+ const {ctx,add,poly,clamp,tm}=e;
+ skerries(e);
+ // Keep the scenery out of a street-level camera standing inside the island.
+ const alpha=clamp((e.cam.y-8)/5);
+ if(alpha===0)return;
  outskirts(e);
- // The tabletop has compressed horizontal scale. Exaggerate the miniature
- // buildings' height so their facades still read from the high map angle.
- const p=(x,z,y=0)=>[x*1.12,z*1.12,y*(1+1.51*clamp((m-.42)/.5))];
+ // Keep the island the same height all the way from the pier to the rooftops.
+ const p=(x,z,y=0)=>[x*1.12,z*1.12,y];
  const floor=(pts,c,line=null,w=1,h=.01)=>poly(pts.map(([x,z])=>p(x,z,h)),c,line,w);
  const slab=(x,z,w,d,c,line=null)=>floor([[x,z],[x+w,z],[x+w,z+d],[x,z+d]],c,line);
  ctx.save();ctx.globalAlpha=alpha;
@@ -263,12 +305,263 @@ function ground(e){
  });
 }
 
+// Each lot has a local landmark on the left and space for development on
+// the right. Solid shapes, shadows and lighting still line up after a turn.
+function frontage(e,i,sq,pr){
+ const f=(x,y,z=0)=>e.quay(i,24.91+z,y,x-2.82);
+ e.add(f(0,0),(X,Y,scale)=>{
+  const stroke=e.clamp(scale*.044,.66,2.7);
+  const {box,paint,rect,gable,cz}=model(e,f,stroke),small=scale<14;
+  const line=(pts,c=ink,w=1)=>paint(pts,null,c,Math.max(.63,stroke*w));
+  const post=(x,z,h,c=ink)=>box(x,z,.095,.095,0,h,c,c);
+  const disk=(x,y,z,r,c,edge=ink)=>paint(Array.from({length:12},(_,k)=>[x+r*cos(k*PI/6),y+r*sin(k*PI/6),z]),c,edge);
+  const glass='#96e3ec',red='#d34043',green='#57944c',steel='#73718c',blue='#2c73a7';
+  const side=cz<0?-1:1;
+  paint([[-1.28,.02,-.64],[1.16,.02,-.65],[1.56,.02,.83],[-.79,.02,.94]],'#3c244333',null);
+  switch(sq.slug){
+   case 'brugata': {
+    // Old jukebox leaning against a pair of battered beer crates.
+    box(-.69,0,.87,1.08,0,.61,green,ink);
+    box(-.54,0,.82,.89,.62,.44,'#b1473a',ink);
+    box(.43,0,1.28,.83,.01,1.44,'#79333e',red);
+    const z=side*.43;
+    disk(.43,1.38,z,.64,red);disk(.43,1.38,z,.49,gold);disk(.43,1.38,z,.36,'#a2e1ce');
+    rect(-.06,.18,.91,1.08,'#eda342',z);
+    rect(.02,.24,.84,.92,'#713642',z);
+    if(!small){
+     for(let j=0;j<4;j++)line([[.08+.19*j,.31,z],[.08+.19*j,.85,z]],gold,1.28);
+     disk(.43,1.34,z,.18,ink);
+     for(let x of [-.82,-.47])box(x,.03,.14,.14,1.02,.39,'#31512e',cream)
+    }
+    break
+   }
+   case 'vaterland': {
+    // Coach terminal, complete with the airport bus.
+    box(0,0,2.52,1.06,.27,1.12,'#da483b',cream);
+    const z=side*.54;
+    rect(-1.17,.75,1.17,1.31,'#304164',z);
+    for(let k=0;k<4;k++)rect(-1.12+k*.59,.83,-.74+k*.59,1.25,glass,z);
+    line([[-1.23,.56,z],[1.24,.56,z]],cream,1.42);
+    for(const x of [-.79,.76]){disk(x,.29,z,.28,ink);disk(x,.29,z,.11,cream)}
+    box(.41,.02,.68,.62,1.39,.13,steel);
+    break
+   }
+   case 'gronland': {
+    // Two shallow produce crates. The cucumbers are on the right.
+    for(let j=0;j<2;j++){
+     const x=j*1.17-.61;
+     box(x,0,1.16,1.32,0,.56,'#ce8952','#734335');
+     if(!small)line([[x-.51,.31,.67*side],[x+.51,.31,.67*side]],ink,.69);
+     for(let a=-1;a<=1;a++)for(let b of [-1,1]){
+      if(j)box(x+a*.32,b*.31,.25,.54,.56,.31,a===0?'#63ae3e':'#3b8a47',green);
+      else disk(x+a*.32,.75,b*.22,.19,b===1?'#e24131':'#ffaf3d')
+     }
+    }
+    for(let x of [-1.08,1.08])post(x,.56,1.88);
+    for(let k=0;k<7;k++)box((k-3)*.37,0,.37,1.58,1.79,.22,green,k%2?cream:green);
+    break
+   }
+   case 'toyen': {
+    box(0,0,2.27,1.4,0,1.04,'#6ac5ac',green);
+    gable(0,0,2.37,1.58,1.04,.97,'#b7f0de');
+    const z=.72*side;
+    for(const x of [-.88,0,.88])line([[x,.03,z],[x,1.08,z]],cream,1.65);
+    if(!small)for(let x of [-.5,.5]){
+     disk(x,.42,z,.29,'#327b52');disk(x-.09,.63,z,.22,green)
+    }
+    break
+   }
+   case 'storgata': {
+    // Tram shelter and a crooked bench.
+    for(const x of [-1.12,1.12])post(x,.5,2,blue);
+    rect(-1.08,.35,1.08,1.85,'#8fc8df94',.49);
+    box(0,.03,2.53,1.24,1.91,.16,blue,cream);
+    box(0,.14,1.75,.51,.54,.12,'#8d4f38','#dba065');
+    for(const x of [-.7,.7])post(x,.14,.52,steel);
+    rect(.45,.94,1.03,1.68,cream,.46);
+    for(let k=0;k<3;k++)line([[.54,1.12+k*.19,.44],[.93,1.12+k*.19,.44]],k?blue:red)
+    break
+   }
+   case 'torggata': {
+    // Street-food hatch, a tiled bar and a pair of hanging lamps.
+    for(const x of [-1,1])post(x,.27,1.92);
+    box(0,0,2.35,1.29,0,.94,'#2b8f8d',cream);
+    for(let j=0;j<7;j++)box((j-3)*.36,0,.36,1.58,1.86,.23,j%2?cream:red,j%2?cream:red);
+    if(!small)for(let x of [-.56,.56]){
+     line([[x,1.86,-.32],[x,1.56,-.32]]);
+     disk(x,1.51,-.32,.18,gold)
+    }
+    break
+   }
+   case 'thorvald-meyers': {
+    post(0,0,1.86,cream);box(0,0,1.02,.84,.83,.15,steel,cream);
+    for(let x of [-.88,.88]){
+     box(x,.02,.52,.55,0,.51,'#8a5547','#bf8554');
+     box(x,.29,.53,.11,.51,.53,'#bf8554');
+    }
+    for(let j=0;j<8;j++){
+     const p=k=>[1.25*cos(k*PI/4),1.65,.91*sin(k*PI/4)];
+     paint([p(j),p(j+1),[0,2.23,0]],j%2?cream:'#cf563f')
+    }
+    break
+   }
+   case 'markveien': {
+    for(let x of [-1.12,1.12]){post(x,0,1.97,steel);box(x,0,.18,1.02,.03,.13,steel)}
+    box(0,0,2.41,.12,1.87,.13,steel);
+    for(let k=0;k<3;k++){
+     const x=(k-1)*.66,z=k*.06;
+     line([[x,1.9,z],[x,1.6,z]]);
+     paint([[x-.21,1.59,z],[x-.45,1.33,z],[x-.28,1.15,z],[x-.22,1.26,z],[x-.22,.45,z],[x+.23,.45,z],[x+.23,1.23,z],[x+.43,1.33,z],[x+.19,1.58,z]],[red,gold,blue][k])
+    }
+    break
+   }
+   case 'st-hanshaugen': {
+    for(let j=0;j<3;j++)box(0,j*.22,2.18-j*.13,1.45-j*.41,j*.22,.22,'#897666','#d6be89');
+    for(const x of [-.67,.67]){
+     box(x,.4,.17,.19,.63,.87,ink,steel);
+     box(x,.4,.69,.85,1.44,.47,steel,cream);
+     for(const a of [-.15,.15])disk(x+a,1.66,.4+.46*side,.12,glass)
+    }
+    break
+   }
+   case 'bislett': {
+    for(let k=0;k<3;k++){
+     box(0,(k-1)*.46,2.54,.46,0,.4+k*.4,'#a43230',red);
+     for(let j=-1;j<=1;j++)box(j*.76,(k-1)*.46,.6,.32,.4+k*.4,.16,(k+j)%2?cream:blue)
+    }
+    post(-1,.6,2.31);rect(-.98,1.8,-.04,2.28,cream,.6);
+    for(let k=0;k<4;k++)rect(-.98+k*.23,1.8+k%2*.24,-.75+k*.23,2.04+k%2*.24,ink,.59);
+    break
+   }
+   case 'majorstuen': {
+    post(-.64,.02,1.82);disk(-.64,1.75,0,.65,blue);disk(-.64,1.75,0,.52,cream);
+    rect(-.72,1.42,-.56,2.03,blue,0);rect(-.98,1.94,-.3,2.1,blue,0);
+    for(let j=0;j<2;j++){
+     const x=.15+j*.64,h=.86+j*.32;
+     box(x,j*.19,.73,.68,0,h,j?red:gold,ink);
+     line([[x-.18,h,0],[x-.17,h+.3,0],[x+.17,h+.3,0],[x+.18,h,0]])
+    }
+    break
+   }
+   case 'frogner':
+   case 'karl-johan': {
+    const royal=sq.slug==='karl-johan';
+    box(0,.2,2.36,1.08,0,1.58,royal?'#e2b758':'#eda187',cream);
+    for(const x of [-1,-.4,.4,1])box(x,-.45,.17,.23,0,1.42,cream);
+    box(0,-.21,2.6,.83,1.43,.18,'#dbbd8b',cream);
+    paint([[-1.36,1.6,-.58],[1.36,1.6,-.58],[0,2.25,-.58]],cream);
+    if(royal)disk(0,1.85,-.59,.16,gold);
+    else{post(.89,.22,2.42);rect(.89,1.99,1.58,2.43,red,.22)}
+    break
+   }
+   case 'aker-brygge': {
+    box(0,0,2.61,1.37,0,.22,'#497b92','#47bfd0');
+    paint([[-1.21,.72,-.34],[1.21,.72,-.34],[.89,.31,-.34],[-.83,.31,-.34]],cream);
+    box(.14,0,1.83,.72,.34,.39,'#efeed9',cream);post(0,0,2.32);
+    paint([[-1.02,.88,0],[-.06,2.36,0],[-.06,.88,0]],cream);
+    paint([[.06,.88,0],[.06,2.01,0],[.95,.88,0]],'#e26048');
+    break
+   }
+   case 'tjuvholmen': {
+    box(0,0,2.33,1.19,0,.33,'#cbab98',cream);
+    paint([[-1,.33,.11],[.47,2.55,.36],[.12,.33,.62]],'#3694ac');
+    paint([[.12,.33,.62],[.47,2.55,.36],[.81,.33,-.21]],'#276786');
+    paint([[-.95,1.84,.18],[1.26,1.46,-.48],[.66,.77,-.62]],'#f05e46');
+    disk(-.56,.9,-.39,.47,gold);break
+   }
+   case 'barcode': {
+    for(let k=0;k<4;k++){
+     const x=(k-1.5)*.63,h=[1.76,2.7,2.07,2.44][k];
+     box(x,0,.53,1.12,0,h,k%2?cream:'#36425b',glass);
+     for(let y=.29;y<h-.11;y+=small?.58:.38)rect(x-.19,y,x+.19,y+.18,k%2?blue:glass,side*.57,ink,stroke*.46)
+    }
+   }
+  }
+  if(pr?.mortgaged){
+   for(const d of [-1,1]){
+    const z=side*.84;
+    paint([[-1.33,.84-d*.53,z],[-1.33,1.09-d*.53,z],[1.33,1.09+d*.53,z],[1.33,.84+d*.53,z]],'#ad7952')
+   }
+  }
+ },2)
+}
+
+// Open-front drunk tank. The unbarred middle keeps the player in view,
+// including when someone is only visiting and a second pawn shares the cell.
+function drunkTank(e,i){
+ const f=(x,y,z=0)=>e.quay(i,23+z,y,x);
+ e.add(f(0,0,1.1),(X,Y,scale)=>{
+  const l=e.clamp(scale*.048,.69,2.7),steel='#424558',blue='#849cab';
+  const {box,paint,rect,cz}=model(e,f,l);
+  const line=(pts,c=ink,w=1)=>paint(pts,null,c,l*w);
+  const oval=(x,y,z,rx,rz,c,edge=ink)=>paint(Array.from({length:16},(_,k)=>[x+rx*cos(k*PI/8),y,z+rz*sin(k*PI/8)]),c,edge,l*.84);
+  const slab=(x,z,u,v,c,edge=ink)=>paint([[x,.03,z],[u,.03,z],[u,.03,v],[x,.03,v]],c,edge,l*.65);
+  // Worn lino, trapped floor drain and a stained back wall.
+  slab(-3,-.68,3,1.99,'#8b9f9e');
+  if(scale>13)for(let row=0;row<3;row++)for(let col=0;col<7;col++){
+   const x=-2.99+col*.853,z=-.68+row*.88;
+   slab(x,z,x+.85,z+.88,(row+col)%2?'#9facac':'#b1bcb5','#787e84')
+  }
+  slab(-1.76,-.59,-1.2,-.06,steel);
+  for(let k=0;k<4;k++)line([[-1.68,-.001,-.51+k*.12],[-1.28,-.001,-.51+k*.12]],blue,.57);
+  box(0,2.03,6.55,.29,0,2.49,'#76858d','#8a938e');
+  const rear=cz>2,wall=rear?2.19:1.87;
+  rect(-3.24,.03,3.24,.83,'#535f68',wall);
+  for(const x of [-1.93,1.93]){
+   rect(x-.95,1.04,x+.95,2.16,'#283044',wall);
+   rect(x-.82,1.17,x+.82,2.03,'#6591a0',wall);
+   for(let j=-2;j<=2;j++){
+    const cx=x+j*.31;
+    line([[cx,1.08,wall],[cx,2.14,wall]],ink,2);
+    line([[cx-.028,1.11,wall],[cx-.028,2.1,wall]],blue,.68)
+   }
+   line([[x-.92,1.59,wall],[x+.92,1.59,wall]],ink,1.35)
+  }
+  box(0,1.72,1.52,.29,2.25,.19,'#fffbd3',steel);
+  // Scratched tally and clamped pipe.
+  if(scale>12){
+   for(let k=0;k<4;k++)line([[-.4+k*.16,1.26,wall],[-.38+k*.16,1.75,wall]],ink,.75);
+   line([[-.54,1.35,wall],[.27,1.67,wall]],ink,.75);
+   line([[-3.02,.2,wall],[-3.02,2.35,wall],[-2.32,2.35,wall]],steel,2.8)
+  }
+  // Tiny cot bolted to the wall, with one pillow and a crumpled blanket.
+  for(const x of [1.18,2.84])for(const z of [.22,1.28])box(x,z,.12,.12,0,.53,steel);
+  box(2,.81,2.06,1.31,.52,.14,steel,blue);
+  box(2,.81,1.97,1.27,.66,.24,cream,'#d5c9a6');
+  box(2.65,.8,.51,.98,.91,.16,cream,cream);
+  box(1.48,.79,.78,1.31,.75,.22,'#81413a','#b56248');
+  // Porcelain toilet, green water, loose paper, and last night's kebab.
+  box(-2.21,1.39,1.12,.5,0,1.34,'#e3e3d1',cream);
+  box(-2.21,1.39,1.23,.61,1.34,.15,cream,cream);
+  box(-2.21,1.38,.22,.16,1.5,.06,steel,blue);
+  box(-2.21,.68,.61,.81,.04,.46,'#acbcba',cream);
+  oval(-2.21,.48,.55,.51,.67,'#c3ccbd');
+  oval(-2.21,.63,.55,.61,.74,cream);
+  oval(-2.21,.66,.55,.42,.51,'#687467');
+  oval(-2.21,.69,.55,.31,.36,'#acbe4c',null);
+  box(-1.11,1.58,.38,.34,.83,.34,cream,cream);
+  rect(-1.27,.55,-.96,1.03,cream,1.39);
+  const pool=[[-2.57,-.14],[-2.12,-.21],[-1.84,-.1],[-1.3,.15],[-.98,.06],[-1.17,-.31],[-.82,-.38],[-1.2,-.72],[-1.98,-.59],[-2.17,-.83],[-2.56,-.72],[-2.37,-.46]];
+  paint(pool.map(([x,z])=>[x,.07,z]),'#a8b638','#666b27',l*.7);
+  if(scale>10)for(let j=0;j<9;j++){
+   oval(-2.29+e.rand(i*23+j),.08,-.53+e.rand(j+8)*.39,.07,.06,j%2?gold:'#688230',null)
+  }
+  // Short barred side screens leave the opening in front clear.
+  if(!rear)for(let sign of [-1,1]){
+   const x=sign*3.18;
+   for(let k=0;k<5;k++)box(x,.14+k*.4,.081,.081,0,2.06,steel,blue);
+   box(x,.96,.14,1.79,2.03,.12,steel,blue)
+  }
+ },4)
+}
+
 // Ground clutter and brass hotel ropes are fixed to the curb, between the
 // building line and the rails. Keep the playable tile and rent unobstructed.
 function district(e,i,sq,owner,pr){
- if(e.camAmount>=.59)return;
+ if(sq.type==='jail')return drunkTank(e,i);
+ if(sq.type==='street')frontage(e,i,sq,pr);
  if(pr?.level&&owner)improvement(e,i,pr.level,owner.color);
- if(!i||e.camAmount>.42)return;
+ if(!i)return;
  const {quay,add,clamp,rand}=e;
  if(i<7){
   const f=(x,y,z=0)=>quay(i,23+z,y,x);

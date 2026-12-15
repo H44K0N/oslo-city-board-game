@@ -4,27 +4,25 @@ const Director = (() => {
  const n=SQUARES.length,wrap=x=>(x%n+n)%n,clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
  const mix=(a,b,x)=>a+(b-a)*x, ease=t=>{t=clamp(t);return t*t*(3-2*t)};
  const nearest=(x,y)=>x+wrap(y-x+n/2)-n/2;
- const diceMs=850,side=n/4;
+ const diceMs=ROLL_MS,side=n/4;
+ const quiet=matchMedia('(prefers-reduced-motion: reduce)');
  const rig={u:0,h:1.1,pitch:.72,dist:24.5,lead:.18,map:0,mapYaw:0};
- // A map peek borrows the camera. On the way back, restore even a hand-framed
- // shot whose zoom happens to be exactly the default.
- let zoom=0,drag,manual=0,tilt=0,yaw=0,following=true,beforeMap=null,custom=null;
+ // Fit and restore are shortcuts along the same zoom range as the wheel.
+ let zoom=0,drag,manual=0,tilt=0,following=true,beforeFit=null,opening=0,fitAxis=0;
  let time=0,last=0,motion=null,transition=null,effect=null,previousSeq=-1,where=-1,cut=false;
  const demo={phase:'lobby',turn:0,props:{},players:[0,1].map(i=>({id:'preview'+i,pos:1,name:'',color:PLAYER_COLORS[i]}))};
- const pips=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
- function dice(values){
-  [...$('dice').children].forEach((e,j)=>{e.innerHTML=Array.from({length:9},(_,k)=>'<b class="'+(pips[values[j]].includes(k)?'':'off')+'"></b>').join('')});
- }
  function setZoom(next,automatic=false){
-  if(following&&!automatic)custom={...rig};
-  if(next<.93)beforeMap=null;
+  // The nearest long edge stays at the bottom as the lens backs away.
+  // Keep that orientation across turns until the player returns to street level.
+  if(zoom<=0&&next>0)fitAxis=Math.round(heading(rig.u)/(Math.PI/2))*(Math.PI/2);
+  if(next<1)beforeFit=null;
   zoom=clamp(next,-.15,1);following=automatic;
   $('cam').innerHTML=icon('camera')+'<span>'+(following?'Following':'Follow action')+'</span>';
   $('zoom').value=Math.round(100-zoom*100);
   $('zoomIn').disabled=zoom<=-.15;$('zoomOut').disabled=zoom>=1;
-  $('map').classList.toggle('on',zoom>=.93);
-  $('map').setAttribute('aria-pressed',String(zoom>=.93));
-  document.body.classList.toggle('mapMode',zoom>=.70)
+  $('map').classList.toggle('on',zoom===1);
+  $('map').setAttribute('aria-pressed',String(zoom===1));
+  document.body.toggleAttribute('data-wide',zoom>=.9)
  }
  // Leave several wheel detents between the tabletop view and the street close-up.
  function adjust(by){
@@ -32,20 +30,50 @@ const Director = (() => {
   setZoom(Math.round((next<0?next/4:next)*10000)/10000)
  }
  function reset(){
-  custom=drag=null;manual=tilt=yaw=0;setZoom(0,true)
+  drag=null;manual=tilt=0;opening=0;setZoom(0,true)
  }
  function map(){
   drag=null;
-  if(zoom<.93){
-   beforeMap={zoom,manual,tilt,yaw,following};
+  if(zoom<1){
+   beforeFit={zoom,manual,tilt,following};
    return setZoom(1)
   }
-  // Reaching the map by scrolling has no saved toggle target.
-  if(!beforeMap)return setZoom(0);
-  ({manual,tilt,yaw}=beforeMap);
-  setZoom(beforeMap.zoom,beforeMap.following)
+  if(!beforeFit)return setZoom(0);
+  ({manual,tilt}=beforeFit);
+  setZoom(beforeFit.zoom,beforeFit.following)
+ }
+ // A hover is a magnifier for tiny pavement signs. It never changes the camera.
+ let cursor,peekIndex=-1,peekState=null;
+ function clearPeek(){
+  cursor=null;peekIndex=-1;
+  const el=$('streetPeek');if(el)el.hidden=true
+ }
+ function streetPeek(){
+  if(!cursor)return;
+  const state=App.S,el=$('streetPeek');
+  if(!state||state.phase!=='playing'||App.animating||drag||Market.isOpen||Ending.active||
+     !$('inspect').hidden||!$('stage').classList.contains('hidden')||!$('panel').classList.contains('hidden'))return clearPeek();
+  const {x,y}=cursor;
+  const i=OsloCity.hit(x,y);
+  if(i<0){el.hidden=true;peekIndex=-1;return}
+  if(peekState!==state||peekIndex!==i){
+   peekIndex=i;peekState=state;
+   const q=SQUARES[i],p=state.players[state.turn],deed=state.props[i],owner=state.players.find(player=>player.id===deed?.owner);
+   const total=wrap(i-p.pos),canRoll=state.decision==='roll'&&total>=2&&total<=12;
+   const arrival=canRoll&&(!p.jail||total%2===0)?' · Roll '+total:'';
+   const price=owner?owner.name+' · '+(deed.mortgaged?'Mortgaged':BUILDINGS[deed.level]):'For sale · '+kr(q.price||0);
+   const sub=q.type==='street'?price+(deed?.mortgaged?'':' · Rent '+kr(Finance.rent(state,i))):
+     q.type==='start'?'Collect '+kr(BALANCE.passStart-(p.loan||0)):q.sub||'Draw a card';
+   el.style.setProperty('--peek',owner?.color||GROUPS[q.group-1]?.color||'#ffcc39');
+   const title=document.createElement('strong');title.textContent=q.name+arrival;
+   el.replaceChildren(title,document.createTextNode(sub));
+   el.hidden=false;
+  }
+  el.style.left=clamp(x+13,8,innerWidth-el.offsetWidth-8)+'px';
+  el.style.top=(y-el.offsetHeight<93?y+23:y-el.offsetHeight-12)+'px'
  }
  function init(){
+  DiceThrow.init();
   reset();
   const refreshLook=()=>demo.players[0].look=getMyLook();
   refreshLook();addEventListener('lookchange',refreshLook);
@@ -53,24 +81,29 @@ const Director = (() => {
   $('zoomIn').onclick=()=>adjust(-.1);$('zoomOut').onclick=()=>adjust(.1);
   $('zoom').oninput=e=>setZoom(1-e.target.value/100);
   window.addEventListener('wheel',e=>{
-   if(e.ctrlKey||e.metaKey||App.S?.phase!=='playing'||!$('stage').classList.contains('hidden')||!$('panel').classList.contains('hidden')||e.target.closest?.('#upgrades,#inspect'))return;
+   if(e.ctrlKey||e.metaKey||App.S?.phase!=='playing'||!$('stage').classList.contains('hidden')||!$('panel').classList.contains('hidden')||e.target.closest?.('#upgrades,#inspect,[role="dialog"],input,select,textarea'))return;
    if(!e.deltaY)return;
    e.preventDefault();
    const dy=e.deltaY*(e.deltaMode===1?28:e.deltaMode===2?200:1);
    adjust(clamp(dy/850,-.18,.18))
   },{passive:false});
   const c=$('world');
+  c.addEventListener('pointerleave',clearPeek);
   c.onpointerdown=e=>{
+   clearPeek();
    if(App.S?.phase!=='playing')return;
-   c.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:manual,b:tilt,c:yaw,map:zoom>=.7}
+   c.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:manual,b:tilt}
   };
   c.onpointermove=e=>{
-   if(!drag)return;
+   if(!drag){
+    if(zoom>.36&&e.pointerType!=='touch')cursor={x:e.clientX,y:e.clientY};
+    else clearPeek();
+    return
+   }
    let dx=(e.clientX-drag.x)/innerWidth,dy=(e.clientY-drag.y)/innerHeight;
    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5&&!drag.moved)return;
    if(!drag.moved){drag.moved=true;setZoom(zoom)}
-   if(drag.map)yaw=drag.c-dx*3;
-   else{manual=clamp(drag.a-dx*3,-1.5,1.13);tilt=clamp(drag.b+dy,-.44,.54)}
+   manual=drag.a-dx*3;tilt=clamp(drag.b+dy,-.44,.54)
   };
   c.onpointerup=e=>{
    if(drag&&!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6){
@@ -93,34 +126,41 @@ const Director = (() => {
   const enter=!old||old.phase==='lobby';
   if(enter||s.turn!==old.turn){
    const from=rig.u,to=nearest(from,pl.pos),gap=Math.abs(to-from);
-   const far=gap>2||Math.abs(heading(to)-heading(from))>.78;
-   transition=null;effect=null;
-   if(enter||zoom>=.7||gap<.01)cut=true;
-   else transition={from,to,start:now,ms:far?210:230+gap*95,far}
+   transition=null;effect=null;opening=0;
+   if(enter||quiet.matches){
+    cut=true;
+    if(enter&&!q&&!quiet.matches&&following)opening=now
+   }else if(gap>.01)transition={from,to,start:now,ms:clamp(320+gap*62,330,975)}
   }
   if(q&&(enter||previousSeq!==q.seq)&&age<q.duration&&s.phase==='playing'){
-   if(transition)cut=true;
-   effect=transition=null;
-   motion={...q,start:now-age,tick:-1};App.animating=true;
-   if(age<diceMs){dice(s.dice);$('dice').classList.add('show');fx('roll')}
+   if(age>=diceMs)transition=null;
+   effect=null;opening=0;DiceThrow.clear();
+   motion={...q,start:now-age,tick:-1};App.animating=true;DiceThrow.preview(s);
+   if(age<diceMs)DiceThrow.start(s,age);
    present(motion,walk(motion,age))
   }
   // A background tab may have slept through the entire walk.
   if(motion&&(!q||motion.seq!==q.seq||age>=q.duration||motion.id!==pl.id)){
-   motion=null;App.animating=false;cut=true;$('dice').classList.remove('show')
+   motion=null;App.animating=false;cut=true;DiceThrow.clear()
   }
   previousSeq=s.rollSeq;
   if(!enter&&s.phase==='playing'&&!App.animating){
    const owned=Object.keys(s.props).find(i=>!old.props[i]||s.props[i].level>old.props[i].level);
-   if(owned!=null){effect={start:now,lot:Number(owned)};fx('buy')}
+   if(owned!=null){
+    const lot=Number(owned);
+    effect={start:now,lot,ms:Math.abs(nearest(pl.pos,lot)-pl.pos)>2?2200:1500};
+    fx('buy')
+   }
    else if(s.challenge?.result&&!old.challenge?.result)fx(s.challenge.result==='win'?'win':'rent');
   }
-  if(s.phase==='over'){motion=null;App.animating=false;$('dice').classList.remove('show');fx('win')}
-  if(!motion){where=-1;street(pl.pos)}
+  if(s.phase==='over'){motion=null;App.animating=false;DiceThrow.clear();fx('win')}
+  if(!motion){where=-1;street(pl.pos);DiceThrow.preview(s)}
  }
  function street(u){
   const i=wrap(Math.round(u));if(where===i)return;where=i;
-  const sq=SQUARES[i];$('tileNo').textContent=i===0?'START   /   +2 000 kr':'OSLO   /   '+String(i+1).padStart(2,'0')+' OF '+n;
+  const sq=SQUARES[i],s=displayState(App.S);
+  const income=s.travel?.income??(BALANCE.passStart-(s.players[s.turn]?.loan||0));
+  $('tileNo').textContent=i===0?'START   /   +'+kr(income):'OSLO   /   '+String(i+1).padStart(2,'0')+' OF '+n;
   streetMeta(i);
   $('place').textContent=sq.name;
   $('place').style.boxShadow='inset 0 -5px '+(sq.group?GROUPS[sq.group-1].color:'#ffcb32')
@@ -141,7 +181,7 @@ const Director = (() => {
     const steps=jump?Number(t>=.5):p*total;
     const u=jump?(steps?to:from):from+sign*steps;
     const remaining=total-Math.floor(steps);
-    return {u,reverse,walking:!jump&&t<1,progress:t,dip:jump?clamp(1-Math.abs(left-ms*.5)/110):0,
+    return {u,reverse,walking:!jump&&t<1,progress:t,
      cue:{leg,from,to,total,remaining,kind}}
    }
    left-=ms;from=to
@@ -154,7 +194,6 @@ const Director = (() => {
    street(prev.to);
    travelCue({...prev,remaining:0})
   }
-  if(next.kind==='jump'&&next.remaining===0)cut=true;
   m.cue=next;
   street(next.leg<0||next.remaining?next.from:next.to);
   travelCue(next)
@@ -174,7 +213,21 @@ const Director = (() => {
   const s=App.S,pl=s.players[s.turn];if(!pl)return;
   if(!$('stage').classList.contains('hidden')&&!motion)return;
   const now=performance.now();
-  let u=pl.pos,dist=24.5,h=1.1,pitch=.72,lead=.18,dip=0;
+  let u=pl.pos,dist=24.5,h=1.1,pitch=.72,lead=.18,orbit=0,aimAt,bearing;
+  const auto=following&&!quiet.matches;
+  // Move the focus through world space instead of following unrelated
+  // squares around the perimeter during a handoff, arrest or construction.
+  const glide=(from,to,t)=>{
+   const dest=nearest(from,to),gap=Math.abs(dest-from);
+   u=mix(from,dest,t);
+   aimAt={from,to:dest,t};
+   const a=heading(from),b=heading(dest);
+   bearing=a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
+   if(auto){
+    const arch=Math.sin(Math.PI*t);
+    dist+=Math.min(21,gap*2.7)*arch;pitch+=Math.min(.22,gap*.04)*arch
+   }
+  };
   let mood='idle',walking=false,reverse=false,positions={},elapsed=0,route,built;
   if(motion){
    const m=motion,age=now-m.start,a=walk(m,age);
@@ -183,41 +236,52 @@ const Director = (() => {
    elapsed=age*.001;
    if(a.dice){
     mood='roll';
-    if(following)dist-=1.35*Math.sin(Math.PI*age/diceMs)
+    DiceThrow.paint(age);
+    if(auto){
+     const wind=Math.sin(Math.PI*age/diceMs);
+     dist-=2.55*wind;pitch-=.042*wind;orbit=-.084*wind
+    }
    }else{
-    $('dice').classList.remove('show');
+    if(m.legs.length)DiceThrow.clear();else DiceThrow.paint(age);
     if(a.cue.leg>=0)route=m.cue;
-    dip=a.dip||0;
+    if(a.cue.kind==='jump'&&!quiet.matches)glide(a.cue.from,a.cue.to,ease(a.progress));
     if(a.walking){
      walking=true;reverse=a.reverse;
-     if(following){
+     if(auto){
       const drive=ease(a.progress*5)*ease((1-a.progress)*3.6);
       lead=mix(lead,reverse?-.33:.41,drive);
-      dist+=2.4*drive;pitch+=.046*drive;
+      dist+=2.4*drive;pitch+=.046*drive;orbit=(reverse?1:-1)*drive*.12
      }
-     const foot=Math.floor((age-diceMs)/155);if(m.tick!==foot){fx('step');m.tick=foot}
+     const foot=Math.floor((age-diceMs)/195);if(m.tick!==foot){fx('step');m.tick=foot}
     }
    }
    if(age>=m.duration){
     motion=null;App.animating=false;u=pl.pos;positions={};route=null;
+    DiceThrow.clear();DiceThrow.preview(s);
     where=-1;street(u);fx('land');arrival(s)
    }
-  }else if(transition){
-   // For a nearby pawn slide along the street. A far handoff uses a short
-   // match cut, so it can never look like a pawn racing past unrelated lots.
-   const tr=transition,t=clamp((now-tr.start)/tr.ms);
-   if(tr.far){
-    u=t<.5?tr.from:tr.to;
-    if(t>=.5&&!tr.switched){tr.switched=true;cut=true}
-    dip=Math.sin(Math.PI*t)
-   }else u=mix(tr.from,tr.to,ease(t));
-   if(t===1)transition=null;
-  }else if(effect&&now-effect.start<1450){
-   elapsed=(now-effect.start)/1000;mood='happy';built=effect.lot
-  }else if(s.offer!=null&&following){
+  }else if(effect&&now-effect.start<effect.ms){
+   elapsed=(now-effect.start)/1000;
+   const t=(now-effect.start)/effect.ms;
+   built=effect.lot;
+   if(s.props[built]?.owner===pl.id)mood='happy';
+   if(auto){
+    const focus=ease(t/.35)*ease((1-t)/.35);
+    dist-=3.7*focus;pitch-=.12*focus;lead-=.17*focus;
+    if(built!==pl.pos)glide(pl.pos,built,focus);
+    else orbit=.13*focus
+   }
+  }else if((s.offer!=null||s.decision==='auction')&&auto){
    dist=22.4;pitch=.68;lead=.07
+  }else if(opening&&auto){
+   const t=1-ease((now-opening)/1540);
+   dist+=17*t;pitch+=.16*t;orbit=.24*t;if(!t)opening=0
   }
-  if(!following)({dist,pitch,h,lead}=custom);
+  if(transition){
+   const tr=transition,t=clamp((now-tr.start)/tr.ms);
+   if(t===1)transition=null;
+   else glide(tr.from,tr.to,ease(t))
+  }
   const close=clamp(-zoom/.15);
   const target={dist:mix(dist,9.8,close),pitch:mix(pitch,.31,close),lead:lead*(1-close),h:mix(h,1.3,close),map:Math.max(0,zoom)};
   rig.u=nearest(rig.u,u);
@@ -225,17 +289,16 @@ const Director = (() => {
    rig[key]=mix(rig[key],val,1-Math.exp(-dt*(key==='map'?11:9)));
    if(Math.abs(rig[key]-val)<.001)rig[key]=val
   }
-  // Drag responds directly. On leaving a rotated map, unwind only the short
-  // arc while the camera descends, even after multiple full rotations.
-  if(rig.mapYaw!==yaw){
-   const turn=Math.atan2(Math.sin(yaw-rig.mapYaw),Math.cos(yaw-rig.mapYaw));
-   rig.mapYaw=drag?.map||Math.abs(turn)<.001?yaw:rig.mapYaw+turn*(1-Math.exp(-dt*11))
-  }
-  const style=$('world').style;
-  if(dip||style.opacity)style.opacity=dip?String(1-.48*dip*(1-rig.map)):'';
-  OsloCity.render(displayState(s),{...rig,u:rig.u+rig.lead,heading:heading(rig.u)+manual,pitch:clamp(rig.pitch+tilt,.115,1.34),
+  // Use the actual eased lens lead on both ends. At street level this is
+  // zero, so the first handoff frame cannot kick sideways by a whole pawn.
+  if(aimAt){aimAt.from+=rig.lead;aimAt.to+=rig.lead}
+  // Drag rotates the same lens at every distance, with no zoom threshold.
+  rig.mapYaw=fitAxis+manual;
+  OsloCity.render(displayState(s),{...rig,u:rig.u+rig.lead,aimAt,heading:(bearing??heading(rig.u))+manual+orbit,pitch:clamp(rig.pitch+tilt,.115,1.34),
    time,elapsed,focus:s.turn,positions,mood,walk:walking,reverse,myId:App.myId,route,built,cut});
+  if(zoom<=.36&&cursor)clearPeek();
+  if(cursor)streetPeek();
   cut=false
  }
- return {init,take,map,adjust,reset,get isMap(){return zoom>=.93}}
+ return {init,take,map,adjust,reset,get isMap(){return zoom===1}}
 })();

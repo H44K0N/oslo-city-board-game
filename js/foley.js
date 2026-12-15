@@ -65,11 +65,54 @@ function makeSound() {
     }
     switch (event) {
       case 'roll':
-        [0,.056,.113,.19,.285,.36,.42,.49,.548,.59,.624,.65].forEach((t,i) => {
-          const f = 480 + Math.random() * 370, a = .27 - i * .013;
-          voice(t, f, .084, a, 'triangle', f * .78);
-          voice(t + .002, f * 3, .05, a * 1.65, 'noise');
+        // The animation supplies impacts to match each die's flight.
+        [0,.042,.081,.19,.24,.28].forEach((t,i) => {
+          const f = 510 + Math.random() * 340;
+          voice(t, f, .066, .105, 'triangle', f * .78);
+          voice(t + .002, f * 3, .056, .165, 'noise');
         });
+        [0,1,2,3].forEach(i=>voice(.31+.032*i,550+360*i,.095,.12+.05*i,'noise'));
+        break;
+      case 'diceTap': {
+        const a = Math.min(1,Math.max(.1,Number(parameter)||.65)), f = 440 + Math.random()*180;
+        voice(0,f,.092,.28*a,'triangle',f*.69);
+        voice(.002,3.2*f,.049,.56*a,'noise');
+        voice(.003,196,.132,.22*a,'sine',128);
+        break;
+      }
+      case 'diceTotal':
+        bell(0,440,.12,.4);
+        bell(.087,659,.14,.62);
+        break;
+      case 'cash':
+        [0,.06,.117,.15].forEach((t,i)=>voice(t,1600+i*440,.11,.23,'noise'));
+        voice(.16,325,.105,.185,'triangle',145);
+        bell(.21,1175,.16,.42);
+        bell(.28,1568,.095,.6);
+        break;
+      case 'siren':
+        voice(0,550,.38,.13,'triangle',855);
+        voice(.22,855,.36,.14,'triangle',550);
+        voice(.44,550,.43,.12,'triangle',866);
+        break;
+      case 'gavel':
+        [0,.077].forEach((t,i)=>{
+          const a = i ? .3 : 1;
+          voice(t,760,.074,.66*a,'noise');
+          voice(t,293,.146,.32*a,'triangle',158);
+          voice(t,112,.35,.46*a,'sine',73);
+        });
+        break;
+      case 'cell':
+        voice(0,138,.31,.43,'sine',69);
+        voice(0,622,.193,.46,'noise');
+        [436,690,980].forEach((f,i)=>bell(.018*i,f,.108,.58));
+        [.12,.19,.225,.33].forEach((t,i)=>voice(t,2420-i*87,.083,.39-i*.077,'noise'));
+        break;
+      case 'tally':
+        voice(0,470,.095,.37,'noise');
+        voice(.006,188,.185,.24,'triangle',82);
+        voice(.057,1115,.096,.14,'noise');
         break;
       case 'step': {
         const f = (foot++ % 2 ? 183 : 158) + Math.random() * 15;

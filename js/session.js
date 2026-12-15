@@ -110,8 +110,18 @@ const roomSession = {
       const pid = App.conn2player.get(cid);
       // No identity or administrative privilege is accepted from the packet.
       if (!pid || pid === g.hostId || g.P(pid)?.bot || !m.a || typeof m.a !== 'object') return;
-      if (m.rollSeq !== g.s.rollSeq) return;
       const a = m.a;
+      // Offers are independently identified and can span another player's roll.
+      if (['offerTrade','acceptTrade','declineTrade','cancelTrade'].includes(a.type)) {
+        g.act(pid, a);
+        return;
+      }
+      if (a.type === 'emote') return Social.relay(pid, a.gesture);
+      if (m.rollSeq !== g.s.rollSeq) return;
+      if (['mortgage','redeem','sellLevel','sellStreet','loan','bankrupt','bid'].includes(a.type)) {
+        g.act(pid, a);
+        return;
+      }
       if (a.type === 'look') {
         g.setLook(pid, a.look);
       } else if (a.type === 'mgFrame') {
@@ -274,6 +284,7 @@ async function joinRoom() {
         if (net !== App.net || !m) return;
         if (m.t === 'error') return roomSession.fail(net, String(m.msg));
         if (m.t === 'say' && typeof m.text === 'string') { App.mouth.push(m.text, m.prio); return; }
+        if (m.t === 'emote') return Social.play(m.pid, m.gesture);
         if (m.t === 'mgFrame') {
           const c = App.S?.challenge;
           if (c && !c.result && c.id === m.id && c.victim !== App.myId && validChallengeFrame(c.game, m.data)) {

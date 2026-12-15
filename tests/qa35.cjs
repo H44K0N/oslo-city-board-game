@@ -179,6 +179,9 @@ function play() {
       tell('observed live input');
     }
     await wait('rent',()=>player('Owner').money===14250,14000);
+    const cast=[...document.querySelectorAll('.rentCast')];
+    expect(cast.length===2 && /Challenger.*−250/.test(cast[0].textContent) &&
+      /Owner.*\+250/.test(cast[1].textContent), 'rent outcome failed to identify both players');
     expect(player('Challenger').money===14750 && owns(),'rent desync');
     tell('rent synchronized');
     await wait('host next',()=>active().name==='Host');

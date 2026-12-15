@@ -8,8 +8,8 @@ A crude browser board game for 2 to 8 friends (best with 4 to 7). Buy Oslo stree
 
 - Choose **Create character** next to your name. Save your outfit, or download a transparent PNG. You can edit it again in the waiting room.
 - Select **Create room**, send your invite link or four-letter code, and start when the crew has joined. Add bots if you want. Choose **Play solo vs. a bot** for a quick game.
-- Scroll or press **− / +** for continuous zoom. Drag to turn the camera. Click any square for details. **M** toggles the full map and **C** returns to the automatic camera. You can take your whole turn from the map.
-- **Space** rolls. **P** opens players, property and the log. **S** opens Due-Dag’s voice and captions. **F** toggles full screen.
+- Scroll or press **− / +** for continuous zoom. Drag to turn the camera. Click any square for details. **M** fits the board using that same lens and restores your previous framing on a second press. **C** follows the action again. Hover over a distant square to magnify its street name, ownership and rent.
+- **Space** rolls. **T** opens trades, **B** opens the bank and **E** opens reactions. **P** opens players, property and the log. **S** opens Due-Dag’s voice and captions. **F** toggles full screen.
 - The host runs the game. Keep that tab open. Reopen the page in the same browser and press **Resume** within six hours to recover your latest match. Guests should rejoin with the same browser, name and code.
 
 ## Running the game
@@ -18,16 +18,24 @@ Serve the root on a static web server, for example with `python -m http.server 8
 
 ## Reading the board
 
-The gold tab marks who is moving. The arrows and step counter show the current leg of the roll. An unexpected card reveals its destination when the player reaches it. Click any square to check ownership, its partner and the rent schedule. Press **Esc** to close the details. [Compare the old and new Vaterland camera shots](CAMERA-NOTES.md).
+The gold tab marks the active player. Select any player to see their properties, cash, net worth and complete pairs. Click a deed to check an upgrade or start a deal from their portfolio. The arrows and step counter show the current leg of the roll. An unexpected card reveals its destination when the player reaches it. Click any square to check ownership, its partner and the rent schedule. Press **Esc** to close the details. [Compare the old and new Vaterland camera shots](CAMERA-NOTES.md).
 
 ## How a turn works
 
-1. Start at Oslo S. Roll within 25 seconds or the host rolls automatically. The gold marker shows whose turn it is.
-2. On an unowned street, buy within 20 seconds or pass. Own both streets in a group to double base rent and unlock construction. Street signs, squares and the match log show ownership and rent.
+1. Start at Oslo S. The strip above the roll button previews totals from 2 to 12. Red warns of rent, a fine or arrest. Green marks available property. Hover for details and click for the deed. Roll within 25 seconds or the host rolls automatically. The two dice bounce, settle and hold the total before the walk. The gold marker shows whose turn it is.
+2. On an unowned street, buy within 20 seconds or pass. Passing, running out of time or having too little cash starts an open auction. Own both streets in a group to double base rent and unlock construction. Street signs, squares and the match log show ownership and rent.
 3. Build a tent, house, apartments and finally a hotel. Before rolling, press **Build** to open your options. During the 15-second building decision they open automatically. Select the street, check the new rent and remaining cash, then press the button showing the building and price. **Done** skips unused building time. Other turns advance automatically.
 4. On a rival’s property, beat a minigame or pay rent. Friends watch the live attempt. A timed-out attempt charges rent. Bot outcomes are simulated.
-5. Passing Oslo S pays 2,000 kr. Three doubles or the Arrested corner sends you to the drunk tank. If money runs out, upgrades and streets are sold automatically at half price before bankruptcy.
+5. Passing Oslo S pays 2,000 kr. Three doubles or the Arrested corner sends you to the drunk tank. If you owe more than your cash, choose how to raise it in the bank. An eliminated player gets one of three short court and prison endings. The rest of the table sees the same ending.
 6. Highest net worth wins after the timer runs out. With no timer, play until only one player remains.
+
+## Bids, deals and the bank
+
+- Auctions open at 100 kr for 12 seconds. Each raise must add at least 100 kr. A valid higher bid during the final three seconds adds three seconds. The host caps the auction at 36 seconds.
+- Open a player's portfolio and choose **Trade**. You can exchange streets and include cash on one side. Both parties see the effect on their money, rent and complete pairs. You can negotiate during another player's turn. An offer lasts 60 seconds and the turn clock keeps running. Either player can walk away. A counter replaces the previous offer.
+- The bank buys a building back for 50% of its construction price. Selling a street yields 65% of its list price plus the resale value of its buildings. Mortgaging an unimproved street raises 50%. Redeeming the mortgage costs 55% of list price. Selling a mortgaged deed deducts that cost. A mortgaged property earns no rent, blocks the pair bonus and cannot be traded.
+- A shortfall opens the affected player's bank for 40 seconds. Pick the assets yourself and check the projected shortfall before confirming. One emergency advance of 1,500 kr is available. Its 1,800 kr repayment leaves 200 kr on the next pass of Oslo S. At timeout the host sells buildings, then uses mortgages and street sales as needed. It never takes a loan on behalf of a human.
+- A failed rent challenge shows who pays and who receives the money. If a bill is unaffordable, the amount remains pending until settlement. At the end, select an award to hear Due-Dag's verdict.
 
 ## Code map
 
@@ -35,6 +43,11 @@ The gold tab marks who is moving. The arrows and step counter show the current l
 | --- | --- |
 | `index.html` | Page and controls |
 | `js/data.js` | **All content and balance**: board squares, prices, street groups, per-street cutscene lines and minigame skins, Tip and Liquor Store cards, `BALANCE` numbers |
+| `js/market.js`, `market.css` | Auctions, deals, debt and voluntary banking |
+| `js/dice.js`, `dice.css` | Throw renderer and destination previews |
+| `js/life.js`, `js/social.js`, `social.css` | Street life, atmosphere, player portfolios, reactions and cash transfers |
+| `js/ending.js`, `ending.css` | Bankruptcy reel, final rankings and match awards |
+| `js/districts.js`, [Oslo research](OSLO-RESEARCH.md) | Local references, property descriptions and Due-Dag's street jokes |
 | `js/engine.js` | Game rules (host only): turns, buying, upgrades, rent challenge, money, bankruptcy, game over, bots |
 | `js/narrator.js` | Narrator lines (`LINES`), line picking (host), and voice playback (every client). Voice backend is swappable |
 | `js/mespeak.bundle.js`, `js/tts-worker.js` | Bundled robot voice (eSpeak) and the worker that renders it |
@@ -67,8 +80,10 @@ The host generates one landing announcement including the destination and any pr
 
 The host can use the browser’s on-device Prompt API. If the model is already installed it is used automatically. If a download is available, the Sound panel offers **Enable on-device AI**. Only enable this if you want the browser to download the model. The prompt receives game events, finances, streaks, previous visits and recent jokes. Player names and room credentials stay out of the prompt. Only a short aside is generated. All game facts come from the host’s rules.
 
-On other machines, or if generation misses the arrival, Due-Dag uses street-specific jokes and rotating lines. A private deployment can optionally define `window.OSLO_NARRATOR_API` before loading the scripts to use its own HTTPS service. The service should accept a POST with the landing facts defined in `js/narrator.js` and return JSON such as `{"line":"Even the pigeons rent here."}`. The game accepts a single line of up to 60 characters without digits. Keep API credentials on the server.
+On other machines, or if generation misses the arrival, Due-Dag uses street-specific jokes and rotating lines. A private deployment can optionally define `window.OSLO_NARRATOR_API` before loading the scripts to use its own HTTPS service. The service should accept a POST with `instructions`, the place observation and the anonymized event fields from `js/narrator.js` and return JSON such as `{"line":"Even the pigeons rent here."}`. The game accepts a single line of up to 60 characters without digits. Keep API credentials on the server.
 
 ## Regression checks
+
+Run `node tests/economy.cjs 160` to replay 160 seeded matches including auctions, bank decisions and bankruptcies. Run `node tests/dice.cjs` to check every pair of dice, `node tests/exchange.cjs` for cross-client bids, trades and emergency sales, `node tests/market.cjs` to check finance controls and `node tests/ending.cjs` for the bankruptcy sequence and awards.
 
 Run `node tests/readability.cjs` to check 2–8 players, card timing, balances and the buy/build decisions. Run `node tests/qa35.cjs` for three desktop clients and `node tests/commentary.cjs` for prompt and fallback behavior. Run `node tests/looks.cjs` for character creation and persistence. The browser checks need a local Chrome, Edge or Chromium installation. Set `CHROME_BIN` to its executable if necessary.

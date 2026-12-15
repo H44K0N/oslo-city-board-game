@@ -1,0 +1,56 @@
+.result:has(.rentReveal){background-color:#40212a;background-image:linear-gradient(#22162a77,#26132bf2),repeating-conic-gradient(from 24deg at 50% 42%,#cb485540 0deg 12deg,transparent 12deg 24deg),var(--backdrop);background-size:cover;background-position:center}
+.result.win:has(.rentReveal){background-color:#235446;background-image:linear-gradient(#18252c59,#142b36eb),repeating-conic-gradient(from 24deg at 50% 42%,#5bda9963 0deg 12deg,transparent 12deg 24deg),var(--backdrop)}
+.rentStreet{padding:6px 18px;background:var(--paper);color:var(--ink);border:3px solid;border-radius:5px;font:clamp(17px,2.8vmin,27px)/1 var(--display);box-shadow:0 6px var(--band),0 9px var(--ink);text-transform:uppercase;letter-spacing:.04em;transform:rotate(-2deg)}
+.result .rentReveal{display:flex;align-items:center;justify-content:center;gap:min(3vw,42px);height:44%;max-width:94%;margin-bottom:1vh}
+.result .rentReveal>.res-char{height:72%;max-width:25vw;object-fit:contain;transform:rotate(-5deg)}
+.rentCast{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;max-width:30vw;filter:drop-shadow(0 3px 0 #171429)}
+.rentCast canvas{height:calc(100% - 50px);max-width:28vw;object-fit:contain}
+.rentCast strong,.rentCast b{background:#201929;border-radius:6px;padding:4px 10px;color:var(--paper);font-size:clamp(12px,1.8vmin,19px);display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rentCast strong{border-left:8px solid var(--seat)}
+.rentCast b{background:var(--paper);color:var(--ink);transform:rotate(-3deg);font:clamp(15px,2.3vmin,26px)/1 var(--display)}
+.rentCheer b{background:#6ce2ac;transform:rotate(3deg)}
+.result .big{font-family:var(--display);letter-spacing:.02em;font-weight:normal;color:var(--accent);text-shadow:2px 4px var(--ink)}
+.result .mid{max-width:85%;font-size:clamp(14px,2.6vmin,25px);color:var(--paper)}
+#streetPeek{position:fixed;z-index:6;pointer-events:none;padding:8px 12px 9px 14px;border:2px solid var(--ink);border-radius:8px;background:var(--paper);box-shadow:inset 6px 0 var(--peek),0 3px var(--ink);font-size:12px;max-width:min(318px,45vw);overflow-wrap:anywhere}
+#streetPeek strong{display:block;font:20px/1.1 var(--display);margin-bottom:3px}
+#streetMeta{text-wrap:balance}
+/* A single row of live seats and a deed book accessible from each seat. */
+#heads .head{text-align:left;justify-content:flex-start;flex:0 1 auto;font-weight:inherit}
+#heads .head:not(.active):hover{background:#392e51}
+#heads .head.active:hover{background:#ffe895}
+#heads .balance{position:relative}
+#heads .balance b{font-variant-numeric:tabular-nums}
+#heads .deedStrip{position:absolute;bottom:-3px;left:26%;right:9%;display:flex;gap:2px;pointer-events:none}
+.deedStrip i{height:6px;border:1px solid var(--ink);border-radius:2px;width:18px}
+#heads .reacting{position:absolute;z-index:1;border-radius:40px;color:var(--ink);background:var(--paper);border:2px solid;left:0;top:calc(100% + 6px);padding:2px 6px;font:19px/1 var(--display);pointer-events:none}
+#heads .head:has(.difference) .reacting{display:none}
+#panel:has(#roomPanel:not(.hidden)) article{width:min(570px,96vw)}
+#players{max-height:42vh;scrollbar-width:thin}
+#players summary{cursor:pointer;display:block;padding-right:20px;position:relative}
+#players summary:after{content:'+';position:absolute;top:0;right:0;font:20px var(--display)}
+#players details[open] summary:after{content:'−'}
+.equity{padding:8px 0;font-size:14px;border-top:1px dashed #1918295c;margin-top:6px}
+.portfolio{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));font-size:12px;gap:6px}
+.portfolio button{display:grid;text-align:left;padding:8px 9px;justify-content:flex-start;border-radius:5px;border:2px solid var(--ink);box-shadow:0 2px var(--ink);border-top:7px solid var(--band);font-size:13px}
+.portfolio small{font-size:11px;color:#493951}
+#lotInfo em{font-weight:500;font-size:.95em;color:#654755}
+.tiers{display:flex;gap:3px;margin:9px 0}
+.tiers i{height:6px;flex:1;background:var(--band);border-radius:1px}
+.tiers i.current{outline:2px solid var(--ink);transform:scaleY(1.6)}
+.paperCash{position:fixed;opacity:0;left:0;top:0;z-index:8;background:#8bedb3;border:2px solid var(--ink);box-shadow:inset 0 0 0 2px #fff8dc,0 3px var(--ink);padding:2px 14px;font:17px/1 var(--display);pointer-events:none}
+.paperTitle{padding:7px 10px;background:var(--paper);border-top:10px solid;max-width:104px;border-radius:4px;text-align:center}
+#emotes{bottom:calc(var(--edge) + 174px);left:var(--edge);z-index:5}
+#reactButton{width:110px;gap:8px;box-shadow:0 3px var(--ink);height:34px}
+#reactButton svg{width:20px;height:20px}
+#reactions{position:absolute;left:0;bottom:40px;display:grid;grid-template-columns:repeat(2,1fr);gap:4px;background:var(--ink);border-radius:12px;padding:4px;pointer-events:auto}
+#reactions button{box-shadow:none;font-size:13px;gap:5px;min-width:85px;padding:8px 5px}
+#reactions b{font-size:20px;line-height:1.1}
+body:has(#inspect:not([hidden]),#panel:not(.hidden),#stage:not(.hidden)) #emotes{visibility:hidden}
+@container (max-width:109px){#heads .balance b{font-size:clamp(12px,15cqw,15px)}}
+/* Leave all four edges in play when the board fits on screen. */
+body.playing[data-wide]:has(#stage.hidden,#stage:empty):not(:has(#over:not(.hidden))) #sayBar{
+ top:calc(var(--edge) + var(--rail) + 54px);left:var(--edge);transform:none;
+ max-width:clamp(160px,calc((100vw - 87vh)/2 - 30px),310px);align-items:flex-start
+}
+body.playing[data-wide]:has(#inspect:not([hidden])) #sayBar{visibility:hidden}
+@media(max-height:560px){#reactions{left:113px;bottom:0}}

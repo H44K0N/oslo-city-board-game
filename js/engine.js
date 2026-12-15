@@ -10,6 +10,47 @@ const kr = (n) => n.toLocaleString('nb-NO').replace(/ /g, ' ') + ' kr';
 // Older saves and seats without a custom look use the original character.
 const cleanPlayerLook = look => globalThis.window?.OsloLooks?.clean(look) ?? null;
 
+// Read-only rules shared by the bank, desktop market, board and standings.
+// A mortgage locks a deed's rent and suspends that set's building rights.
+const Finance = {
+  full(s, pid, group) {
+    return !!pid && !!group && SQUARES.filter(q => q.group === group)
+      .every(q => s.props[q.idx]?.owner === pid && !s.props[q.idx].mortgaged);
+  },
+  rent(s, i) {
+    const pr = s.props[i], sq = SQUARES[i];
+    if (pr?.mortgaged || !sq?.baseRent) return 0;
+    const level = pr?.level || 0;
+    return sq.baseRent * BALANCE.rentMult[level] * (!level && Finance.full(s, pr?.owner, sq.group) ? 2 : 1);
+  },
+  upgrade(i) { return Math.round(SQUARES[i].price * BALANCE.upgradeCostFactor / 10) * 10; },
+  levelSale(i) { return Math.round(Finance.upgrade(i) * BALANCE.sellBackFactor); },
+  mortgage(i) { return Math.round(SQUARES[i].price * BALANCE.sellBackFactor); },
+  redeem(i) { return Math.round(Finance.mortgage(i) * 1.1); },
+  // Giving up title brings in more immediate cash than a reversible
+  // mortgage. Buildings always redeem at half of their construction cost.
+  sale(s, i) {
+    const pr = s.props[i];
+    if (!pr) return 0;
+    return Math.round(SQUARES[i].price * BALANCE.streetSaleFactor) + pr.level * Finance.levelSale(i)
+      - (pr.mortgaged ? Finance.redeem(i) : 0);
+  },
+  worth(s, p) {
+    if (p.bankrupt) return 0;
+    return Object.entries(s.props).reduce((value, [i, pr]) => pr.owner === p.id ?
+      value + SQUARES[i].price + pr.level * Finance.upgrade(i) - (pr.mortgaged ? Finance.redeem(i) : 0)
+      : value, p.money - (p.loan || 0));
+  },
+  advance: 1500, repayment: 1800,
+  tradePhases: ['roll', 'buy', 'build', 'auto'],
+};
+
+function matchStats(money) {
+  return { rentEarned: 0, rentPaid: 0, biggestBill: 0, biggestAt: null, dodges: 0, jail: 0,
+    comeback: 0, auctionWins: 0, overpaid: 0, trades: 0, emotes: 0, lowCash: money,
+    lowWorth: money, eliminated: 0 };
+}
+
 class Game {
   constructor({ onChange, onSay }) {
     this.onChange = onChange;   // () => void, host broadcasts state
@@ -18,10 +59,11 @@ class Game {
       phase: 'lobby', seq: 0, players: [], props: {}, turn: 0, turnPhase: 'roll',
       dice: [1, 1], rollSeq: 0, doubles: 0, challenge: null, card: null, log: [], travel: null,
       settings: { minutes: 45, startMoney: BALANCE.startMoney }, endsAt: null, winner: null,
+      auction: null, debt: null, bills: [], trades: [], bankruptcy: null,
       lastLand: {}, landing: null, decision: null, readyAt: 0, deadline: 0,
     };
     this.tipDeck = shuffle(TIPS.map((_, i) => i));
-    this.botTimer = null; this.clockTimer = null; this.timeLowSaid = false;
+    this.tradeTimer = null; this.botTimer = null; this.clockTimer = null; this.timeLowSaid = false;
   }
 
   // A host save includes the shuffled deck. Only s is sent to other players.
@@ -32,7 +74,8 @@ class Game {
   dispose() {
     clearTimeout(this.botTimer);
     clearTimeout(this.clockTimer);
-    this.botTimer = this.clockTimer = null;
+    clearTimeout(this.tradeTimer);
+    this.botTimer = this.clockTimer = this.tradeTimer = null;
     this.brain.cancel();
   }
 
@@ -44,18 +87,29 @@ class Game {
     }
     this.dispose();
     this.s = s;
+    s.bills ??= []; s.trades ??= [];
     if (Array.isArray(saved.tipDeck)) this.tipDeck = saved.tipDeck.slice();
     for (const p of s.players) {
       p.connected = p.bot || p.id === this.hostId;
+      p.loan ??= 0;
+      p.stats = { ...matchStats(p.money), ...p.stats };
       p.look = p.bot ? null : cleanPlayerLook(p.look);
     }
     const paused = Number.isFinite(saved.at) ? Math.max(0, Date.now() - saved.at) : 0;
     if (s.endsAt) s.endsAt += paused;
+    if (s.bankruptcy) s.bankruptcy.startedAt += paused;
+    if (s.auction) s.auction.limitAt += paused;
+    for (const t of s.trades) {
+      t.expiresAt += paused;
+      if (t.botAt) t.botAt += paused;
+    }
     if (s.deadline) {
       s.deadline += paused;
       s.readyAt += paused;
       // A snapshot can land in the middle of the walk. Resume at the square.
-      s.deadline -= Math.max(0, s.readyAt - Date.now());
+      const skipped = Math.max(0, s.readyAt - Date.now());
+      s.deadline -= skipped;
+      if (s.auction) s.auction.limitAt -= skipped;
       s.readyAt = Math.min(s.readyAt, Date.now());
     }
     // Position and payments already reflect the last landing. Don't replay them.
@@ -80,24 +134,27 @@ class Game {
         reason: p.jail ? 'jail' : sq.type };
       this.log(p.name + ' landed on ' + sq.name + '.');
     }
+    if (s.phase === 'playing') {
+      for (const p of this.alive()) {
+        const worth = this.netWorth(p), stats = p.stats ??= matchStats(p.money);
+        stats.lowCash = Math.min(p.money, stats.lowCash);
+        stats.lowWorth = Math.min(worth, stats.lowWorth);
+        stats.comeback = Math.max(stats.comeback, worth - stats.lowWorth);
+      }
+      s.trades = s.trades.filter(t => this._validTrade(t));
+    }
     this._syncClock();
     s.seq++;
     this.brain.landing(this);
     this.onChange();
     this._scheduleBot();
+    this._scheduleTrade();
   }
   owned(pid) { return Object.entries(this.s.props).filter(([, v]) => v.owner === pid).map(([k]) => +k); }
-  ownsGroup(pid, g) { return SQUARES.filter(q => q.group === g).every(q => this.s.props[q.idx] && this.s.props[q.idx].owner === pid); }
-  upgradeCost(idx) { return Math.round(SQUARES[idx].price * BALANCE.upgradeCostFactor / 10) * 10; }
-  rentFor(idx) {
-    const pr = this.s.props[idx]; const sq = SQUARES[idx];
-    let r = sq.baseRent * BALANCE.rentMult[pr.level];
-    if (pr.level === 0 && this.ownsGroup(pr.owner, sq.group)) r *= 2;
-    return r;
-  }
-  netWorth(p) {
-    return p.money + this.owned(p.id).reduce((a, i) => a + SQUARES[i].price + this.s.props[i].level * this.upgradeCost(i), 0);
-  }
+  ownsGroup(pid, g) { return Finance.full(this.s, pid, g); }
+  upgradeCost(idx) { return Finance.upgrade(idx); }
+  rentFor(idx) { return Finance.rent(this.s, idx); }
+  netWorth(p) { return Finance.worth(this.s, p); }
   canUpgrade(pid, idx) {
     const pr = this.s.props[idx];
     return pr && pr.owner === pid && pr.level < BALANCE.maxLevel && this.ownsGroup(pid, SQUARES[idx].group)
@@ -153,7 +210,7 @@ class Game {
   start(settings) {
     if (this.s.phase !== 'lobby' || this.s.players.length < 2) return;
     Object.assign(this.s.settings, settings || {});
-    this.s.players.forEach(p => { p.money = this.s.settings.startMoney; });
+    this.s.players.forEach(p => { p.money = this.s.settings.startMoney; p.loan = 0; p.stats = matchStats(p.money); });
     shuffle(this.s.players);
     this.s.phase = 'playing'; this.s.turn = 0; this.s.turnPhase = 'roll';
     this.s.endsAt = this.s.settings.minutes ? Date.now() + this.s.settings.minutes * 60000 : null;
@@ -166,20 +223,41 @@ class Game {
   act(pid, a) {
     const s = this.s;
     if (s.phase !== 'playing' || !a || typeof a !== 'object' || Array.isArray(a) ||
-        typeof pid !== 'string' || !this.P(pid) || Date.now() < s.readyAt) return;
+        typeof pid !== 'string' || !this.P(pid)) return;
     // A delayed timeout (e.g. the host's tab was suspended) cannot allow a late action.
     if (Date.now() >= s.deadline) return this._timeUp();
+    if (['offerTrade', 'acceptTrade', 'declineTrade', 'cancelTrade'].includes(a.type)) {
+      if (Finance.tradePhases.includes(s.decision)) this._trade(this.P(pid), a);
+      return;
+    }
+    if (Date.now() < s.readyAt) return;
+    if (a.type === 'forceEnd') return this._forceEnd(pid);
+    if (s.auction) {
+      if (a.type === 'bid' && a.id === s.auction.id) this._bid(this.P(pid), a.amount);
+      return;
+    }
+    if (s.bankruptcy) return;
+    if (s.debt && pid !== s.debt.pid) return;
     if (a.type === 'mgResult') {
       if (typeof a.id !== 'string' || typeof a.success !== 'boolean') return;
       return this._mgResult(pid, { id: a.id, success: a.success });
     }
-    if (a.type === 'forceEnd') return this._forceEnd(pid);
-    const p = this.cur;
-    if (!p || p.id !== pid || p.bankrupt) return;
+    const p = this.P(pid);
+    if (s.debt || (this.cur === p && ['roll', 'build'].includes(s.decision))) {
+      if (['mortgage', 'redeem', 'sellLevel', 'sellStreet'].includes(a.type))
+        return this._asset(p, a.type, a.idx);
+      if (s.debt) {
+        if (a.id !== s.debt.id) return;
+        if (a.type === 'loan' && !p.loan) { this._loan(p); this._resolveDebt(); }
+        if (a.type === 'bankrupt') this._autoCover(true);
+        return;
+      }
+    }
+    if (p !== this.cur || p.bankrupt) return;
     switch (a.type) {
       case 'roll': if (s.turnPhase === 'roll') this._roll(p); break;
       case 'buy': if (s.turnPhase === 'action' && s.offer === p.pos) this._buy(p); break;
-      case 'skip': if (s.turnPhase === 'action' && s.offer != null) { this.brain.line('skipBuy', { p: p.name, s: SQUARES[s.offer].name }); s.offer = null; this.commit(); } break;
+      case 'skip': if (s.decision === 'buy') this._pass(); break;
       case 'upgrade': if ((s.decision === 'build' || s.decision === 'roll') && Number.isInteger(a.idx) &&
         SQUARES[a.idx]?.type === 'street' && this.canUpgrade(p.id, a.idx)) this._upgrade(p, a.idx); break;
       case 'payJail': if (s.turnPhase === 'roll' && p.jail && p.money >= BALANCE.jailFine) { p.money -= BALANCE.jailFine; p.jail = 0; this.log(p.name + ' paid bail.'); this.brain.line('jailOut', { p: p.name }); this.commit(); } break;
@@ -197,7 +275,7 @@ class Game {
   _step(p, to, kind) {
     const t = this.s.travel;
     const steps = ((kind === 'back' ? p.pos - to : to - p.pos) + SQUARES.length) % SQUARES.length;
-    const ms = kind === 'jump' ? 800 : 300 * steps;
+    const ms = kind === 'jump' ? 1150 : 390 * steps;
     if (ms > 0) {
       t.legs.push({ to, kind, ms });
       t.duration += ms;
@@ -214,12 +292,21 @@ class Game {
     s.dice = d; s.rollSeq++; s.card = null; s.offer = null; s.challenge = null;
     s.travel = {
       seq: s.rollSeq, id: p.id, from: p.pos, legs: [], startedAt: Date.now(),
-      duration: 850 + 250, // Dice first, then each leg, then the arrival shot.
+      duration: ROLL_MS + 500, // Dice first, then each leg, then the arrival shot.
     };
     const sum = d[0] + d[1];
     if (p.jail) {
       if (dbl) { p.jail = 0; this.log(p.name + ' rolled doubles and walked out of the drunk tank.'); this.brain.line('jailOut', { p: p.name }); s.doubles = 0; s.noExtra = true; }
-      else if (p.jail >= 3) { this._charge(p, BALANCE.jailFine, null); p.jail = 0; this.log(p.name + ' served the time and paid ' + kr(BALANCE.jailFine) + '.'); s.noExtra = true; if (p.bankrupt) return this._after(); }
+      else if (p.jail >= 3) {
+        s.noExtra = true;
+        this._charge(p, BALANCE.jailFine, null, 'Drunk tank bail');
+        if (s.debt) {
+          // The original roll must still move this player once bail clears.
+          s.bailSteps = sum;
+          return this._after();
+        }
+        p.jail = 0;
+      }
       else { p.jail++; this.log(p.name + ' stays in the drunk tank.'); s.turnPhase = 'action'; s.noExtra = true; return this.commit(); }
     } else {
       s.noExtra = !dbl;
@@ -235,7 +322,14 @@ class Game {
   _moveBy(p, steps, kind = 'walk') {
     const from = p.pos;
     const to = (from + steps + SQUARES.length) % SQUARES.length;
-    if (steps > 0 && to < from) { p.money += BALANCE.passStart; this.log(p.name + ' passed Oslo S: +' + kr(BALANCE.passStart)); if (Math.random() < 0.4) this.brain.line('passStart', { p: p.name }, 0); }
+    if (steps > 0 && to < from) {
+      const income = BALANCE.passStart - (p.loan || 0);
+      this.s.travel.income = (this.s.travel.income || 0) + income;
+      p.money += income;
+      this.log(p.name + ' passed Oslo S: +' + kr(income) + (p.loan ? ' after loan repayment.' : '.'));
+      p.loan = 0;
+      if (Math.random() < 0.4) this.brain.line('passStart', { p: p.name, a: income }, 0);
+    }
     this._step(p, to, kind);
     this._land(p);
   }
@@ -249,11 +343,14 @@ class Game {
     switch (sq.type) {
       case 'street': {
         const pr = s.props[p.pos];
-        if (!pr && p.money >= sq.price) s.offer = p.pos;
-        if (pr && pr.owner !== p.id) return this._startChallenge(p, this.P(pr.owner), p.pos);
+        if (!pr) {
+          if (p.money >= sq.price) s.offer = p.pos;
+          else this._openAuction(p.pos);
+        }
+        if (pr && !pr.mortgaged && pr.owner !== p.id) return this._startChallenge(p, this.P(pr.owner), p.pos);
         break;
       }
-      case 'tax': this._charge(p, sq.amount, null); this.log(p.name + ' paid ' + kr(sq.amount) + ' at ' + sq.name + '.'); break;
+      case 'tax': this._charge(p, sq.amount, null, sq.name); break;
       case 'gotojail': this._toJail(p); break;
       case 'tip': this._drawTip(p); return;
       case 'booze': this._applyCard(p, BOOZE[rnd(BOOZE.length)], 'booze'); return;
@@ -262,7 +359,7 @@ class Game {
   }
 
   _toJail(p) {
-    this._step(p, JAIL_IDX, 'jump'); p.jail = 1; this.s.doubles = 0; this.s.noExtra = true;
+    this._step(p, JAIL_IDX, 'jump'); p.jail = 1; p.stats.jail++; this.s.doubles = 0; this.s.noExtra = true;
     this.log(p.name + ' was thrown in the drunk tank.');
   }
 
@@ -276,13 +373,15 @@ class Game {
     s.card = { kind, text: c.text, seq: s.rollSeq };
     this.log((kind === 'tip' ? 'Tip: ' : 'Liquor store: ') + c.text);
     const others = this.alive().filter(o => o.id !== p.id);
+    const reason = kind === 'tip' ? 'Anonymous Tip' : 'Liquor Store';
     switch (c.kind) {
       case 'gain': p.money += c.amount; break;
-      case 'pay': this._charge(p, c.amount, null); break;
-      case 'payPct': this._charge(p, Math.round(p.money * c.pct / 100 / 10) * 10, null); break;
-      case 'payEach': others.forEach(o => { if (!p.bankrupt) this._charge(p, c.amount, o); }); break;
-      case 'collectEach': others.forEach(o => this._charge(o, c.amount, p)); break;
-      case 'perLevel': this._charge(p, c.amount * this.owned(p.id).reduce((a, i) => a + s.props[i].level, 0), null); break;
+      case 'pay': this._charge(p, c.amount, null, reason); break;
+      case 'payPct': this._charge(p, Math.round(p.money * c.pct / 100 / 10) * 10, null, reason); break;
+      case 'payEach':
+        this._charge(p, c.amount * others.length, null, 'Round for ' + others.length + ' players', others.map(o => o.id)); break;
+      case 'collectEach': others.forEach(o => this._charge(o, c.amount, p, reason)); break;
+      case 'perLevel': this._charge(p, c.amount * this.owned(p.id).reduce((a, i) => a + s.props[i].level, 0), null, reason); break;
       case 'jail': this._toJail(p); break;
       case 'jailCard': p.jailCards++; break;
       case 'moveTo': return this._moveTo(p, c.to);
@@ -333,58 +432,324 @@ class Game {
     c.result = a.success ? 'win' : 'fail';
     c.paid = 0;
     if (a.success) {
-      p.winStreak++; p.failStreak = 0;
+      p.winStreak++; p.stats.dodges++; p.failStreak = 0;
       this.log(p.name + ' beat the challenge on ' + sq.name + ' and paid nothing!');
       if (p.winStreak >= 2) this.brain.line('mgWinStreak', { p: p.name, n: p.winStreak }, 2);
       else this.brain.line('mgWin', { p: p.name, o: o.name }, 2);
     } else {
       p.failStreak++; p.winStreak = 0;
-      const paid = this._charge(p, c.rent, o);
-      c.paid = paid;
-      this.log(p.name + ' failed' + (a.timeout ? ' (timed out)' : '') + ' and paid ' + kr(paid) + ' to ' + o.name + '.');
-      if (p.failStreak >= 3) this.brain.line('mgFailStreak', { p: p.name, n: p.failStreak }, 2);
-      else if (paid >= 3000) this.brain.line('payBig', { p: p.name, o: o.name, a: paid }, 2);
-      else this.brain.line('mgFail', { p: p.name, o: o.name, a: paid }, 2);
+      this.log(p.name + ' failed the challenge on ' + sq.name + (a.timeout ? ' (timed out).' : '.'));
+      this._charge(p, c.rent, o, 'Rent on ' + sq.name, null, c.id);
+      if (s.debt) c.due = c.rent;
+      else if (p.failStreak >= 3) this.brain.line('mgFailStreak', { p: p.name, n: p.failStreak }, 2);
+      else if (c.paid >= 3000) this.brain.line('payBig', { p: p.name, o: o.name, a: c.paid }, 2);
+      else this.brain.line('mgFail', { p: p.name, o: o.name, a: c.paid }, 2);
     }
     s.turnPhase = 'action';
     this._checkLeader();
     this._after();
   }
 
-  // ---------- money ----------
-  // Charges p. If p can't pay, auto-sells upgrades then streets; else bankrupt. Returns amount actually paid.
-  _charge(p, amount, to) {
-    if (amount <= 0) return 0;
-    p.money -= amount;
-    if (p.money < 0) this._liquidate(p);
-    let paid = amount;
-    if (p.money < 0) { paid = amount + p.money; this._bankrupt(p); }
-    if (to) to.money += paid;
-    if (!p.bankrupt && p.money < 1500 && p.money + paid >= 1500) this.brain.line('broke', { p: p.name, a: p.money }, 1);
+  // ---------- peer offers ----------
+  // Revalidate both sides against current balances and the exact deeds offered.
+  // A title change, new building or mortgage cancels any affected offer.
+  _validTrade(t) {
+    const from = this.P(t.from), to = this.P(t.to);
+    if (!from || !to || from === to || from.bankrupt || to.bankrupt || t.expiresAt <= Date.now()) return false;
+    const valid = (p, deeds, cash) => Number.isSafeInteger(cash) && cash >= 0 && cash <= p.money &&
+      new Set(deeds).size === deeds.length && deeds.every(i => {
+        const pr = this.s.props[i];
+        return Number.isInteger(i) && pr?.owner === p.id && !pr.mortgaged && t.levels[i] === pr.level;
+      });
+    return t.give.length + t.take.length > 0 && !(t.giveCash && t.takeCash) &&
+      valid(from, t.give, t.giveCash) && valid(to, t.take, t.takeCash);
+  }
+
+  _trade(p, a) {
+    const s = this.s;
+    if (p.bankrupt) return;
+    if (a.type === 'offerTrade') {
+      const to = this.P(a.to);
+      if (!to || !Array.isArray(a.give) || !Array.isArray(a.take) ||
+          a.give.length + a.take.length > SQUARES.length ||
+          ![...a.give, ...a.take].every(Number.isInteger)) return;
+      const prior = s.trades.find(t => t.expiresAt > Date.now() && (
+        (t.to === p.id && t.from === to.id) || (t.to === to.id && t.from === p.id)));
+      if (prior ? (prior.id !== a.counter || prior.to !== p.id) : a.counter != null) return;
+      const levels = {};
+      for (const i of [...a.give, ...a.take]) levels[i] = s.props[i]?.level;
+      const t = { id: 't' + s.seq, from: p.id, to: to.id, levels,
+        give: a.give.slice(), take: a.take.slice(), giveCash: a.giveCash ?? 0, takeCash: a.takeCash ?? 0,
+        expiresAt: Date.now() + 60000, botAt: to.bot ? Date.now() + 1700 : 0 };
+      if (!this._validTrade(t)) return;
+      if (prior) s.trades.splice(s.trades.indexOf(prior), 1);
+      s.trades.push(t);
+      this.log(p.name + (prior ? ' sent a counteroffer to ' : ' offered a trade to ') + to.name + '.');
+    } else {
+      const t = s.trades.find(t => t.id === a.id);
+      if (!t || (a.type === 'cancelTrade' ? t.from : t.to) !== p.id) return;
+      if (a.type === 'acceptTrade') {
+        if (!this._validTrade(t)) return;
+        const from = this.P(t.from);
+        p.money += t.giveCash - t.takeCash;
+        from.money += t.takeCash - t.giveCash;
+        for (const i of t.give) s.props[i].owner = p.id;
+        for (const i of t.take) s.props[i].owner = from.id;
+        p.stats.trades++; from.stats.trades++;
+        const summary = (deeds, cash) => [...deeds.map(i => SQUARES[i].name),
+          ...(cash ? [kr(cash)] : [])].join(' + ') || 'a favor';
+        this.log(from.name + ' traded ' + summary(t.give, t.giveCash) + ' to ' +
+          p.name + ' for ' + summary(t.take, t.takeCash) + '.');
+        this.brain.line('trade', { p: p.name, o: from.name }, 2);
+        this._checkLeader();
+      } else this.log(p.name + (a.type === 'cancelTrade' ? ' withdrew the offer.' : ' declined the offer.'));
+      s.trades.splice(s.trades.indexOf(t), 1);
+    }
+    this.commit();
+  }
+
+  _scheduleTrade() {
+    clearTimeout(this.tradeTimer);
+    const s = this.s;
+    if (!s.trades.length || s.phase !== 'playing') return;
+    const allowed = Finance.tradePhases.includes(s.decision);
+    const due = Math.min(...s.trades.map(t => allowed && t.botAt ? Math.min(t.expiresAt, t.botAt) : t.expiresAt));
+    const timer = this.tradeTimer = setTimeout(() => {
+      if (timer !== this.tradeTimer || this.s !== s) return;
+      if (Date.now() >= s.deadline) return this._timeUp();
+      const t = s.trades.find(t => allowed && t.botAt && t.botAt <= Date.now() && this._validTrade(t));
+      if (!t) return this.commit();
+      const bot = this.P(t.to);
+      const value = (deeds, cash) => deeds.reduce((sum, i) => {
+        const sq = SQUARES[i];
+        const addsPair = this.owned(bot.id).some(j => j !== i && SQUARES[j].group === sq.group && !t.take.includes(j));
+        return sum + sq.price * (addsPair || this.ownsGroup(bot.id, sq.group) ? 1.3 : 1) +
+          s.props[i].level * Finance.upgrade(i);
+      }, cash);
+      const missing = Math.round(value(t.take, t.takeCash) - value(t.give, t.giveCash));
+      if (missing <= 0 && bot.money >= t.takeCash)
+        return this._trade(bot, { type: 'acceptTrade', id: t.id });
+      const ask = missing + t.giveCash - t.takeCash;
+      if (missing <= 1500 && ask <= this.P(t.from).money)
+        return this._trade(bot, { type: 'offerTrade', to: t.from, counter: t.id,
+          give: t.take, take: t.give, giveCash: Math.max(0, -ask), takeCash: Math.max(0, ask) });
+      this._trade(bot, { type: 'declineTrade', id: t.id });
+    }, Math.max(0, due - Date.now()));
+  }
+
+  // ---------- open bidding ----------
+  _pass() {
+    this._openAuction(this.s.offer);
+    this.commit();
+  }
+
+  _openAuction(idx) {
+    const s = this.s;
+    s.offer = null;
+    s.auction = { id: 'a' + s.seq, idx, bid: 0, leader: null, min: 100,
+      limitAt: Date.now() + this._travelLeft() + 36000 };
+    this.log(this.cur.name + (this.cur.money < SQUARES[idx].price ? ' is short of cash. ' : ' passed. ') +
+      SQUARES[idx].name + ' goes to auction.');
+    this.brain.line('auction', { p: this.cur.name, s: SQUARES[idx].name }, 2);
+  }
+
+  _bid(p, amount) {
+    const s = this.s, a = s.auction;
+    if (p.bankrupt || p.id === a.leader || !Number.isSafeInteger(amount) ||
+        amount < a.min || amount > p.money) return;
+    a.bid = amount; a.min = amount + 100; a.leader = p.id;
+    if (s.deadline - Date.now() < 3000) s.deadline = Math.min(s.deadline + 3000, a.limitAt);
+    this.log(p.name + ' bid ' + kr(amount) + ' for ' + SQUARES[a.idx].name + '.');
+    this.brain.line('auctionBid', { p: p.name, s: SQUARES[a.idx].name, a: amount });
+    this.commit();
+  }
+
+  _closeAuction() {
+    const s = this.s, a = s.auction, sq = SQUARES[a.idx], p = this.P(a.leader);
+    s.auction = null;
+    if (p && !p.bankrupt && p.money >= a.bid && !s.props[a.idx]) {
+      p.money -= a.bid;
+      p.stats.auctionWins++;
+      p.stats.overpaid = Math.max(p.stats.overpaid, a.bid - sq.price);
+      s.props[a.idx] = { owner: p.id, level: 0 };
+      this.log(p.name + ' won ' + sq.name + ' for ' + kr(a.bid) + '.');
+      this.brain.line('auctionWon', { p: p.name, s: sq.name, a: a.bid }, 2);
+      this._checkLeader();
+    } else {
+      this.log(sq.name + ' received no bids.');
+      this.brain.line('auctionFailed', { s: sq.name });
+    }
+    this.commit();
+  }
+
+  _botBid() {
+    const s = this.s, a = s.auction;
+    if (!a) return;
+    if (Date.now() >= s.deadline) return this._timeUp();
+    const sq = SQUARES[a.idx];
+    for (const p of shuffle(this.alive().filter(p => p.bot && a.leader !== p.id))) {
+      const pair = this.owned(p.id).some(i => SQUARES[i].group === sq.group);
+      const cap = Math.min(p.money - 1000, sq.price * (pair ? 1.3 : .9));
+      if (cap >= a.min) return this._bid(p, Math.min(Math.floor(cap),
+        Math.max(a.min, Math.round((a.bid + (cap - a.bid) * .55) / 100) * 100)));
+    }
+  }
+
+  // ---------- bills, bank and insolvency ----------
+  // Keep balances unmodified until a whole bill can settle. A collect-each
+  // card can create several independent debtors, even outside their own turn.
+  _charge(p, amount, to, reason = 'Payment', recipients = null, challengeId = null) {
+    if (amount <= 0 || p.bankrupt) return;
+    const s = this.s;
+    const bill = { id: 'd' + s.seq + '-' + p.id, pid: p.id, amount, reason, to: to?.id || null,
+      recipients, challengeId, idx: this.cur.pos };
+    if (p.money >= amount) this._pay(bill);
+    else if (s.debt) s.bills.push(bill);
+    else this._presentDebt(bill);
+  }
+
+  _presentDebt(bill) {
+    const s = this.s, p = this.P(bill.pid);
+    s.debt = bill;
+    this.log(p.name + ' needs ' + kr(bill.amount - p.money) + ' for ' + bill.reason + '.');
+    this.brain.line('debt', { p: p.name, o: this.P(bill.to)?.name || (bill.recipients ? 'everyone' : 'the bank'),
+      a: bill.amount - p.money, s: SQUARES[bill.idx].name }, 2);
+  }
+
+  _pay(bill) {
+    const s = this.s, p = this.P(bill.pid), creditor = this.P(bill.to);
+    const paid = Math.min(bill.amount, p.money);
+    p.money -= paid;
+    if (creditor) creditor.money += paid;
+    if (bill.recipients) {
+      // Divide an insolvent player's proceeds evenly. No money is invented.
+      const each = Math.floor(paid / bill.recipients.length), extra = paid % bill.recipients.length;
+      bill.recipients.forEach((id, i) => { this.P(id).money += each + Number(i < extra); });
+    }
+    if (bill.challengeId && s.challenge?.id === bill.challengeId) {
+      s.challenge.paid = paid; s.challenge.due = 0;
+      p.stats.rentPaid += paid; creditor.stats.rentEarned += paid;
+    }
+    if (paid > p.stats.biggestBill) {
+      p.stats.biggestBill = paid;
+      p.stats.biggestAt = bill.idx;
+    }
+    this.log(p.name + ' paid ' + kr(paid) + (creditor ? ' to ' + creditor.name : '') + ' · ' + bill.reason + '.');
+    if (paid === bill.amount && p.money < 1500 && p.money + paid >= 1500)
+      this.brain.line('broke', { p: p.name, a: p.money }, 1);
     return paid;
   }
-  _liquidate(p) {
-    const mine = () => this.owned(p.id);
-    let sold = false;
-    while (p.money < 0) {
-      const up = mine().filter(i => this.s.props[i].level > 0).sort((a, b) => this.s.props[b].level - this.s.props[a].level)[0];
-      if (up === undefined) break;
-      this.s.props[up].level--; p.money += Math.round(this.upgradeCost(up) * BALANCE.sellBackFactor); sold = true;
-    }
-    while (p.money < 0) {
-      const st = mine().sort((a, b) => SQUARES[a].price - SQUARES[b].price)[0];
-      if (st === undefined) break;
-      delete this.s.props[st]; p.money += Math.round(SQUARES[st].price * BALANCE.sellBackFactor); sold = true;
-      this.log(p.name + ' sold ' + SQUARES[st].name + ' to the bank.');
-    }
-    if (sold && p.money >= 0) this.brain.line('sellOff', { p: p.name });
+
+  _asset(p, type, i) {
+    const s = this.s, pr = s.props[i];
+    if (p.bankrupt || !Number.isInteger(i) || !pr || pr.owner !== p.id) return;
+    const sq = SQUARES[i];
+    let amount, label;
+    if (type === 'redeem') {
+      if (s.debt || !pr.mortgaged || p.money < Finance.redeem(i)) return;
+      amount = -Finance.redeem(i); label = 'redeemed ';
+      pr.mortgaged = false;
+    } else if (pr.mortgaged && type !== 'sellStreet') return;
+    else if (type === 'mortgage' && !pr.level) {
+      amount = Finance.mortgage(i); label = 'mortgaged ';
+      pr.mortgaged = true;
+    } else if (type === 'sellLevel' && pr.level > 0) {
+      amount = Finance.levelSale(i); label = 'sold a building on ';
+      pr.level--;
+    } else if (type === 'sellStreet') {
+      amount = Finance.sale(s, i); label = 'sold ';
+      delete s.props[i];
+    } else return;
+    p.money += amount;
+    this.log(p.name + ' ' + label + sq.name + ' for ' + kr(Math.abs(amount)) + '.');
+    if (type === 'mortgage' || type === 'redeem') this.brain.line(type, { p: p.name, s: sq.name, a: Math.abs(amount) });
+    if (s.debt) this._resolveDebt();
+    else this.commit();
   }
-  _bankrupt(p) {
-    p.bankrupt = true; p.money = 0; p.jail = 0;
-    this.owned(p.id).forEach(i => delete this.s.props[i]);
-    this.log(p.name + ' went BANKRUPT.');
-    this.brain.line('bankrupt', { p: p.name }, 3);
+
+  _loan(p) {
+    p.money += Finance.advance;
+    p.loan = Finance.repayment;
+    this.log(p.name + ' borrowed ' + kr(Finance.advance) + '. ' + kr(p.loan) + ' due next time past Oslo S.');
+    this.brain.line('loan', { p: p.name, a: Finance.advance });
   }
+
+  // Only the timeout, a bot or an explicit concession chooses assets for a
+  // player. Preserve title where possible, starting with smaller buildings.
+  _autoCover(concede = false) {
+    const s = this.s, p = this.P(s.debt.pid), due = s.debt.amount;
+    const owned = this.owned(p.id)
+      .sort((a, b) => SQUARES[a].price - SQUARES[b].price);
+    if (!concede && p.bot && !p.loan && p.money + Finance.advance >= due) this._loan(p);
+    for (const i of owned) {
+      while (p.money < due && s.props[i].level > 0) {
+        p.money += Finance.levelSale(i);
+        s.props[i].level--;
+        this.log(p.name + ' sold a building on ' + SQUARES[i].name + '.');
+      }
+    }
+    const advance = i => s.props[i].mortgaged ? 0 : Finance.mortgage(i);
+    let mortgageBudget = p.money + owned.reduce((total, i) => total + advance(i), 0);
+    for (const i of owned) {
+      if (p.money >= due) break;
+      if (concede || mortgageBudget < due) {
+        const proceeds = Finance.sale(s, i);
+        mortgageBudget += proceeds - advance(i);
+        delete s.props[i];
+        p.money += proceeds;
+        this.log(p.name + ' sold ' + SQUARES[i].name + ' for ' + kr(proceeds) + '.');
+      } else if (!s.props[i].mortgaged) {
+        s.props[i].mortgaged = true;
+        p.money += Finance.mortgage(i);
+        this.log(p.name + ' mortgaged ' + SQUARES[i].name + '.');
+      }
+    }
+    if (!concede && p.bot && !p.loan && p.money < due && p.money + Finance.advance >= due) this._loan(p);
+    this._resolveDebt(concede || p.money < due);
+  }
+
+  _resolveDebt(bankrupt = false) {
+    const s = this.s, bill = s.debt, p = this.P(bill.pid);
+    if (!bankrupt && p.money < bill.amount) return this.commit();
+    const paid = this._pay(bill);
+    s.debt = null;
+    if (bankrupt) {
+      p.bankrupt = true; p.money = p.jail = p.loan = 0;
+      p.stats.eliminated = s.players.length - this.alive().length;
+      this.owned(p.id).forEach(i => delete s.props[i]);
+      s.bailSteps = 0;
+      s.bankruptcy = { id: 'b' + s.seq, pid: p.id, variant: rnd(3), startedAt: Date.now(),
+        amount: bill.amount, short: bill.amount - paid, reason: bill.reason, to: bill.to, idx: bill.idx };
+      this.log(p.name + ' went BANKRUPT.');
+      this.brain.line('bankrupt', { p: p.name, a: bill.amount,
+        o: this.P(bill.to)?.name || (bill.recipients ? 'everyone' : 'the bank') }, 3);
+      return this.commit();
+    }
+    this.brain.line('sellOff', { p: p.name });
+    if (s.bailSteps) {
+      const steps = s.bailSteps;
+      // Landing on a second bill must start a new clock after the walk.
+      s.bailSteps = 0; s.decision = null; p.jail = 0;
+      this.beforeRoll = p.money;
+      s.landing = null;
+      s.travel = { seq: ++s.rollSeq, id: p.id, from: p.pos, legs: [],
+        startedAt: Date.now() - ROLL_MS, duration: ROLL_MS + 500 };
+      return this._moveBy(p, steps);
+    }
+    this._nextBill();
+  }
+
+  _nextBill() {
+    const s = this.s;
+    s.bankruptcy = null;
+    if (s.bills.length) {
+      s.decision = null; // next debtor gets a fresh personal clock
+      this._presentDebt(s.bills.shift());
+    }
+    this._checkLeader();
+    this.commit();
+  }
+
   _checkLeader() {
     const a = this.alive(); if (a.length < 2) return;
     const top = a.reduce((m, p) => (this.netWorth(p) > this.netWorth(m) ? p : m));
@@ -415,15 +780,17 @@ class Game {
     // Host-only escape hatch for an AFK / disconnected player.
     if (pid !== this.hostId) return;
     const s = this.s;
-    if (s.decision === 'auto') return;
+    if (['auction', 'debt', 'bankruptcy', 'auto'].includes(s.decision)) return;
+    if (s.decision === 'buy') return this._pass();
     if (s.turnPhase === 'challenge' && s.challenge) return this._mgResult(s.challenge.victim, { type: 'mgResult', id: s.challenge.id, success: false, timeout: true });
     s.noExtra = true; s.turnPhase = 'action'; this._endTurn();
   }
   _gameOver() {
     const s = this.s;
     this.dispose();
-    s.phase = 'over'; s.challenge = null; s.offer = null; s.card = null;
-    const ranked = s.players.slice().sort((a, b) => (a.bankrupt - b.bankrupt) || (this.netWorth(b) - this.netWorth(a)));
+    s.phase = 'over'; s.trades = []; s.challenge = null; s.offer = null; s.card = null;
+    const ranked = s.players.slice().sort((a, b) => (a.bankrupt - b.bankrupt) || (this.netWorth(b) - this.netWorth(a)) ||
+      (b.stats.eliminated - a.stats.eliminated));
     s.ranking = ranked.map(p => ({ id: p.id, name: p.name, worth: p.bankrupt ? 0 : this.netWorth(p) }));
     s.winner = ranked[0].id;
     this.log('GAME OVER. ' + ranked[0].name + ' wins.');
@@ -445,19 +812,22 @@ class Game {
     const p = this.cur;
     let next = s.turnPhase;
     if (next === 'action') {
-      if (s.offer != null && p.money < SQUARES[s.offer].price) s.offer = null;
+      if (s.offer != null && p.money < SQUARES[s.offer].price) this._openAuction(s.offer);
       const canBuild = !p.bankrupt && this.alive().length > 1 && this.owned(p.id).some(i => this.canUpgrade(p.id, i));
-      next = s.offer != null ? 'buy' : canBuild ? 'build' : 'auto';
+      next = s.bankruptcy ? 'bankruptcy' : s.debt ? 'debt' : s.auction ? 'auction' :
+        s.offer != null ? 'buy' : canBuild ? 'build' : 'auto';
     }
     if (s.decision !== next || !s.deadline) {
       const previous = s.decision;
       const travel = this._travelLeft();
       const result = !!s.challenge?.result && previous === 'challenge';
       const resolved = previous === 'buy' || previous === 'build';
-      const hold = result ? 2500 : resolved ? 1600 : s.card ? 4200 : 2600;
-      const durations = { roll: 25000, buy: 20000, build: 15000, challenge: BALANCE.challengeTimeoutMs, auto: hold };
+      const hold = previous === 'bankruptcy' ? 450 : previous === 'debt' || previous === 'auction' ? 2300 :
+        result ? 2500 : resolved ? 1600 : s.card ? 4200 : 2600;
+      const durations = { roll: 25000, buy: 20000, build: 15000, challenge: BALANCE.challengeTimeoutMs, auction: 12000,
+        debt: 40000, bankruptcy: 11000, auto: hold };
       s.decision = next;
-      s.readyAt = Date.now() + travel + (result && next === 'build' ? 2200 : 0);
+      s.readyAt = Date.now() + travel + (result && next === 'build' ? 2200 : result && next === 'debt' ? 1600 : 0);
       s.deadline = s.readyAt + durations[next];
     }
     const timer = this.clockTimer = setTimeout(() => {
@@ -478,7 +848,10 @@ class Game {
         return this._mgResult(s.challenge.victim, { id: s.challenge.id, success: false, timeout: true });
       case 'buy':
         this.log(this.cur.name + ' ran out of time to buy ' + SQUARES[s.offer].name + '.');
-        return this._endTurn();
+        return this._pass();
+      case 'auction': return this._closeAuction();
+      case 'debt': return this._autoCover();
+      case 'bankruptcy': return this._nextBill();
       case 'build':
       case 'auto':
         return this._endTurn();
@@ -490,6 +863,16 @@ class Game {
     clearTimeout(this.botTimer);
     this.botTimer = null;
     const s = this.s; if (s.phase !== 'playing' || s.decision === 'auto') return;
+    if (s.bankruptcy) return;
+    if (s.auction || s.debt) {
+      if (s.debt && !this.P(s.debt.pid).bot) return;
+      const timer = this.botTimer = setTimeout(() => {
+        if (this.botTimer !== timer) return;
+        if (s.debt) this._autoCover();
+        else this._botBid();
+      }, Math.max(0, s.readyAt - Date.now()) + 1150 + rnd(650));
+      return;
+    }
     if (s.turnPhase === 'challenge' && s.challenge && !s.challenge.result) {
       const v = this.P(s.challenge.victim);
       if (v.bot) {
