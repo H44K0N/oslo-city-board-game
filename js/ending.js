@@ -171,7 +171,7 @@ const Ending = (() => {
             const a=PI*.035+i*.262;
             oval(111*cos(a),-10-119*sin(a),32,33,paper)
           }
-          at(-114,-134,0,2.27,()=>drawDag(g,t,u<.55));
+          at(-114,-134,0,2.27,()=>drawDag(g,t,u<.55,2));
           for(const d of [-1,1])for(let i=0;i<4;i++)oval(d*105,-71+i*32,19,20,paper,3)
         });
         path([401,281,1038,278,1038,536,393,536],'#713c31',8);
@@ -516,7 +516,7 @@ const Ending = (() => {
       list.append(row)
     });
     const dag=one('.afterword canvas').getContext('2d');
-    dag.scale(1.66,1.66);drawDag(dag,1,true);
+    dag.scale(1.66,1.66);drawDag(dag,1,true,2);
     const quote=one('.afterword p'),grid=one('.trophyGrid');
     let index=-1,rotation,talkFrame;
     function show(i,user){
@@ -532,7 +532,7 @@ const Ending = (() => {
           const speaking=now<until&&App.mouth?.talking;
           if(now-last>=66||!speaking){
             dag.clearRect(0,0,100,100);
-            drawDag(dag,now/1000,!!speaking);last=now
+            drawDag(dag,now/1000,!!speaking,2);last=now
           }
           if(now<until&&App.mouth?.busy)talkFrame=requestAnimationFrame(talk)
         }

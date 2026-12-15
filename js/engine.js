@@ -94,7 +94,7 @@ function matchStats(money) {
 class Game {
   constructor({ onChange, onSay }) {
     this.onChange = onChange;   // () => void, host broadcasts state
-    this.brain = new NarratorBrain((text, prio) => onSay(text, prio));
+    this.brain = new NarratorBrain(onSay);
     this.s = {
       phase: 'lobby', seq: 0, players: [], props: {}, turn: 0, turnPhase: 'roll',
       dice: [1, 1], rollSeq: 0, doubles: 0, challenge: null, card: null, log: [], travel: null,
@@ -110,6 +110,7 @@ class Game {
   // A host save includes the shuffled deck. Only s is sent to other players.
   snapshot() {
     return { s: JSON.parse(JSON.stringify(this.s)), tipDeck: this.tipDeck.slice(), boozeDeck: this.boozeDeck.slice(),
+      dagSpecials: Array.from(this.brain.specials || []),
       at: Date.now(), responseScale: RESPONSE_SCALE };
   }
 
@@ -129,6 +130,7 @@ class Game {
     }
     this.dispose();
     this.s = s;
+    this.brain.specials = new Set(Array.isArray(saved.dagSpecials) ? saved.dagSpecials : []);
     s.bills ??= []; s.trades ??= [];
     if (Array.isArray(saved.tipDeck)) this.tipDeck = saved.tipDeck.filter(i => Number.isInteger(i) && TIPS[i]);
     if (Array.isArray(saved.boozeDeck)) this.boozeDeck = saved.boozeDeck.filter(i => Number.isInteger(i) && BOOZE[i]);
@@ -320,7 +322,7 @@ class Game {
     switch (a.type) {
       case 'roll': if (s.turnPhase === 'roll') this._roll(p); break;
       case 'buy': if (s.turnPhase === 'action' && s.offer === p.pos) this._buy(p); break;
-      case 'skip': if (s.decision === 'buy') this._pass(); break;
+      case 'skip': if (s.decision === 'buy') this._pass(p.id); break;
       case 'payJail': if (s.turnPhase === 'roll' && p.jail && p.money >= BALANCE.jailFine) { p.money -= BALANCE.jailFine; p.jail = 0; this.log(p.name + ' paid bail.'); this.brain.line('jailOut', { p: p.name }); this.commit(); } break;
       case 'jailCard': if (s.turnPhase === 'roll' && p.jail && p.jailCards) { p.jailCards--; p.jail = 0; this.log(p.name + ' called their cop cousin.'); this.brain.line('jailOut', { p: p.name }); this.commit(); } break;
       case 'end': if (s.decision === 'build') this._endTurn(); break;
@@ -641,15 +643,15 @@ class Game {
   }
 
   // ---------- open bidding ----------
-  _pass() {
-    this._openAuction(this.s.offer);
+  _pass(passedBy = null) {
+    this._openAuction(this.s.offer, passedBy);
     this.commit();
   }
 
-  _openAuction(idx) {
+  _openAuction(idx, passedBy = null) {
     const s = this.s;
     s.offer = null;
-    s.auction = { id: 'a' + s.seq, idx, bid: 0, leader: null, min: 100,
+    s.auction = { id: 'a' + s.seq, idx, passedBy, bid: 0, leader: null, min: 100,
       limitAt: Date.now() + this._travelLeft() + RESPONSE_MS.auctionCap };
     this.log(this.cur.name + (this.cur.money < SQUARES[idx].price ? ' is short of cash. ' : ' passed. ') +
       SQUARES[idx].name + ' goes to auction.');
@@ -678,7 +680,8 @@ class Game {
       p.stats.overpaid = Math.max(p.stats.overpaid, a.bid - sq.price);
       s.props[a.idx] = { owner: p.id, level: 0, paid: a.bid };
       this.log(p.name + ' won ' + sq.name + ' for ' + kr(a.bid) + '.');
-      this.brain.line('auctionWon', { p: p.name, s: sq.name, a: a.bid, cash: p.money, rent: this.rentFor(a.idx) }, 2);
+      this.brain.line('auctionWon', { p: p.name, s: sq.name, a: a.bid, cash: p.money,
+        passed: a.passedBy === p.id, pair: this.ownsGroup(p.id, sq.group), rent: this.rentFor(a.idx) }, 2);
       this._checkLeader();
     } else {
       this.log(sq.name + ' received no bids.');
@@ -885,6 +888,7 @@ class Game {
   }
   _endTurn() {
     const s = this.s;
+    this.brain.cancelReceipt?.();
     // A restored game has already resolved the landing and has no travel animation.
     // Count that roll once, and never count a skipped turn or the initial draw.
     if (s.cityEvent && s.cityEvent.seq !== s.rollSeq) {

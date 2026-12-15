@@ -5,6 +5,9 @@ const LOCAL=params.get('local')==='1';
 const App={net:null,isHost:false,game:null,code:null,myId:null,S:null,conn2player:new Map(),mouth:null,animating:false,shownChallenge:null,resultShown:false,solo:false};
 const audio=makeSound();
 const prefs=roomSession.read('oslo-audio')||{muted:false,fx:true,subs:true,vol:.75};
+// Preserve an explicit choice from the old off-turn checkbox.
+if(!['all','mine','highlights'].includes(prefs.narration))
+ prefs.narration=prefs.otherVoice===false?'mine':prefs.otherVoice===true?'all':'highlights';
 const BOT_NAMES=['Kjell','Trine','Ola','Svein','Bjørn','Petter','Arne','Geir'];
 const glyphs={
  pencil:'<path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4M4 16l4 4"/>',
@@ -32,24 +35,30 @@ function button(text,fn,cls=''){
  const b=document.createElement('button');b.textContent=text;b.className=cls;b.onclick=fn;return b
 }
 function setNetStatus(text){$('netStatus').textContent=text||''}
-let sayTimeout=0,talking=false;
-function showSay(text,duration){
+let sayTimeout=0,talking=false,dagLook=0,previewTier=null;
+function previewDag(tier){
+ previewTier=tier;
+ App.mouth.preview(DAG_SAMPLES[tier])
+}
+function showSay(text,duration,tier){
+ if([0,1,2].includes(tier))dagLook=tier;
  clearTimeout(sayTimeout);$('line').textContent=text;
  $('sayBar').classList.toggle('visible',!!text&&prefs.subs);
  sayTimeout=setTimeout(()=>$('sayBar').classList.remove('visible'),Math.max(2800,(duration||text.length*62)+500))
 }
-function hearTable(text,prio){
- if(prefs.otherVoice===false&&App.S?.phase==='playing'&&Director.background()){
-  showSay(text,captionLength(text));return
- }
- App.mouth.push(text,prio)
+function hearTable(text,prio,cue){
+ const offTurn=App.S?.phase==='playing'&&!Director.isLocal(App.S);
+ const quiet=offTurn&&prio!==4&&prefs.narration!=='all'&&
+  (prefs.narration==='mine'||!cue?.highlight);
+ App.mouth.push(text,prio,quiet?{speech:'',tier:cue?.tier}:cue)
 }
 function paintSpeaker(time){
  for(let id of ['dag','dagBig']){
   if(id==='dag'?!$('sayBar').classList.contains('visible'):$('panel').classList.contains('hidden')||$('soundPanel').classList.contains('hidden'))continue;
   const c=$(id),g=c.getContext('2d');
   g.setTransform(c.width/100,0,0,c.height/100,0,0);g.clearRect(0,0,100,100);
-  drawDag(g,time,talking)
+  const sample=id==='dagBig'&&previewTier!==null;
+  drawDag(g,time,talking&&(sample?App.mouth.previewing:!App.mouth.previewing),sample?previewTier:dagLook)
  }
 }
 function soundOptions(){
@@ -59,7 +68,8 @@ function soundOptions(){
   $('btnMute').textContent=prefs.muted?'Unmute Due-Dag':'Mute Due-Dag';
   $('sound').innerHTML=icon(prefs.muted?'mute':'audio');
   $('vol').value=prefs.vol;$('subs').checked=prefs.subs;$('fx').checked=prefs.fx;
-  $('otherVoice').checked=prefs.otherVoice!==false;
+  $('otherVoice').value=prefs.narration;
+  $('testNote').textContent=prefs.muted?'Game stays muted':!prefs.vol?'Game volume stays at zero':'Only you hear this';
   $('voiceSel').value=mouth.engine;
   mouth.volume=prefs.vol;
   if(mouth.muted!==prefs.muted)mouth.setMuted(prefs.muted);
@@ -69,9 +79,16 @@ function soundOptions(){
  $('btnMute').onclick=()=>{prefs.muted=!prefs.muted;refresh()};
  $('vol').oninput=e=>{prefs.vol=Number(e.target.value);refresh()};
  $('subs').onchange=e=>{prefs.subs=e.target.checked;if(!prefs.subs)$('sayBar').classList.remove('visible');refresh()};
- $('otherVoice').onchange=e=>{prefs.otherVoice=e.target.checked;if(!prefs.otherVoice&&Director.background())mouth.stop();refresh()};
+ $('otherVoice').onchange=e=>{prefs.narration=e.target.value;mouth.stop();refresh()};
  $('fx').onchange=e=>{prefs.fx=e.target.checked;audio.enable(prefs.fx);fx('click');refresh()};
- $('testVoice').onclick=()=>{prefs.muted=false;if(!prefs.vol)prefs.vol=.75;refresh();mouth.stop();mouth.push("I'm Due-Dag. Welcome to Oslo. Even the pigeons charge rent.",2)};
+ const samples=Array.from($('voiceSamples').children);
+ samples.forEach((button,tier)=>{
+  button.onclick=()=>{
+   samples.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+   $('voiceQuote').textContent='“'+DAG_SAMPLES[tier]+'”';
+   previewDag(tier)
+  }
+ });
  $('voiceSel').onchange=e=>{mouth.setEngine(e.target.value);refresh()};
  const unlock=()=>{if(prefs.fx)audio.enable(true);removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock)};
  addEventListener('pointerdown',unlock);addEventListener('keydown',unlock)
@@ -166,6 +183,8 @@ function renderLobby(s){
 function displayState(s){return App.animating && App.before || s}
 function applyState(s,ageMs=0){
  const prev=App.S;App.S=s;
+ if(s.phase==='playing'&&prev?.phase==='playing'&&
+   (s.turn!==prev.turn||s.rollSeq!==prev.rollSeq||(!s.travel&&prev.travel)))App.mouth.handoff();
  App.skew=Number.isFinite(s.hostNow)?s.hostNow-Date.now():0;
  if(s.phase==='lobby')return renderLobby(s);
  if(!prev||prev.phase==='lobby'){
@@ -470,7 +489,10 @@ function panel(title,id){
  for(const k of ['soundPanel','roomPanel'])$(k).classList.toggle('hidden',id!==k);
  $('panel').classList.remove('hidden');$('panel').firstElementChild.scrollTop=0;$('closePanel').focus()
 }
-function closePanel(){$('panel').classList.add('hidden')}
+function closePanel(){
+ if(App.mouth?.previewing)App.mouth.stop();
+ $('panel').classList.add('hidden')
+}
 function help(){
  panel('How to play');
  $('details').innerHTML='<p>Host a room and share its code or invite link. Start with 2–8 players, including bots. The host should keep this tab open.</p>'+
