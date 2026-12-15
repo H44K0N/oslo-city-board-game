@@ -1,4 +1,4 @@
-name: Check Due-Dag voice
+name: Record Due-Dag
 on:
   push:
     branches: [due-dag-45]
@@ -7,8 +7,12 @@ permissions:
   contents: read
 jobs:
   render:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,24 +20,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Synthesize samples on CPU
+      - name: Render fixed lines
         run: |
+          if ! command -v ffmpeg; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
           npm install --no-audit --no-fund --ignore-scripts kokoro-js@1.2.1 @huggingface/transformers@3.5.1
-          mkdir -p audition
-          node --input-type=module <<'END'
-          import { KokoroTTS } from 'kokoro-js';
-          import fs from 'node:fs';
-          const speaker = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'cpu'});
-          const lines = ['Congratulations on the studio in Broogata. You’ll be sharing the bathroom with me.', 'Mayorstuen. I’ve got my own bathroom now.', 'Barcode. Sorry. Have we met?'];
-          for (const [id,line] of lines.entries()){
-            const result=await speaker.generate(line,{voice:'bm_george',speed:1.025});
-            console.log(id,result.audio.length/result.sampling_rate);
-            if (result.audio.length<24000 || !result.audio.every(Number.isFinite)) throw Error('Invalid speech');
-            fs.writeFileSync('audition/'+id+'.wav',new Uint8Array(result.toWav()));
-          }
-          END
+          node tools/dag-record.mjs ${{ matrix.part }} 6
       - uses: actions/upload-artifact@v4
         with:
-          name: dag-audition
-          path: audition/
+          name: audio-${{ matrix.part }}
+          path: assets/dag/*.mp3
           retention-days: 1
+  pack:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: audio-*
+          merge-multiple: true
+          path: assets/dag
+      - name: Save only the generated audio on the review branch
+        run: |
+          test "$(find assets/dag -maxdepth 1 -type f -name '*.mp3' | wc -l)" = 144
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- assets/dag/*.mp3
+          git commit -m "Record 144 English lines for Due-Dag"
+          git push origin HEAD:refs/heads/due-dag-45
