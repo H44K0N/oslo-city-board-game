@@ -1,6 +1,6 @@
 # Slumlord Oslo
 
-A crude browser board game for 2 to 8 friends (best with 4 to 7). Buy Oslo streets from Brugata up to Barcode, bleed your friends with rent, and escape paying by beating short, stupidly hard minigames. A robot narrator heckles everything that happens.
+A crude browser board game for 2 to 8 friends (best with 4 to 7). Buy Oslo streets from Brugata up to Barcode, bleed your friends with rent, and escape paying by beating short, stupidly hard minigames. Due-Dag, a pigeon with a growing property portfolio, remembers the deals you’d rather forget.
 
 ## Play on desktop
 
@@ -85,14 +85,16 @@ The gold tab marks the active player. Select any player to see their properties,
 ## Changing things
 
 - **New narrator line:** add a string to the right list in `LINES` in `js/narrator.js`. `{p}` is the player, `{o}` the owner, `{s}` the street, `{a}` an amount, `{n}` a number, `{g}` a street group.
-- **New narrator trigger:** call `this.brain.line('yourKey', { p: ... }, prio)` from `js/engine.js` and add `yourKey` to `LINES`. Priority 2 and up cuts in front of queued chatter.
+- **New narrator trigger:** call `this.brain.line('yourKey', { p: ... }, prio)` from `js/engine.js` and add `yourKey` to `LINES`. Priority 3 replaces current speech. Use a short spoken cue and keep the full bill in the caption.
 - **Retheme a street's minigame:** edit its entry in `SCENES` (`game`, `title`, `hint`, `sprite`, `lines`).
 - **New minigame type:** add a function to `MINIGAMES` in `js/scenes.js` with the signature `(canvas, { d, rand, sprite, bg }, done) => ({ stop })`, where `d` is difficulty 0 to 1 and `done(true|false)` reports the result. Then set `game: 'yourType'` on a street in `SCENES`.
 - **Balance:** `BALANCE` and the prices in `js/data.js`. Minigame difficulty is computed in `_startChallenge` in `js/engine.js`.
 
 ## Due-Dag
 
-The host generates one landing announcement including the destination and any price or rent. All clients receive the same caption. Each client speaks it using a local English desktop voice or the bundled meSpeak robot. Click **Test voice** in Sound to audition yours. Muting speech leaves captions available.
+Press **S** and try **Brugata**, **Majorstuen** and **Barcode** under **Test voice**. Each button plays a private English sample in the selected voice, even if game commentary is muted. The buttons leave your saved settings alone. A local English desktop voice is preferred, with the bundled meSpeak voice available on every machine.
+
+**My turns + highlights** is the default for new listeners. **My turns only** keeps other turns quiet. **Every turn** adds the other players’ street calls. Captions are independent and show the host’s actual prices, rent and results. Ordinary purchases and small bills get a cash sound. Auctions get one winner announcement. Due-Dag recognises when the winner personally passed at a lower price. A timeout or a forced auction is no basis for a roast.
 
 The host can use the browser’s on-device Prompt API. If the model is already installed it is used automatically. If a download is available, the Sound panel offers **Enable on-device AI**. Only enable this if you want the browser to download the model. The prompt receives game events, finances, streaks, previous visits and recent jokes. Player names and room credentials stay out of the prompt. Only a short aside is generated. All game facts come from the host’s rules.
 
@@ -102,4 +104,4 @@ On other machines, or if generation misses the arrival, Due-Dag uses street-spec
 
 Run `node tests/timing.cjs` to check player deadlines and save migration. Run `node tests/minigames.cjs` to check player and spectator clocks. Run `node tests/independent.cjs` to check turn deadlines, stale building requests, offers and settlement. Run `node tests/viewports.cjs` with Chromium for three independent cameras. Run `node tests/cards.cjs` to check the decks, event duration, payments and two players’ hands. Run `node tests/economy.cjs 160` to replay 160 seeded matches including auctions, bank decisions and bankruptcies. Run `node tests/dice.cjs` to check every pair of dice, `node tests/exchange.cjs` for cross-client bids, trades and emergency sales, `node tests/market.cjs` to check finance controls and `node tests/ending.cjs` for the bankruptcy sequence and awards.
 
-Run `node tests/readability.cjs` to check 2–8 players, card timing, balances and the buy/build decisions. Run `node tests/qa35.cjs` for three desktop clients and `node tests/commentary.cjs` for prompt and fallback behavior. Run `node tests/looks.cjs` for character creation and persistence. The browser checks need a local Chrome, Edge or Chromium installation. Set `CHROME_BIN` to its executable if necessary.
+Run `node tests/readability.cjs` to check 2–8 players, card timing, balances and the buy/build decisions. Run `node tests/qa35.cjs` for three desktop clients, `node tests/commentary.cjs` for prompt and fallback behavior, and `node tests/dag.cjs` for the English voice samples, auction dialogue and listening modes. Run `node tests/looks.cjs` for character creation and persistence. The browser checks need a local Chrome, Edge or Chromium installation. Set `CHROME_BIN` to its executable if necessary.

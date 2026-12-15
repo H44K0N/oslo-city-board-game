@@ -4,6 +4,13 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
+## Desktop release 44
+
+- Due-Dag speaks English throughout. The three local samples in Sound use his actual lines and portraits. He shares the bathroom in Brugata, gets his own at Majorstuen and checks his gold watch at Barcode. Room saves remember which of those lines have played.
+- Most arrivals speak just the street. Prices and rent stay in the caption. Ordinary purchases, small rent payments, individual bids and your own properties get no spoken receipt. He still calls the auction winner, notices who passed and then overpaid, and reacts to big losses, completed sets, streaks and bankruptcy.
+- Each listener can choose My turns + highlights, My turns only or Every turn. Previous explicit choices carry over. Muted players can test a voice privately without changing saved volume or mute. The English desktop and bundled voices use a lower, calmer delivery. The exact sound depends on the computer.
+- New tests cover the three story moments, four-bid auctions, personal listening preferences, local samples, prompt privacy, cancellations and quiet turns. The bundled voice measured 2.62 seconds for the first Barcode purchase sequence, down from 10.11 seconds. Tested 250 simulated matches and 34,802 rolls. The installed desktop voices were tested with mocks.
+
 ## Desktop release 43
 
 - The two adult swimmers at the central pier now wear a red polka-dot halter bikini and a turquoise bikini with gold rings. Both have side ties and knotted backs. Small details drop away at map scale, and the fabric follows each dive and clips at the waterline.
