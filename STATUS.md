@@ -4,6 +4,13 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
+## Desktop release 42
+
+- Zoomed-out unsold lots show only the quoted asking price, such as "4000", in white with a dark outline on a white ticket. After purchase, the ticket takes the owner's colour and shows current rent. A larger solid colour marker replaces the portrait up close. The district bands stay fixed.
+- Players get 50% more response time. Rolls allow 37.5 seconds, purchases 30, upgrades 22.5, debts 60 and trade offers 90. Auctions open for 18 seconds with 4.5-second extensions up to 54. The four rent games and their spectator clocks follow the longer input windows. Match length, movement and automatic handoffs keep their original pace. Older saves convert the remaining response time once.
+- All four Anonymous Tip spaces use a single amber surface with a question-mark card. A patrol car and beacon animate at the arrest corner, and the tank gate closes on arrival and opens on release. Two swimmers dive from a new wooden pier on the central island, swim and climb back up.
+- Verified 640 map tickets across five desktop sizes, four rotations and two ownership layouts, plus each owner's colour, bids, rent and mortgages. Ran timing, minigame, five-seat auction, deed, cash, independent turn, purchase and commentary tests and simulated 250 games with 34,802 rolls. The local rendering check used a canvas test harness. A live browser multiplayer check was unavailable.
+
 ## Desktop release 41
 
 - Enlarged each pavement sign and the prices, bids and rent figures printed on it by 35%. The compact map tickets and their numbers use the same scale. Adjusted the stands to keep the figures clear of the active pawn and the feet on their own paving.

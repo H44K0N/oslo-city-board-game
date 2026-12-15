@@ -476,14 +476,14 @@ function help(){
  $('details').innerHTML='<p>Host a room and share its code or invite link. Start with 2–8 players, including bots. The host should keep this tab open.</p>'+
  '<p>Roll through Oslo and buy streets. Own both streets in a group to double base rent and unlock upgrades. Land on a rival’s street and beat the challenge to dodge rent.</p>'+
  '<p>Highest net worth wins when time runs out. Without a timer, be the last player standing.</p>'+
- '<p><b>Space</b> rolls. You have 25 seconds before the automatic roll, 20 to buy before passing and 15 to build. Turns advance automatically. Upgrade a full set from a tent to a house, apartments and finally a hotel.</p>'+
+ `<p><b>Space</b> rolls. You have ${RESPONSE_MS.roll/1000} seconds to roll, ${RESPONSE_MS.buy/1000} to buy and ${RESPONSE_MS.build/1000} to build. Turns advance automatically. Upgrade a full set from a tent to a house, apartments and finally a hotel.</p>`+
  '<p>Your camera stays with your pawn. The bottom strip follows the other player’s turn. Press <b>W</b> to watch the action and again to return. <b>C</b> centres on your pawn. Drag to rotate, scroll to zoom and press <b>M</b> to fit the board.</p>'+
  '<p>While a friend plays, inspect a square, open your deeds or draft a trade. Before anyone rolls you can build from your hand or manage your streets at the bank. Once the dice leave their hand the rent is locked.</p>'+
  '<p>Hover over a dice total to see where it leads. Red warns of rent, a fine or arrest. Green marks a street for sale. Click it for the full deed.</p>'+
- '<p><b>H</b> opens your deed hand. Pick a card to check its partner and rent. Match both district colours to build. Small portraits mark the owners. Event cards can change both rents in a district for the next four rolls. A new district event replaces the previous one.</p>'+
- '<p>When a street goes to auction the bid sheet opens for everyone still playing. <b>Esc</b> minimizes it. Press <b>A</b> to reopen it before time runs out. Late bids add time up to 36 seconds total.</p>'+
- '<p>Check your cash after buying and the number of full rent payments to earn the price back at today’s rate. Your deeds track actual rent received while you own them. Press <b>T</b> to negotiate, <b>B</b> to bank, or <b>E</b> to react.</p>'+
- '<p>Short on cash? Choose which buildings or streets to sell, mortgage a lot or take a loan. Mortgaged streets collect no rent. A loan comes out of your next payday.</p>'+
+ '<p><b>H</b> opens your deed hand. Pick a card to check its partner and rent. Match both district colours to build. Each solid square matches its owner’s player colour. Event cards can change both rents in a district for the next four rolls. A new district event replaces the previous one.</p>'+
+ `<p>Auctions open for everyone still playing and start with ${RESPONSE_MS.auction/1000} seconds. A bid in the final ${RESPONSE_MS.extension/1000} seconds adds ${RESPONSE_MS.extension/1000} seconds, up to ${RESPONSE_MS.auctionCap/1000} seconds total. <b>Esc</b> minimizes the auction and <b>A</b> reopens it.</p>`+
+ `<p>Check your cash after buying and the number of full rent payments to earn the price back at today’s rate. Your deeds track actual rent received while you own them. Press <b>T</b> to negotiate, <b>B</b> to bank, or <b>E</b> to react. Trade offers last ${RESPONSE_MS.trade/1000} seconds.</p>`+
+ `<p>Short on cash? You have ${RESPONSE_MS.debt/1000} seconds to sell buildings or streets, mortgage a lot or take a loan. Mortgaged streets collect no rent. A loan comes out of your next payday.</p>`+
  '<p><b>S</b> changes Due-Dag’s voice and captions. <b>P</b> shows players, invites and the match log. <b>F</b> toggles full screen.</p>'+
  '<p>Disconnected? The host can resume a saved game for six hours. Rejoin with the same name, browser and room code.</p>'
 }

@@ -40,7 +40,7 @@ function check(){
  }
  try{
   App.myId='a';App.solo=true;prefs.fx=false;
-  const s={phase:'playing',turn:0,rollSeq:0,dice:[1,1],log:[],decision:'roll',readyAt:Date.now(),deadline:Date.now()+25000,
+    const s={phase:'playing',turn:0,rollSeq:0,dice:[1,1],log:[],decision:'roll',readyAt:Date.now(),deadline:Date.now()+37500,
    props:{27:{owner:'b',level:4},25:{owner:'b',level:0,mortgaged:true},23:{owner:'a',level:0}},
    players:['a','b'].map((id,i)=>({id,name:id,color:PLAYER_COLORS[i],money:15000,connected:true,pos:19}))};
   applyState(s);

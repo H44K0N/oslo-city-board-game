@@ -163,7 +163,7 @@ function exercise() {
     expect(s.auction.leader===m && s.auction.bid===1234 && !$('marketBid'),'winning bidder');
     const old=s.deadline=Date.now()+1750;
     g.act('Bo',{type:'bid',amount:1500,id:s.auction.id});
-    expect(s.deadline===old+3000,'late bid extension');
+    expect(s.deadline===old+4500,'late bid extension');
     click('bid-1600');
     const cash=me.money;
     s.deadline=Date.now()-1; g._timeUp();

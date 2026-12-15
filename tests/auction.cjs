@@ -10,7 +10,7 @@ const math = Object.create(Math);
 math.random = () => .999; // keep the lobby order
 const engine = vm.createContext({...clock, Math:math, NarratorBrain:class { line(){} landing(){} cancel(){} }});
 for (const file of ['data','engine']) vm.runInContext(source(file), engine);
-const rules = vm.runInContext('({Game,Finance,SQUARES,GROUPS,kr})', engine);
+const rules = vm.runInContext('({Game,Finance,SQUARES,GROUPS,RESPONSE_MS,kr})', engine);
 const seats = [];
 const game = new rules.Game({ onChange:broadcast, onSay(){} });
 game.hostId='host';
@@ -27,7 +27,7 @@ function client(myId) {
   // stale IDs and actions, so a winning or broke seat cannot click old bids.
   function node(id='', tagName='DIV') {
     const children=new Map();
-    const el={id,tagName,dataset:{},hidden:false,isConnected:true,style:{setProperty(){}},
+    const el={id,tagName,dataset:{},hidden:false,isConnected:true,style:{setProperty(k,v){this[k]=v;}},
       classList:{contains:k=>k==='hidden',toggle(){}},validity:{valid:true},
       addEventListener(k,fn){events[k]=fn;},focus(){document.activeElement=this;},
       contains(child){return child?.container===this;},
@@ -108,7 +108,10 @@ function roll(a,b) {
 }
 function timeout() {now=s.deadline;game._timeUp();}
 function checkRound() {
-  for (const c of [mover,poor,host,guest]) c.check('auction');
+  for (const c of [mover,poor,host,guest]) {
+    c.check('auction');
+    assert.equal(c.$('marketTime').textContent,'18s');
+  }
   out.check('');
   assert.ok(out.$('auctionInvite').hidden);
   assert.ok(!poor.$('@bid-100') && !poor.$('marketBid'),'no unaffordable bid controls');
@@ -123,6 +126,11 @@ assert.equal(s.decision,'buy');guest.check('trade');
 game.act('mover',{type:'skip'});
 checkRound();
 const first=s.auction.id, end=s.deadline;
+now+=9000; broadcast();
+for(const c of [mover,poor,host,guest]) {
+  assert.equal(c.$('marketTime').textContent,'9s');
+  assert.equal(c.$('market').style['--remaining'],'50%');
+}
 guest.key('Escape');guest.check('trade');
 assert.equal(guest.$('marketGive').value,'333');
 assert.equal(guest.document.activeElement,guest.$('marketGive'),'cursor returned to cash field');
@@ -166,9 +174,9 @@ host.key('Escape');host.check('');
 game.act('host',{type:'bid',amount:100,id:first});
 assert.equal(s.auction.bid,0,'late bid from the previous auction');
 const initialDeadline=s.deadline;
-now=initialDeadline-1500;
+now=initialDeadline-4000;
 mover.$('@bid-100').click();host.check('');
-assert.equal(s.deadline,initialDeadline+3000,'late bid extends bidding without reopening it');
+assert.equal(s.deadline,initialDeadline+4500,'late bid extends bidding without reopening it');
 host.key('a');host.$('@bid-200').click();
 assert.equal(s.auction.leader,'host');timeout();
 assert.equal(s.props[6].owner,'host');assert.equal(game.P('host').money,14800);
