@@ -240,14 +240,14 @@ function ground(s,focusSquare,guide){
    patch(u,u+.075,29.03,29.11,'#ffecad',null,0,0,1);
    poly([quay(u,30.3),quay(u,32)],null,'#b79579',1);
   }
-  const active=i===focusSquare,start=q.type==='start',{accent,owner,rent,pr}=streetInfo(i,s);
+  const active=i===focusSquare,start=q.type==='start',accent=stripe[i];
   const px=cam.f/Math.max(1,pt[2]),edge=clamp(px*.06,.75,2.4);
   const front=corner?20:18.98;
   patch(a,b,front,25.9,'#51495d',ink,edge);
   // Each street has permanent enamel and paving, including while mortgaged.
   const paving=q.group?['#d1af91','#f0b594','#ffda87','#d6e58e','#93d5bd','#a4d8ef','#b1b4ec','#eab3d9'][q.group-1]:'#f5e7c9';
   patch(a+.012,b-.012,front+.12,25.85,start?'#8bedd4':paving,ink,edge);
-  patch(a+.012,b-.012,front+.12,21.76,accent,ink,edge);
+  patch(a+.012,b-.012,front+.12,q.group?20.97:21.76,accent,ink,edge);
   patch(a+.017,b-.017,25.39,25.84,accent,ink,edge*.8);
   const goal=i===guide.to,built=i===guide.built;
   if(goal||built||active&&guide.to===-1){
@@ -261,14 +261,8 @@ function ground(s,focusSquare,guide){
     poly([quay(i,20.34,0,-2.71),quay(i,20.34,0,2.71),quay(i,21.77,0,2.71),quay(i,21.77,0,-2.71)],accent,ink,1.7);
     floorText(i,21.08,start?'START  /  OSLO S':q.name.toUpperCase(),4.9,.93,fg)
    }else if(q.group){
-    const badge=pr?.mortgaged?'#524b56':paper;
-    const status=pr?.mortgaged?'MORTGAGED':owner?['DEED','TENT','HOUSE','FLATS','HOTEL'][pr.level]:'SALE '+q.price+' kr';
-    patch(i-.47,i-.013,20.58,21.63,badge,ink,edge*.7);
-    patch(i-.013,i+.47,20.58,21.63,ink,ink,edge*.7);
-    floorText(i,19.86,q.name.toUpperCase(),8.33,1.19,fg);
-    floorText(i,21.12,status,4.04,.89,pr?.mortgaged?paper:ink,-2.31);
-    const surge=s.cityEvent?.group===q.group&&!pr?.mortgaged;
-    floorText(i,21.12,'RENT '+rent+' kr',4.16,.89,surge?yellow:paper,2.2)
+    // The enamel carries only the street name. Prices live on the pavement.
+    floorText(i,20.01,q.name.toUpperCase(),8.33,1.31,fg)
    }else{
     floorText(i,19.91,q.name.toUpperCase(),8.04,1.16,fg);
     floorText(i,21.14,q.amount?'−'+q.amount+' kr':'DRAW A CARD',6.8,.83,fg)
@@ -575,7 +569,7 @@ function backstreet(i){
 function landscape(s){
  for(let i=0;i<N;i++){
   backstreet(i);
-  const {q:sq,pr,owner}=streetInfo(i,s),k=sq.slug||sq.type;
+  const info=streetInfo(i,s),{q:sq,pr,owner}=info,k=sq.slug||sq.type;
   const park=['toyen','park','st-hanshaugen'].includes(k);
   const harbor=['start','aker-brygge','tjuvholmen'].includes(k);
   let glass=['barcode','vaterland','tjuvholmen'].includes(k);
@@ -588,6 +582,7 @@ function landscape(s){
   }
   window.OsloScenery?.district?.(env,i,sq,owner,pr);
   window.StreetCards?.place(env,i,s,owner);
+  if(sq.group)window.OsloSigns.place(env,s,info);
   if(cameraPoint(at(i))[2]>0){
    prop('lamp',i-.466,25.91,1.53);
    if(!harbor&&k!=='brugata'&&k!=='barcode')prop('tree',i+.45,30.36,1.46+rand(i)*.5);
@@ -604,7 +599,7 @@ function landscape(s){
    if(k==='bislett'||k==='karl-johan'||k==='start')flag(i-.427,30.51);
    if(k==='start'){opera(i);luggage(i)}
    if(k==='tjuvholmen')opera(i);
-   if(!owner&&['frogner','karl-johan','barcode'].includes(k))prop('eagle',i+.34,25.68,1.46);
+   if(!owner&&['frogner','barcode'].includes(k))prop('eagle',i+.34,25.68,1.46);
    if(harbor)prop('yacht',i+.264,31.25+.06*sin(tm),1.49);
    if(!['street','park','start'].includes(sq.type))kiosk(i,sq.type)
   }
@@ -632,7 +627,9 @@ function playerSet(s,v){
   const slots=[[0,-.35],[1.98,.05],[-1.98,.05],[3.63,.12],[-3.63,.12]];
   const crowd=[[0,-.35],[1.42,.12],[-1.42,.12],[2.44,.12],[-2.44,.12],[3.46,.12],[-3.46,.12],[4.48,.12]];
   const [dx,dz]=(n>4?crowd:slots)[a.rank]||slots[0];
-  return {...a,dx,dz:a.active?0:dz,n};
+  // Keep players sharing a street a step clear of the front sign and deed.
+  const edge=SQUARES[a.i].group&&n>1&&(dx<0||dx>3.15);
+  return {...a,dx,dz:a.active?0:edge?.86:dz,n};
  })
 }
 function pawn(a,v,tags){
@@ -656,7 +653,7 @@ function pawn(a,v,tags){
   ctx.translate(0,-boost);
   const reaction=window.OsloLife?.pose?.(a);
   drawActor(ctx,who,{phase:u*TAU*2.88,walk:moving?1:0,mood:reaction?.mood||emotion,
-   gesture:reaction?.gesture,beat:reaction?.beat,time:tm,color:p.color,look:p.look,view});
+   gesture:reaction?.gesture,beat:reaction?.beat,time:tm,color:p.color,look:p.look,view,player:p,crowd:n,active,moving});
   ctx.restore();
   window.OsloLife?.emote?.(env,a,v,{x,y,z,scale});
   if(!v.ignoreLabels&&active&&(c<=55||p.id!==v.myId)){
@@ -672,7 +669,7 @@ function pawn(a,v,tags){
    const w=clamp(ctx.measureText(text).width+21,35,112);
    tags.push({x,y1,w,fs,active,selected,text,color:p.color})
   }
- },2,active?-500:-2.2)
+ },2,active?-500:dx<0&&SQUARES[a.i].group?-.22:-2.2)
 }
 function nameplates(tags){
  // Reserve the mover's name first. At a crowded corner, raise a neighbouring
@@ -686,7 +683,7 @@ function nameplates(tags){
   if(!selected&&(y1-y>fs+17||placed.some(overlaps)))continue;
   placed.push({x,w,top:y-fs-7,bottom:y+(active?8:2)});
   roundBox(x-w/2,y-fs-7,w,fs+9,7,active?yellow:paper,ink,2);
-  ellipse(x-w/2+8,y-fs*.5-2,4,color,ink,1.3);
+  ellipse(x-w/2+8,y-fs*.5-2,4,4,color,ink,1.3);
   label(text,x+4,y-fs*.5-2,fs,ink,null,0,w-17);
   if(active)shape([[x-5,y+1],[x+5,y+1],[x,y+8]],yellow,ink,1.6)
  }

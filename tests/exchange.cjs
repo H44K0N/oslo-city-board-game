@@ -160,10 +160,9 @@ function play() {
       click([...document.querySelectorAll('#actions button')].find(b => /pass/i.test(b.textContent)));
     }
     await wait('bidding opens', () => s().auction?.idx === 5);
-    if (!second) {
-      check(query('#market').hidden, 'auction interrupted another player');
-      click('#auctionInvite');
-    }
+    await wait('automatic auction for each seat', () => !query('#market').hidden &&
+      query('#market').dataset.mode === 'auction' && !!query('[data-do="bid-100"]'));
+    await checkpoint('all players can bid');
     if (host) click('[data-do="bid-100"]');
     await wait('host bid', () => s().auction?.bid === 100);
     const id = s().auction.id, closes = s().deadline;

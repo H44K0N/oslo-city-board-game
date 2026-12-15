@@ -144,5 +144,100 @@ const {brain,player,state,lines,land,game,board,street,clean}=vm.runInContext(sc
    assert.equal(lines.length,num+1,event);
    assert.doesNotMatch(lines.at(-1),/undefined|NaN|[{}]/);
  }
- console.log('PASS · host-only prompts, anonymous HTTPS transport, safety filters, timing, debt, mortgage, auctions, all stops, 16 streets twice and 16 purchase lines');
+
+ // No names, IDs or finished lines leave the host with the optional receipt prompt.
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ const bill={p:player.name,o:rival.name,s:'Karl Johan',a:750,cash:150,price:3000,paidHere:750,collected:750,streak:1};
+ env.fetch=async (url,opts)=>{
+   body=JSON.parse(opts.body);transport=opts;
+   return {ok:true,json:async()=>({line:'The palace still expects a tip.'})}
+ };
+ const prior=lines.length;
+ brain.line('rentPaid',bill);
+ const deadline=timeout;
+ await flush();
+ assert.equal(lines.length,prior+1);
+ assert.equal(body.event,'rentPaid');assert.equal(body.cashBefore,900);assert.equal(body.cashLeft,150);
+ assert.equal(body.amount,750);assert.equal(body.landlordCollected,750);assert.equal(body.tenantPaidHere,750);
+ assert.equal(body.purchasePrice,3000);assert.equal(body.rentCoveredPrice,false);
+ assert.match(body.local,/Royal Palace/);assert.match(body.instructions,/empty wallet/);
+ assert.equal(transport.referrerPolicy,'no-referrer');
+ assert.doesNotMatch(transport.body,/PrivateName|private-id|rival-id|private-code/);
+ assert.match(lines.at(-1),/PrivateName paid SecondPrivateName 750 kr.*150 kr left.*palace still expects/);
+ deadline();assert.equal(lines.length,prior+1,'deadline must not echo an early result');
+ brain.line('buyRich',{s:bill.s,p:bill.p,a:3000,cash:900,rent:750});
+ await flush();
+ assert.equal(body.event,'purchase');assert.equal(body.cashBefore,3900);assert.equal(body.rentsNeeded,4);
+ assert.doesNotMatch(transport.body,/PrivateName|private-id|rival-id|private-code/);
+ assert.match(lines.at(-1),/bought Karl Johan for 3000 kr.*900 kr left/);
+ assert.doesNotMatch(lines.at(-1),/palace still expects/,'no repeats between receipts');
+
+ let respond;
+ env.fetch=()=>new Promise(resolve=>{respond=()=>resolve({ok:true,json:async()=>({line:'Too late for supper.'})})});
+ brain.line('rentPaid',bill);await flush();
+ timeout();respond();await flush();
+ assert.equal(lines.length,prior+3);assert.doesNotMatch(lines.at(-1),/supper/);
+ brain.line('rentPaid',bill);await flush();
+ brain.cancel();respond();timeout();await flush();
+ assert.equal(lines.length,prior+3,'discard pending commentary on game disposal');
+
+ // Exercise the real host with no AI and no travel timer, as after a resume.
+ window.DagAI=null;
+ const Game=vm.runInContext('Game',env);
+ const spoken=[];
+ const match=new Game({onChange(){},onSay:(text,prio)=>spoken.push({text,prio})});
+ for(const id of ['a','b','c']) match.addPlayer({id,name:id});
+ match.start({minutes:0});
+ const s=match.s,p=match.cur,owner=s.players.find(q=>p!==q);
+ p.name='Nima';owner.name='Haakon';p.pos=22;
+ s.props[22]={owner:owner.id,level:0,paid:3000};
+ const settle=(start,success=false)=>{
+   p.money=start;
+   match._startChallenge(p,owner,22);
+   spoken.length=0;
+   match._mgResult(p.id,{id:s.challenge.id,success});
+   assert.equal(spoken.length,1,'one result per challenge');
+   return spoken[0].text;
+ };
+ assert.match(settle(900),/Nima paid Haakon 750 kr.*150 kr left.*walk home/);
+ assert.equal(spoken[0].prio,2);
+ assert.doesNotMatch(settle(900),/walk home/);
+ assert.match(settle(750),/0 kr left/);
+ assert.match(settle(9000),/Rent on Karl Johan just covered the 3000 kr purchase/);
+ assert.match(settle(9000),/Nima alone has paid more in rent than Haakon paid to buy Karl Johan/);
+ assert.doesNotMatch(settle(9000),/alone|just covered/);
+ assert.doesNotMatch(settle(9000,true),/paid Haakon|750 kr/);
+ assert.equal(s.props[22].collected,4500);
+ // Multiple tenants helped recover an auction price. No solo claim.
+ s.props[22]={owner:owner.id,level:0,paid:1100,collected:750};
+ assert.match(settle(3000),/covered the 1100 kr purchase/);
+ s.props[22]={owner:owner.id,level:0,paid:null,collected:2500};
+ assert.doesNotMatch(settle(3000),/alone|covered/);
+ assert.match(settle(300),/450 kr/);
+ assert.equal(s.challenge.paid,0);
+ spoken.length=0;
+ p.money=900;match._resolveDebt();
+ assert.equal(spoken.length,1);
+ assert.match(spoken[0].text,/Nima paid Haakon 750 kr.*150 kr left/);
+ const direct=(key,vars)=>{match.brain.line(key,{p:p.name,s:'Karl Johan',a:3000,rent:750,cash:4750,...vars});return spoken.at(-1).text};
+ assert.match(direct('monopoly',{rent:1500}),/Pair complete.*1500 kr/);
+ assert.match(direct('auctionWon',{a:2200}),/2200 kr.*800 below asking/);
+ assert.match(direct('buyRich',{cash:0}),/3000 kr.*0 kr left/);
+ match.dispose();
+
+ // Money waits behind the current speaker. A muted listener gets the
+ // caption only, and the two priorities must never overlap in audio.
+ window.addEventListener=()=>{};
+ const NarratorMouth=vm.runInContext('NarratorMouth',env),captions=[],voices=[];
+ const mouth=new NarratorMouth(text=>captions.push(text));
+ let finish;
+ mouth.backend.speak=(text,vol,started)=>new Promise(resolve=>{voices.push(text);started();finish=resolve});
+ mouth.push('Mind the gap.',1);mouth.push('Nima paid Haakon 750 kr.',2);
+ assert.deepEqual(voices,['Mind the gap.']);
+ finish();await flush();
+ assert.deepEqual(voices,['Mind the gap.','Nima paid Haakon 750 kroner.']);
+ finish();await flush();
+ mouth.setMuted(true);mouth.push('150 kr left.',2);
+ assert.equal(captions.at(-1),'150 kr left.');assert.equal(voices.length,2);
+ console.log('PASS · private host-only commentary, speech queue, deadlines, debt, auctions, 16 streets, purchases, rent and individual recoupment');
 })().catch(error=>{console.error(error);process.exitCode=1});

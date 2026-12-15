@@ -187,9 +187,8 @@ const Director = (() => {
    if(owned!=null){
     const lot=Number(owned);
     effect={start:now,lot,ms:Math.abs(nearest(pl.pos,lot)-pl.pos)>2?2200:1500};
-    fx('buy')
    }
-   else if(s.challenge?.result&&!old.challenge?.result)fx(s.challenge.result==='win'?'win':'rent');
+   else if(s.challenge?.result==='win'&&!old.challenge?.result)fx('win');
   }
   if(s.phase==='over'){motion=null;App.animating=false;DiceThrow.clear();fx('win')}
   if(!motion){StreetCards.hideDraw();where=-1;street(pl.pos);preview(s)}

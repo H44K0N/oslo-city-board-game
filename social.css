@@ -37,8 +37,6 @@
 .tiers{display:flex;gap:3px;margin:9px 0}
 .tiers i{height:6px;flex:1;background:var(--band);border-radius:1px}
 .tiers i.current{outline:2px solid var(--ink);transform:scaleY(1.6)}
-.paperCash{position:fixed;opacity:0;left:0;top:0;z-index:8;background:#8bedb3;border:2px solid var(--ink);box-shadow:inset 0 0 0 2px #fff8dc,0 3px var(--ink);padding:2px 14px;font:17px/1 var(--display);pointer-events:none}
-.paperTitle{padding:7px 10px;background:var(--paper);border-top:10px solid;max-width:104px;border-radius:4px;text-align:center}
 #emotes{bottom:calc(var(--edge) + 174px);left:var(--edge);z-index:5}
 #reactButton{width:110px;gap:8px;box-shadow:0 3px var(--ink);height:34px}
 #reactButton svg{width:20px;height:20px}

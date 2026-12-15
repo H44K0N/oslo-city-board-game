@@ -200,7 +200,12 @@ const DiceThrow = (() => {
    const item=forced?{type:'fee',name:'Drunk Tank',msg:'Three doubles'}:outcome(s,p,idx);
    const chip=button(String(value),()=>inspectSquare(idx));
    chip.dataset.type=item.type;
-   const desc=value+' → '+item.name+' · '+item.msg;
+   // Only project a wallet here, before the roll. Never apply a payday
+   // twice to a resolved landing or reveal a hidden card's outcome.
+   const balance=p.money+(idx<p.pos?BALANCE.passStart-(p.loan||0):0);
+   const left=balance-(item.cost||0);
+   const wallet=item.cost?(left<0?' · Short '+kr(-left):' · '+kr(left)+' left'):'';
+   const desc=value+' → '+item.name+' · '+item.msg+wallet;
    chip.title=ways+' in 36 · '+Math.round(ways/36*100)+'%'+(third&&!forced?' · Doubles mean arrest':'');
    chip.setAttribute('aria-label',desc+' · '+chip.title);
    chip.style.setProperty('--odds',Math.round(ways/6*100)+'%');

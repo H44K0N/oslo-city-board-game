@@ -99,9 +99,15 @@ body:has(>#auctionInvite:not([hidden])) #sayBar{visibility:hidden}
 #market .mHigh span{overflow-wrap:anywhere}
 #market .mHigh .face{width:40px;height:40px}
 #market .mFast{display:flex;gap:8px}
-#market .mFast button{flex:1;padding:11px 6px;white-space:nowrap;font-size:14px}
+#market .mFast button{flex:1;flex-direction:column;justify-content:center;gap:2px;padding:5px 4px 7px;white-space:nowrap;font-size:14px;line-height:1}
+#market .mFast button small{display:block;font:700 11px/1.15 'Trebuchet MS',sans-serif;text-transform:none;letter-spacing:0}
+#market .mFast button.mRisk{background:#ffe1cb;color:#891937;box-shadow:inset 0 -3px #e69175}
+#market[data-mode=auction] #marketClose {background:var(--paper);position:relative}
+#market[data-mode=auction] #marketClose svg {display:none}
+#market[data-mode=auction] #marketClose:after {content:"";position:absolute;top:52%;left:24%;width:52%;height:3px;background:var(--ink);border-radius:2px}
 #market .mCustom{margin-top:2px}
-#market .mBids{display:grid;grid-template-rows:20px 42px 40px;gap:inherit}
+#market .mBids{display:grid;grid-template-rows:20px 46px 40px;gap:inherit}
+#market[data-mode="auction"] #marketNote{min-height:2.5em}
 #market .mBanner{display:grid;align-content:center;gap:10px;grid-row:1/-1;text-align:center}
 @media(prefers-reduced-motion:no-preference){
  #market .mHigh.changed strong{animation:highBid .22s ease-out}

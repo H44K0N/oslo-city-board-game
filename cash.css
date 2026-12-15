@@ -1,0 +1,40 @@
+/* Paper bundles tuck over the bottom of the portrait, leaving the amount
+   column free even with eight seats. Each exposed layer tracks cash in hand. */
+#heads .walletStack{
+ position:absolute;right:calc(100% + 3px);bottom:-8px;pointer-events:none;
+ width:clamp(24px,4vmin,34px);height:calc(8px + var(--depth));border:2px solid var(--ink);
+ border-radius:2px;background:repeating-linear-gradient(180deg,#fff3d4 0 2px,#80636e 2px 3px);
+ transform:rotate(-5deg);box-shadow:1px 2px 0 #16112477
+}
+#heads .walletStack:before{
+ content:"";position:absolute;bottom:calc(100% - 7px);height:8px;left:-1px;right:-1px;
+ border:1.5px solid var(--ink);border-radius:2px;transform:skewX(-14deg);
+ background:radial-gradient(ellipse at center,#29213891 0 23%,transparent 28%),var(--bundle);
+ box-shadow:inset 0 0 0 1px #fff7d48c
+}
+#heads .walletStack:after{
+ content:"";position:absolute;left:25%;bottom:-1px;top:-2px;width:20%;
+ background:#fff1b8;border-inline:1px solid #33293c
+}
+/* Move the self badge up to leave room for notes, without covering names. */
+#heads .head:has(.walletStack) .you{bottom:auto;top:-7px;left:1px;z-index:1}
+@container (width < 108px){
+ #heads .walletStack{right:calc(100% + 2px);width:22px;bottom:-11px;transform:rotate(-5deg) scaleY(.83)}
+}
+@container (width < 95px){
+ #heads .walletStack{left:-7px;right:auto;bottom:-13px;transform-origin:left bottom;transform:rotate(-4deg) scale(.69)}
+ #heads .head:has(.walletStack) .you{left:auto;right:-2px}
+}
+@media(max-height:590px){
+ #heads .walletStack{transform-origin:left bottom;transform:rotate(-5deg) scale(.71)}
+}
+/* Transparent outside each flight's active interval, including its delay. */
+.osloNote{
+ position:fixed;top:0;left:0;opacity:0;z-index:8;pointer-events:none;
+ width:clamp(94px,15vmin,152px);height:auto;filter:drop-shadow(0 4px 1px #18152d55)
+}
+.osloNote.stageNote{z-index:41}
+.osloNote.payEnvelope{width:clamp(72px,12vmin,115px)}
+#stage .rentCast b{font-size:clamp(13px,2.15vmin,25px)}
+#stage .rentCast{max-width:34vw}
+@media(prefers-reduced-motion:reduce){.osloNote{display:none}}

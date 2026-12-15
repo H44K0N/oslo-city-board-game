@@ -1,3 +1,51 @@
+// Local to the painted board. Never put animation state on a saved player.
+globalThis.PawnCash = (() => {
+  const hits = new Map();
+  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let nervous;
+  function update(s, prev) {
+    nervous = null;
+    if (!prev || prev.phase !== 'playing') hits.clear();
+    if (s.phase !== 'playing') return hits.clear();
+    const buyer = s.players[s.turn];
+    if (s.decision === 'buy' && s.offer != null && buyer.money - SQUARES[s.offer].price < Finance.lowCash) {
+      nervous = buyer.id;
+    } else if (s.auction?.leader && s.players.find(p => p.id === s.auction.leader)?.money - s.auction.bid < Finance.lowCash) {
+      nervous = s.auction.leader;
+    } else if (s.debt) nervous = s.debt.pid;
+    if (prev?.phase !== 'playing') return;
+    const ch = s.challenge;
+    // A loan or a sale can cover rent within the same snapshot. The payer
+    // still parted with the money even if the net change was positive.
+    const paid = ch?.paid > 0 && (ch.id !== prev.challenge?.id || !prev.challenge.paid);
+    for (const p of s.players) {
+      const old = prev.players.find(q => q.id === p.id);
+      if (!old || p.bankrupt) continue;
+      const delta = paid && p.id === ch.victim ? -ch.paid : p.money - old.money;
+      if (!delta) continue;
+      const bought = delta < 0 && Object.keys(s.props).some(i => s.props[i].owner === p.id && prev.props[i]?.owner !== p.id);
+      const kind = delta > 0 ? 'earn' : bought ? 'buy' : 'pay';
+      hits.set(p.id, {kind, start:performance.now(), duration:paid ? 2.2 : 1.55});
+    }
+  }
+  function pose(actor) {
+    const p = actor.player;
+    if (!p || actor.walk || actor.moving || actor.mood === 'roll') return;
+    // Reuse the same hand poses in the close-up of a settled rent payment.
+    // Otherwise player-triggered emotes always take precedence.
+    if (actor.cashResult) return {kind:actor.mood === 'happy' ? 'earn' : 'pay',
+      age:actor.still ? .84 : actor.time, duration:2.2};
+    if (actor.gesture) return;
+    if (p.id === nervous) return {kind:'risk', age:still?.matches ? .84 : actor.time};
+    const hit = hits.get(p.id);
+    if (!hit) return;
+    const age = (performance.now() - hit.start) * .001;
+    if (age >= hit.duration) return void hits.delete(p.id);
+    return {kind:hit.kind, age:still?.matches ? .84 : age, duration:hit.duration};
+  }
+  return {update, pose};
+})();
+
 // Cutout puppets. The ground is at local y=0, the crown at about y=-200.
 function drawActor(ctx, who, pose = {}) {
   who = ((who | 0) % 8 + 8) % 8;
@@ -9,7 +57,11 @@ function drawActor(ctx, who, pose = {}) {
   const turn = view.endsWith('3') ? .63 : /^(left|right)$/.test(view) ? 1 : 0;
   const side = turn === 1;
   const t = pose.time || 0, a = pose.phase || 0, walk = pose.walk || 0;
-  const win = pose.mood === 'happy', lose = pose.mood === 'sad', roll = pose.mood === 'roll';
+  const cash = pose.player && globalThis.PawnCash.pose(pose);
+  const earned = cash?.kind === 'earn', paid = cash?.kind === 'pay';
+  const risk = cash?.kind === 'risk';
+  const pockets = (paid || cash?.kind === 'buy') && pose.player.money < Finance.lowCash;
+  const win = !pockets && !risk && (earned || pose.mood === 'happy'), lose = paid || pockets || pose.mood === 'sad', roll = pose.mood === 'roll';
   const sin = Math.sin, cos = Math.cos, max = Math.max;
   const ink = '#191829', white = '#fff9e6', trim = '#cec4be';
   // Keep the original cast for seats without a saved look, including bots.
@@ -85,9 +137,14 @@ function drawActor(ctx, who, pose = {}) {
   }
 
   const breathe = sin(t * 2.65 + who * 2) * (1 - walk);
-  const gesture = pose.gesture, beat = pose.beat || 0;
+  const gesture = pose.cashResult ? null : pose.gesture, beat = pose.beat || 0;
+  // Reach in, pull out the lining, then tuck it away before returning to idle.
+  const age = cash?.age || 0;
+  const reach = pockets || earned ? Math.min(1,age*5,max(0,(cash.duration-age)*5)) : 0;
+  const pull = pockets ? Math.min(1,max(0,(age-.18)*4),max(0,(cash.duration-age-.07)*5)) : 0;
+  const space = pose.crowd > 2 ? .72 : 1;
   const dance = gesture === 'dance' ? sin(beat * 12) : 0;
-  const pop = win ? max(0, sin(t * 9.3)) : 0;
+  const pop = win ? max(0, sin((earned ? age : t) * 9.3)) : 0;
   const sway = sin(a) * walk * (rear ? -1 : 1);
   const bob = -7 * Math.abs(dance) + 1.1 * breathe + 1.7 * cos(2 * a) * walk + (lose ? 3 : 0) - 4 * pop;
   const lean = 5 * dance + 2 * turn * walk + 2.4 * (1-turn) * sway + (roll ? 1.8 * sin(19*t) : 0);
@@ -154,6 +211,19 @@ function drawActor(ctx, who, pose = {}) {
       handY = win ? 86 - pop * 8 : 111 + 4 * cos(20 * t);
     }
     if (lose) { handY += 2; handX += turn * 8; }
+    const lining = pockets && (!turn || s < 0);
+    const notes = earned && s < 0;
+    if (lining) {
+      elbowX += (s*(38-10*turn)-elbowX)*reach;
+      elbowY += (119-elbowY)*reach;
+      handX += (s*(20-9*turn+(32-3*turn)*pull*space)-handX)*reach;
+      handY += (139+pull*(13+2*sin(12*age))-handY)*reach;
+    } else if (notes) {
+      elbowX += (-38+turn*6-elbowX)*reach;
+      elbowY += (123-elbowY)*reach;
+      handX += (-48-turn*2-handX)*reach;
+      handY += (104+4*sin(12*age)-handY)*reach;
+    }
     const shadeArm = (turn && s > 0) || rear;
     if (gesture === 'dance' || gesture === 'victory') {
       elbowX = s * 42;
@@ -197,6 +267,31 @@ function drawActor(ctx, who, pose = {}) {
     const wristX = handX - cos(lower)*9, wristY = handY - sin(lower)*9;
     sleeve(shoulderX,shoulderY,elbowX,elbowY,upper,12,true);
     sleeve(elbowX,elbowY,wristX,wristY,lower,10,false);
+    if (lining && pull > .05) {
+      // The seam stays pinned to the jacket. The hand holds the far corner.
+      const baseX = s*(rear ? 28 : 18 - 9*turn), width = (handX-baseX)*s;
+      ctx.save();
+      ctx.translate(baseX,140);
+      ctx.scale(s,1);
+      const y = handY-140;
+      path(white,3,-5,-4, width,y-1, [width-3,y+18*pull,10,y+16*pull], [1,y+12*pull,-5,-4]);
+      path('#c6b7b1',0,-2,0,width-3,y,9,y+3);
+      path(null,1.6,5,y+4,8,y+8);
+      path(null,1.6,12,y+11,16,y+10);
+      ctx.restore();
+    }
+    if (notes && reach > .1) {
+      // Two bent banknotes pinched between the thumb and palm.
+      ctx.save();
+      ctx.translate(handX,handY);ctx.scale(reach,reach);
+      ctx.rotate(.12*sin(12*age));
+      path('#7bc0eb',2.6,-5,2,-19,-26,-4,-32,7,-3);
+      path(white,0,-15,-25,-5,-29,-3,-24,-13,-21);
+      path('#f6a34d',2.7,-8,-2,-5,-33,12,-31,7,1);
+      path('#ffe2aa',0,-3,-31,10,-29,9,-23,-4,-25);
+      oval('#af4e3d',2,-16,4.5,5.5,1,-.2);
+      ctx.restore();
+    }
     ctx.save();
     ctx.translate(handX,handY);
     ctx.rotate(lower);
@@ -517,7 +612,7 @@ function drawActor(ctx, who, pose = {}) {
     } else {
       oval('#fffefa',x,y,rx,ry,2.9);
       const px = x + (turn ? 4 : sin(t*1.7) > .45 ? -2 : 2);
-      const py = y + (lose ? 4 : win ? -1 : 1);
+      const py = y + (lose || risk ? 4 : win ? -1 : 1);
       oval(ink,px,py,3.8,4.8);
       oval(white,px+1.2,py-1.6,1.3,1.4);
       if (eyes===5) {
@@ -525,7 +620,7 @@ function drawActor(ctx, who, pose = {}) {
         path(null,1.8,x-rx*.65,y+ry+1,[x-2,y+ry+6,x+rx*.6,y+ry+2]);
       }
     }
-    const dir = which * (lose ? 1 : rival || roll ? -1 : .25);
+    const dir = which * (lose || risk ? 1 : rival || roll ? -1 : .25);
     const b = y - ry - (which < 0 ? 3.8 : 1);
     path(ink,1.6,x-rx+1,b-dir*5, [x-4,b-5,x+rx-1,b+dir*5],
       x+rx-1,b+dir*5+2, [x,b+1,x-rx+3,b-dir*5+4]);
@@ -643,9 +738,15 @@ function drawActor(ctx, who, pose = {}) {
     if (lose) {
       path(null,beard?0:3,-11,2, [-2,-6,9,1]);
       if (beard) path(white,0,-11,3, [-2,-8,9,1], [0,-2,-11,3]);
+    } else if (risk) {
+      path(white,2.3,-12,5,[-10,-5,7,-6,12,4],10,6,-10,7);
+      path(null,1.4,-5,1,-4,6,3,6,2,0);
     } else if (roll) {
       oval(ink,0,2,5,6,rival?1.6:0);
       oval('#ff8282',0,5,3.4,2.2);
+    } else if (earned) {
+      path(white,2.4,-14,-1,[0,3,14,-6],[12,11,-8,11,-14,-1]);
+      path(gold,1,-2,1,4,0,4,6,-1,6);
     } else if (win) {
       path(ink,2,-15,-3, [1,0,15,-5], [11,13,-9,13,-15,-3]);
       path(white,0,-11,-1, [3,1,12,-3], 9,1, [-4,5,-11,2]);
@@ -668,6 +769,32 @@ function drawActor(ctx, who, pose = {}) {
     if (lose) oval('#73ccff',-19+turn*29,74+2*sin(t*7),2.1,3.9,1.4);
   }
 
+  function cashDetails() {
+    // Keep the drop and escaping moth inside the result portrait, including
+    // in profile. The negative-x side is always the near arm after mirroring.
+    if (risk || pockets) {
+      const x=(49+turn*3)*space,y=43+17*Math.abs(sin(age*3.1));
+      path('#59d4f4',2.8,x,y-16,[x+19,y+5,x+3,y+8],[x-10,y+8,x,y-16]);
+      oval(white,x+4,y,2.1,3.4,0,-.42);
+    }
+    if (pockets && pose.player.money <= Finance.lowCash*.2 && age > .35) {
+      const u=Math.min(1,(age-.35)/(cash.duration-.4));
+      const x=(-52-9*sin(10*u)-4*u)*space, y=150-112*u+7*sin(21*u);
+      const wing=3+6*Math.abs(sin(32*age));
+      ctx.save();ctx.translate(x,y);ctx.rotate(.3*sin(12*u));
+      ctx.globalAlpha*=Math.min(1,u*10,(1-u)*8);
+      oval('#fff3bf',-5,-3,wing,5.5,2.2,.64);
+      oval('#fff3bf',5,-3,wing,5.5,2.2,-.64);
+      oval(ink,0,0,3,6);
+      path(null,1.7,-4,-10,0,-4,4,-10);
+      ctx.restore();
+    }
+    if (earned && reach) {
+      const x=47*space,y=58, r=reach*(9+4*sin(11*age));
+      path(gold,2,x,y-r*1.4,x+3,y-3,x+r,y,x+3,y+3,x,y+r*1.4,x-3,y+3,x-r,y,x-3,y-3);
+    }
+  }
+
   if (turn || cos(a) >= 0) { leg(1); leg(-1); }
   else { leg(-1); leg(1); }
   ctx.save();
@@ -682,5 +809,6 @@ function drawActor(ctx, who, pose = {}) {
   ctx.translate(0,-95);
   face();
   ctx.restore();
+  if(cash) cashDetails();
   ctx.restore();
 }

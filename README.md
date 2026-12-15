@@ -8,7 +8,11 @@ A crude browser board game for 2 to 8 friends (best with 4 to 7). Buy Oslo stree
 
 **Your camera stays on your pawn.** Your friends’ turns appear in the bottom strip with their portrait, dice, destination and choices. **W** or **Watch** follows the current player with full dice and card animations. Press **W** again to return with your zoom and angle intact, or **C** to reset your camera. These choices affect your screen alone. Open Sound with **S** to silence off-turn speech while keeping captions.
 
-Between turns, inspect properties, open **H** to build, **B** to manage your holdings or **T** to draft and send an offer. Build and sell before anyone rolls or in your own build phase. The host locks property changes for a throw so the rent stays fair. You can keep planning during the walk. Press **A** to join an auction. A small live window shows a rival's rent escape, with controls to enlarge or hide it.
+Between turns, inspect properties, open **H** to build, **B** to manage your holdings or **T** to draft and send an offer. Build and sell before anyone rolls or in your own build phase. The host locks property changes for a throw so the rent stays fair. You can keep planning during the walk. A small live window shows a rival's rent escape, with controls to enlarge or hide it.
+
+Auctions open automatically for everyone still playing, even on another player's turn. Press **Esc** to minimize the auction and return to your board or trade draft. Press **A** or click the auction countdown to rejoin. Bidding keeps your own camera position. A bid shows how much cash you would keep. Below 1,500 kr your wallet shows a warning.
+
+Before buying, check the rent and the number of full payments needed to earn back your price at today's rate. A successful escape pays nothing. Watch the notes leave your stack and the street get stamped **SOLGT**. Your deed records rent from this ownership only. It turns gold once the rent covers your actual price, including a winning bid or a single cash purchase from a friend. Bundled trades and older saves without a known price show rent collected alone.
 
 Press **H** or select **My deeds** to open your hand. You get an illustrated card when you buy or win a street. Each card shows current rent, what you’ve collected since taking ownership and the other half of the pair. Click it to inspect the street. Scroll through long hands. Other players can check the public property register. Only your hand appears on your screen.
 
@@ -54,8 +58,10 @@ The gold tab marks the active player. Select any player to see their properties,
 | `index.html` | Page and controls |
 | `js/data.js` | **All content and balance**: board squares, prices, street groups, per-street cutscene lines and minigame skins, Tip and Liquor Store cards, `BALANCE` numbers |
 | `js/market.js`, `market.css` | Auctions, deals, debt and voluntary banking |
+| `js/signs.js` | Street signs, sales stamps, owner flags and map prices |
+| `js/cash.js`, `cash.css` | Wallet stacks, banknotes and payment animations |
 | `js/dice.js`, `dice.css` | Throw renderer and destination previews |
-| `js/life.js`, `js/social.js`, `social.css` | Street life, atmosphere, player portfolios, reactions and cash transfers |
+| `js/life.js`, `js/social.js`, `social.css` | Street life, atmosphere, player portfolios and reactions |
 | `js/ending.js`, `ending.css` | Bankruptcy reel, final rankings and match awards |
 | `js/districts.js`, [Oslo research](OSLO-RESEARCH.md) | Local references, property descriptions and Due-Dag's street jokes |
 | `js/engine.js` | Game rules (host only): turns, buying, upgrades, rent challenge, money, bankruptcy, game over, bots |

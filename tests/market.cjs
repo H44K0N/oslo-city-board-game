@@ -129,9 +129,11 @@ function exercise() {
     turn(bo,'action'); bo.pos=11; s.offer=11; g.commit();
     expect(document.activeElement===amountInput && amountInput.value==='333','remote decision replaced a focused draft');
     g.act(bo.id,{type:'skip'});
-    visible('trade');
-    expect(document.activeElement===amountInput && !$('auctionInvite').hidden,'auction stole trade focus');
-    click($('auctionInvite')); visible('auction'); key('Escape'); visible('trade');
+    visible('auction');
+    expect($('auctionInvite').hidden && !!cmd('bid-100'),'guest should get a live bid sheet');
+    key('Escape'); visible('trade');
+    expect(document.activeElement===$('marketGive') && !$('auctionInvite').hidden,'missing trade focus or rejoin');
+    g.commit();visible('trade');
     expect($('marketGive').value==='333' && cmd('lot-9').ariaPressed==='true','auction lost draft');
     Market.backToBoard();
     expect(!Market.isOpen && !$('auctionInvite').hidden,'missing optional auction');
@@ -142,10 +144,14 @@ function exercise() {
     expect($('marketGive').value==='333','draft lost after returning to board');key('Escape');
 
     turn(me,'action'); me.pos=11; s.offer=11; g.commit();
+    const ticket=$('context').querySelector('.buyTicket');
+    expect(ticket?.textContent.includes(kr(me.money-SQUARES[11].price)+' left'),'purchase balance');
+    expect(ticket.textContent.includes(kr(SQUARES[11].baseRent)) && ticket.textContent.includes('4 payments'),'purchase rent and recovery');
     const pass=[...$('actions').children].find(el=>/pass/i.test(el.textContent));
     expect(/auction/i.test(pass.textContent),'pass should name auction');
     click(pass); visible('auction');
-    key('Escape'); expect(Market.isOpen && $('marketClose').hidden,'auction must stay visible');
+    key('Escape'); expect(!Market.isOpen && !$('auctionInvite').hidden,'mover must be able to minimize');
+    click($('auctionInvite')); visible('auction');
     input('marketCustom',99); expect($('marketBid').disabled,'minimum bid');
     input('marketCustom',100.5); expect($('marketBid').disabled,'fractional bid');
     input('marketCustom',1234);

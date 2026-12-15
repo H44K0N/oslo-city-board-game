@@ -13,6 +13,18 @@ const cleanPlayerLook = look => globalThis.window?.OsloLooks?.clean(look) ?? nul
 // Read-only rules shared by the bank, desktop market, board and standings.
 // A mortgage locks a deed's rent and suspends that set's building rights.
 const Finance = {
+  lowCash: 1500,
+  // Value this specific street at the rent that would apply immediately after
+  // acquisition. A partner under mortgage cannot activate the pair.
+  quote(s, p, i, price = SQUARES[i].price) {
+    const q = SQUARES[i];
+    const pair = SQUARES.find(other => other.group === q.group && other.idx !== i);
+    const partner = s.props[pair.idx];
+    const completes = partner?.owner === p.id && !partner.mortgaged;
+    const rent = Finance.rate(s, i, 0, completes);
+    return { price, left: p.money - price, pair, completes, rent,
+      visits: rent > 0 ? Math.ceil(price / rent) : null };
+  },
   full(s, pid, group) {
     return !!pid && !!group && SQUARES.filter(q => q.group === group)
       .every(q => s.props[q.idx]?.owner === pid && !s.props[q.idx].mortgaged);
@@ -465,12 +477,13 @@ class Game {
     const s = this.s; const sq = SQUARES[p.pos];
     if (s.props[p.pos] || p.money < sq.price) return;
     p.money -= sq.price;
-    s.props[p.pos] = { owner: p.id, level: 0 };
+    s.props[p.pos] = { owner: p.id, level: 0, paid: sq.price };
     s.offer = null;
     this.log(p.name + ' bought ' + sq.name + ' for ' + kr(sq.price) + '.');
     const key = sq.tier <= 2 ? 'buyCheap' : sq.tier <= 5 ? 'buyMid' : 'buyRich';
-    if (this.ownsGroup(p.id, sq.group)) this.brain.line('monopoly', { p: p.name, g: GROUPS[sq.group - 1].name }, 2);
-    else this.brain.line(key, { p: p.name, s: sq.name, a: sq.price });
+    const purchase = { p: p.name, s: sq.name, a: sq.price, cash: p.money, rent: this.rentFor(p.pos) };
+    if (this.ownsGroup(p.id, sq.group)) this.brain.line('monopoly', { ...purchase, g: GROUPS[sq.group - 1].name }, 2);
+    else this.brain.line(key, purchase);
     this._checkLeader();
     this.commit();
   }
@@ -512,9 +525,6 @@ class Game {
       this.log(p.name + ' failed the challenge on ' + sq.name + (a.timeout ? ' (timed out).' : '.'));
       this._charge(p, c.rent, o, 'Rent on ' + sq.name, null, c.id);
       if (s.debt) c.due = c.rent;
-      else if (p.failStreak >= 3) this.brain.line('mgFailStreak', { p: p.name, n: p.failStreak }, 2);
-      else if (c.paid >= 3000) this.brain.line('payBig', { p: p.name, o: o.name, a: c.paid }, 2);
-      else this.brain.line('mgFail', { p: p.name, o: o.name, a: c.paid }, 2);
     }
     s.turnPhase = 'action';
     this._checkLeader();
@@ -564,8 +574,19 @@ class Game {
         const from = this.P(t.from);
         p.money += t.giveCash - t.takeCash;
         from.money += t.takeCash - t.giveCash;
-        for (const i of t.give) { s.props[i].owner = p.id; delete s.props[i].collected; }
-        for (const i of t.take) { s.props[i].owner = from.id; delete s.props[i].collected; }
+        // Start a fresh ledger for the new owner. Only a single deed bought
+        // outright for cash has an unambiguous price in a negotiated trade.
+        const transfer = (lots, owner, cash) => {
+          for (const i of lots) {
+            const deed = s.props[i];
+            deed.owner = owner;
+            deed.paid = t.give.length + t.take.length === 1 && cash > 0 ? cash : null;
+            delete deed.collected;
+            delete deed.byTenant;
+          }
+        };
+        transfer(t.give, p.id, t.takeCash);
+        transfer(t.take, from.id, t.giveCash);
         p.stats.trades++; from.stats.trades++;
         const summary = (deeds, cash) => [...deeds.map(i => SQUARES[i].name),
           ...(cash ? [kr(cash)] : [])].join(' + ') || 'a favor';
@@ -642,9 +663,9 @@ class Game {
       p.money -= a.bid;
       p.stats.auctionWins++;
       p.stats.overpaid = Math.max(p.stats.overpaid, a.bid - sq.price);
-      s.props[a.idx] = { owner: p.id, level: 0 };
+      s.props[a.idx] = { owner: p.id, level: 0, paid: a.bid };
       this.log(p.name + ' won ' + sq.name + ' for ' + kr(a.bid) + '.');
-      this.brain.line('auctionWon', { p: p.name, s: sq.name, a: a.bid }, 2);
+      this.brain.line('auctionWon', { p: p.name, s: sq.name, a: a.bid, cash: p.money, rent: this.rentFor(a.idx) }, 2);
       this._checkLeader();
     } else {
       this.log(sq.name + ' received no bids.');
@@ -701,14 +722,26 @@ class Game {
       s.challenge.paid = paid; s.challenge.due = 0;
       p.stats.rentPaid += paid; creditor.stats.rentEarned += paid;
       const deed = s.props[s.challenge.idx];
-      if (deed?.owner === creditor.id) deed.collected = (deed.collected || 0) + paid;
+      if (deed?.owner === creditor.id && paid > 0) {
+        const sq = SQUARES[s.challenge.idx];
+        deed.collected = (deed.collected || 0) + paid;
+        // Seat numbers are stable for a match and never come from the client.
+        const seat = s.players.indexOf(p);
+        deed.byTenant ??= {};
+        const paidHere = deed.byTenant[seat] = (deed.byTenant[seat] || 0) + paid;
+        if (paid === bill.amount) this.brain.line('rentPaid', {
+          p: p.name, o: creditor.name, s: sq.name, a: paid, cash: p.money,
+          price: deed.paid ?? null,
+          collected: deed.collected, paidHere, streak: p.failStreak
+        }, 2);
+      }
     }
     if (paid > p.stats.biggestBill) {
       p.stats.biggestBill = paid;
       p.stats.biggestAt = bill.idx;
     }
     this.log(p.name + ' paid ' + kr(paid) + (creditor ? ' to ' + creditor.name : '') + ' · ' + bill.reason + '.');
-    if (paid === bill.amount && p.money < 1500 && p.money + paid >= 1500)
+    if (!bill.challengeId && paid === bill.amount && p.money < Finance.lowCash && p.money + paid >= Finance.lowCash)
       this.brain.line('broke', { p: p.name, a: p.money }, 1);
     return paid;
   }
@@ -798,7 +831,7 @@ class Game {
         o: this.P(bill.to)?.name || (bill.recipients ? 'everyone' : 'the bank') }, 3);
       return this.commit();
     }
-    this.brain.line('sellOff', { p: p.name });
+    if (!bill.challengeId) this.brain.line('sellOff', { p: p.name });
     if (s.bailSteps) {
       const steps = s.bailSteps;
       // Landing on a second bill must start a new clock after the walk.

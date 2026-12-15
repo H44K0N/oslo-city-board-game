@@ -4,6 +4,14 @@
 
 The root page is the current multiplayer game. The historical standalone build and its own notes remain in `prototypes/budkrig`.
 
+## Desktop release 40
+
+- A shared auction opens automatically on each active player's screen after the pawn arrives. It works for passes, timeouts, players short on cash and players who reconnect during bidding. Esc minimizes it and A reopens it. Bids and time extensions leave a minimized auction alone. Your camera stays put and a trade draft survives the interruption. Room invites include the new version.
+- Each of the 16 streets has a physical price sign. A sale gets a SOLGT stamp and an owner flag. Rent updates with development, district events, group ownership and mortgages. At map scale the signs become compact price tags. The street colour still shows its price group.
+- Buying shows how much cash you will keep, rent and the number of full payments it would take to recover the price at that rate. Bid buttons preview the same cash consequence. Below 1,500 kr the wallet warns you and the pawn starts sweating.
+- Animated Oslo banknotes and sounds follow actual payments. A rent receipt lands on the owner's private deed. The card turns gold when rent covers what the owner paid, including winning bids. Trades reset the ledger. Mixed trades and old saves without a known price show earnings only. Due-Dag reacts to the host's actual settlement and remaining balance.
+- Five simulated seats tested bidding on someone else's turn, a rejoin and trade recovery. Checked 192 purchase scenarios, 30,001 cash amounts, 250 simulated matches, camera independence, saved ownership, card receipts and narration. Reviewed close and distant board views with a canvas preview. The local browser runners returned no output, so live browser and audio checks remain unverified.
+
 ## Desktop release 39
 
 - Each player starts with a private camera on their own pawn. W or Watch follows the moving player. W again returns to your own position with your framing intact. C resets your view. Camera changes never go into a room packet.

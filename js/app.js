@@ -21,7 +21,7 @@ const glyphs={
  plus:'<path d="M12 4v16M4 12h16"/>'
 };
 function icon(name){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+glyphs[name]+'</svg>'}
-function fx(event){if(prefs.fx)audio.play(event)}
+function fx(event,parameter){if(prefs.fx)audio.play(event,parameter)}
 function seat(p){return Math.max(0,PLAYER_COLORS.indexOf(p.color))}
 function avatar(p){
  const c=document.createElement('canvas');c.width=130;c.height=130;c.className='face';
@@ -318,17 +318,10 @@ function renderPlayers(s,prev){
    owned.textContent=lots;owned.setAttribute('aria-label',lots+(lots===1?' street':' streets'));box.append(owned)
   }
   Social.badges(s,p,box);
-  const before=prev?.players.find(q=>q.id===p.id);
-  if(before&&prev.phase==='playing'&&before.money!==p.money){
-   const delta=p.money-before.money;
-   const change=document.createElement('span');change.className='difference'+(delta>0?' credit':'');
-   change.textContent=(delta>0?'+':'−')+kr(Math.abs(delta));
-   box.append(change);setTimeout(()=>change.remove(),1750)
-  }
   heads.appendChild(box)
  }
- Social.transfers(s,prev);
  StreetCards.update(s,prev);
+ Social.transfers(s,prev);
  heads.setAttribute('aria-label','Open portfolios. '+[...heads.children].map(el=>el.title).join('. '));
  $('roomSummary').textContent=App.solo?'Solo':'Room '+App.code;
  $('copyGame').hidden=App.solo;
@@ -346,6 +339,24 @@ function handoff(s){
   if(!next.bankrupt)return next.id===App.myId?'You’re next':'Up next · '+next.name
  }
  return ''
+}
+// The amount in the wallet is the real balance after this landing, including
+// any payday or loan. Only the local buyer sees this tear-off quote.
+function purchaseQuote(s,cur,q,detail){
+ const {pair,completes,rent,left,visits}=Finance.quote(s,cur,q.idx);
+ const low=left<Finance.lowCash;
+ $('streetMeta').textContent=(completes?'Completes pair with ':'Pairs with ')+pair.name;
+ $('turnInfo').textContent=completes?'Complete the pair?':'Buy this street?';
+ const ticket=document.createElement('div');
+ ticket.className='buyTicket'+(low?' low':'');
+ const share=(100*left/cur.money).toFixed(2)+'%';
+ ticket.style.setProperty('--kept',share);
+ ticket.innerHTML='<div class="walletAfter"><small>'+(low?'Low cash':'Wallet')+'</small><b>'+kr(cur.money)+
+   ' <span>→</span> <strong>'+kr(left)+' left</strong></b><i aria-hidden="true"></i></div>'+
+   '<div class="payback"><small>'+(completes?'Pair rent':'Rent')+'</small><b>'+kr(rent)+'</b></div>'+
+   '<div class="payback"><small>Earn back</small><b>'+(visits===null?'No rent':visits+(visits===1?' payment':' payments'))+'</b></div>';
+ ticket.title='Full rent payments on '+q.name+' at the current rate to cover the purchase price. Dodged rent earns nothing.';
+ detail.replaceChildren(ticket);
 }
 function renderCenter(s){
  const cur=s.players[s.turn],mine=cur.id===App.myId,who=mine?'You':cur.name;
@@ -369,13 +380,7 @@ function renderCenter(s){
  }
  if(!mine)return TurnView.decision(s);
  const opening=mine?'Your turn':cur.name+'’s turn';
- const partner=SQUARES.find(x=>q.group&&x.group===q.group&&x.idx!==cur.pos);
- const full=partner&&s.props[partner.idx]?.owner===cur.id&&!s.props[partner.idx].mortgaged;
  if(['auction','debt','bankruptcy'].includes(decision))return TurnView.decision(s);
- if(decision==='buy'&&partner){
-  const price=mine?'':kr(q.price)+' · ';
-  $('streetMeta').textContent=price+(full?'Pair with ':'Pairs with ')+partner.name
- }
  if(!cur.connected&&!cur.bot)turn.textContent=cur.name+' is reconnecting';
  else if(decision==='challenge'){
   turn.textContent=cur.name+' is dodging rent';
@@ -390,9 +395,7 @@ function renderCenter(s){
   turn.textContent=App.receipt||outcome;
   detail.textContent=handoff(s)
  }else if(decision==='buy'){
-  turn.textContent=mine?(full?'Complete the pair?':'Buy this street?'):cur.name+' · Buy or auction?';
-  const rentAfter=Finance.rate(s,q.idx,0,full);
-  detail.textContent='Rent '+(full?kr(Finance.rate(s,q.idx))+' → ':'')+kr(rentAfter)+'  ·  '+kr(cur.money-q.price)+' left'
+  purchaseQuote(s,cur,q,detail)
  }else if(decision==='build'){
   turn.textContent=mine?'Improve a street':cur.name+' can build';
   if(!mine)detail.textContent='Choosing a property'
@@ -475,10 +478,11 @@ function help(){
  '<p>Highest net worth wins when time runs out. Without a timer, be the last player standing.</p>'+
  '<p><b>Space</b> rolls. You have 25 seconds before the automatic roll, 20 to buy before passing and 15 to build. Turns advance automatically. Upgrade a full set from a tent to a house, apartments and finally a hotel.</p>'+
  '<p>Your camera stays with your pawn. The bottom strip follows the other player’s turn. Press <b>W</b> to watch the action and again to return. <b>C</b> centres on your pawn. Drag to rotate, scroll to zoom and press <b>M</b> to fit the board.</p>'+
- '<p>While a friend plays, inspect a square, open your deeds or draft a trade. Before anyone rolls you can build from your hand or manage your streets at the bank. Once the dice leave their hand the rent is locked. Press <b>A</b> to join an open auction.</p>'+
+ '<p>While a friend plays, inspect a square, open your deeds or draft a trade. Before anyone rolls you can build from your hand or manage your streets at the bank. Once the dice leave their hand the rent is locked.</p>'+
  '<p>Hover over a dice total to see where it leads. Red warns of rent, a fine or arrest. Green marks a street for sale. Click it for the full deed.</p>'+
  '<p><b>H</b> opens your deed hand. Pick a card to check its partner and rent. Match both district colours to build. Small portraits mark the owners. Event cards can change both rents in a district for the next four rolls. A new district event replaces the previous one.</p>'+
- '<p>Pass on a street and everyone can bid. Each last-second raise adds time. Select a player to see their deeds and start a trade. Press <b>T</b> to negotiate, <b>B</b> to bank, or <b>E</b> to react.</p>'+
+ '<p>When a street goes to auction the bid sheet opens for everyone still playing. <b>Esc</b> minimizes it. Press <b>A</b> to reopen it before time runs out. Late bids add time up to 36 seconds total.</p>'+
+ '<p>Check your cash after buying and the number of full rent payments to earn the price back at today’s rate. Your deeds track actual rent received while you own them. Press <b>T</b> to negotiate, <b>B</b> to bank, or <b>E</b> to react.</p>'+
  '<p>Short on cash? Choose which buildings or streets to sell, mortgage a lot or take a loan. Mortgaged streets collect no rent. A loan comes out of your next payday.</p>'+
  '<p><b>S</b> changes Due-Dag’s voice and captions. <b>P</b> shows players, invites and the match log. <b>F</b> toggles full screen.</p>'+
  '<p>Disconnected? The host can resume a saved game for six hours. Rejoin with the same name, browser and room code.</p>'
